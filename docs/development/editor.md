@@ -2,7 +2,7 @@
 
 交付位于 `integrations/vs-xtpl-js/`，是 `work` 内可独立打包的 VS Code 扩展，不是第五个 Jmake Git 插件。安装 ID `jmake.vs-xtpl-js`、语言 `jmake-js-template`、scope `text.jmake-js-template`、配置前缀 `jtpl` 均与旧 Lua 扩展区分。默认后缀 `.jtpl` / `.js.xtpl`，旧 `.xtpl` 保持原 Lua 扩展；没有修改只读旧 `common/tools/xmake/vs-xtpl`。
 
-本地安装文件为 `integrations/vs-xtpl-js/artifacts/vs-xtpl-js-0.1.0.vsix`，大小约 5.33 MiB，SHA-256 和实际随包资源位置在 `evidence/g5-editor/packed.json`。可在 VS Code 的 **Install from VSIX…** 选择该文件。本轮仅制作并独立解包验证，没有远程发布、系统安装或 GUI 安装操作。
+本地安装文件为 `integrations/vs-xtpl-js/artifacts/vs-xtpl-js-0.1.0.vsix`，大小约 5.33 MiB，SHA-256 和实际随包资源位置在 `evidence/g5-editor/packed.json`。可在 VS Code 的 **Install from VSIX…** 选择该文件。早期批次完成制作与独立解包；随后已补真实便携 VS Code/Xvfb 安装和 Extension Host 五项验证，见本页末节。没有远程发布或系统级安装；人工键盘、主题颜色和状态栏目视仍未测。
 
 ## 保留工程 .tpl 命名
 
@@ -27,7 +27,7 @@ Core 的既有示例无需改模板文件名或 DTC glob。将以下内容按工
 
 四标签遵循[正式 DTC 接口](p4-dtc.md)：`{{ expr }}`、`{* expr *}`、`{% JS code %}`、`{# comment #}`，紧邻反斜杠转义 opener，第一个字面 closer 截断标签，支持跨标签 JS 控制流及精确 wrapper 插槽 `{{.}}`。
 
-TextMate 规则由旧 MIT 资产改造，嵌入真实 `source.js`。补全由随包 TypeScript 5.9.2 language service 处理标准库、局部变量和可推断对象成员，再加入 DTC 字段及用户显式配置。动态 `with(context)` 不提供静态数据类型：只有补全投影替换为相同词法块来保留局部推断，未知数据字段由配置补充；诊断和格式化保留真实 with 结构。语法诊断由 TypeScript parser 与宿主 V8 编译检查组成，编译不执行 JS，也不报告业务字段未定义。宿主 V8 的具体新版 JS 支持依赖编辑器 Node 版本；本轮实测 Node 24.15.0，旧编辑器对更新 JS 语法的接受度没有 GUI 证据。
+TextMate 规则由旧 MIT 资产改造，嵌入真实 `source.js`。补全由随包 TypeScript 5.9.2 language service 处理标准库、局部变量和可推断对象成员，再加入 DTC 字段及用户显式配置。动态 `with(context)` 不提供静态数据类型：只有补全投影替换为相同词法块来保留局部推断，未知数据字段由配置补充；诊断和格式化保留真实 with 结构。语法诊断由 TypeScript parser 与宿主 V8 编译检查组成，编译不执行 JS，也不报告业务字段未定义。宿主 V8 的具体新版 JS 支持依赖编辑器 Node 版本；引擎批次使用 Node 24.15.0；后续真实 Extension Host 使用 VS Code 1.96 的 Node 20.18.1 并验证记录中的模板。其它编辑器或更新语法组合仍不能据此外推。
 
 Prettier 3.6.2 格式化完整跨标签程序，只恢复标签内部编辑。重建后比较原 literal 字节、标签边界、完整 AST、字符串/正则/模板字符串和语法，不可靠则不返回编辑。选区只影响完整选中标签；注释、wrapper 插槽和标签外 CRLF/末尾字节保留。provider 使用资源配置，支持开关、取消和版本变化后丢弃旧格式化结果。运行时不读取工程 dotenv、不运行模板或 Jmake，不依赖旧 Lua/StyLua/luaparse。
 

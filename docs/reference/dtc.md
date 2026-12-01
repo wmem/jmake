@@ -6,7 +6,7 @@
 
 ## 工程接入
 
-工程顶层导出 dtc 普通对象，字段沿用产品手册的 data、tpl、debugDataOut、debugMatchOut。tpl 项使用 files、out、可选 escape 与 input_template；不存在的可选 wrapper 回退为未包装内容。额外动态文件读写由 config.inputs 显式列输入。
+工程顶层导出 dtc 普通对象，字段沿用产品手册的 data、tpl、debugDataOut、debugMatchOut。tpl 项使用 files、out、可选 escape 与 input_template；不存在的可选 wrapper 回退为未包装内容。额外动态文件读取由 config.inputs 显式列输入。
 
 `jmake dtc --query chip.clock --json` 只读数据，`jmake dtc --plan --json` 返回规则描述，都不写生成物或调用 Hook。`jmake dtc` 使用 ctx.managed 运行文件图，不触发 Project/Target 构建 Hook。
 

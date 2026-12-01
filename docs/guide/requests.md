@@ -66,6 +66,8 @@ export default async function ({ use, target, task }) {
 | 主动取消 | 等待在途进程收束；已发生但未确认的外部副作用先核实，不能当作自动回滚或安全重放 |
 | 修复后重试 | 再执行同一 build；未确认输出由恢复处理，其他已确认边可以复用 |
 
+封存 Core 在某些 after 失败路径只打印通用的 `File graph or instance lifecycle failed`。排查时在 Hook 记录业务阶段；Task 也可捕获 `BuildError`，读取 `error.result.instances` 中的 `error` 和生命周期状态定位原异常。不要因为 ELF 仍存在就继续执行它。此处是当前诊断的局限，本轮文档整改没有修改产品。
+
 清理范围显式选择：`jmake clean hello:debug` 清该实例，`jmake clean hello --all-profiles` 清该目标的各配置，`jmake clean --all` 清整个工程明确托管的构建产物。无参数 clean 使用默认目标选择。共享生成物仍有其他所有者时保留；源码、依赖锁、安装树和未知外部路径受保护。
 
 若问题是工具模块或 Git 源码准备失败，转到[安装依赖](dependencies.md)。清理构建产物与恢复依赖是两种操作。

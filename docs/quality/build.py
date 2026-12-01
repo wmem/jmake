@@ -12,6 +12,12 @@ for name, repo in repos:
         command = ['edoc', action] + args
         result = subprocess.run(command, cwd=repo, text=True, capture_output=True)
         (CACHE / (name + '-' + action + ('.json' if action == 'validate' else '.log'))).write_text(result.stdout + (result.stderr if result.stderr else ''))
+        if action == 'build':
+            status = repo / '.edoc-build/build-status.json'
+            if status.is_file():
+                status.unlink()
+                try: status.parent.rmdir()
+                except OSError: pass
         records.append({'project': name, 'command': command, 'exitCode': result.returncode})
         print(name, action, result.returncode, flush=True)
         if result.returncode:

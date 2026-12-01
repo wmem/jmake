@@ -1,5 +1,7 @@
 # G1 独立验收与审阅
 
+> 历史分批审阅：本页按当时提交保留初轮失败与后续复验。`67ab87d` 的局部交付结论不是当前状态；当前 Core 阶段已关闭，最终全仓为 257/257，见[总体验收](final-acceptance.md)。
+
 Owner 为 G1-REVIEW，分支 g1/review。审阅仅改 `tests/acceptance/p1.test.mjs`、本页和 `evidence/g1-review/**`；实现由 Main/开发 Worker 交付。已读 decisions、p1、evidence、agent-orchestration、core、execution、commands、p1-api 和公开 types。任务声明模型为 gpt-6.1-sol/high；spawn 无 Fast 字段，服务档位没有可见回读，实际 tier 记 unknown。最新用户授权已取消 CPU/仿真额外上限；本测试为可复现性仍顺序执行，每次构建明确 `-j2`。
 
 ## 运行与保留证据

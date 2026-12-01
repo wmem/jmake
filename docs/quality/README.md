@@ -11,9 +11,12 @@
 ```sh
 python3 docs/quality/check.py
 python3 docs/quality/build.py
+node docs/quality/browser.mjs
+python3 docs/quality/readers.py hello
+python3 docs/quality/readers.py native
 ```
 
-`check.py` 检查各仓文档链接和示例语法，产物只写 `.cache/docs-quality/`。`build.py` 对主手册与四包运行 edoc validate、outline、build，生成未签收的当前预览。独立浏览器检查与保护基线记录见本目录报告。缺已有工具时记录 E，不执行系统安装。
+`check.py` 检查各仓文档链接和示例语法，产物只写 `.cache/docs-quality/`。`build.py` 对主手册与四包运行 edoc validate、outline、build，生成未签收的当前预览。独立浏览器检查与保护基线记录见本目录报告。`readers.py` 原样抽取 README 示例在临时目录执行，日志写忽略的 `.cache/docs-quality/readers/`。浏览器工具路径可用 JMAKE_DOC_PLAYWRIGHT/JMAKE_DOC_CHROMIUM 指向已有安装。缺已有工具时记录 E，不执行系统安装。
 
 ## 阅读成本怎么比较
 
