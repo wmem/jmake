@@ -128,7 +128,11 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
    if(!('code' in result)||!Number.isInteger(result.code)||Number(result.code)<0||Number(result.code)>255||!('data' in result))throw new Error('Invalid CommandResult code/data');
    code=Number(result.code);data=result.data;explicitResult=true;
   }
-  if(json)originalWrite(JSON.stringify(data===undefined?(explicitResult?null:{status:'success'}):data)+'\n');
+  if(json){
+   const encoded=JSON.stringify(data===undefined?(explicitResult?null:{status:'success'}):data);
+   if(encoded===undefined)throw new Error('Command result is not JSON serializable');
+   originalWrite(encoded+'\n');
+  }
   return interrupted?130:code;
  } catch(error) {
   if(error instanceof BuildError) {if(json)print(error.result);process.stderr.write(`${error.message}\n`)}
