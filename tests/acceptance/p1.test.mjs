@@ -34,9 +34,10 @@ async function fixture(t, name, files = {}) {
   for (const [rel, value] of Object.entries(files)) await put(rel, value);
   const start = (args, options = {}) => {
     const cwd = options.cwd ?? root;
-    const command = {argv: [process.execPath, cli, ...args], cwd, started: new Date().toISOString()};
+    const argv = options.program ? [options.program, ...args] : [process.execPath, cli, ...args];
+    const command = {argv, cwd, started: new Date().toISOString()};
     commands.push(command);
-    const child = spawn(process.execPath, [cli, ...args], {cwd, env: {...process.env, NO_COLOR: '1'}, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+    const child = spawn(argv[0], argv.slice(1), {cwd, env: {...process.env, NO_COLOR: '1'}, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     command.pid = child.pid;
     let stdout = '', stderr = '';
     child.stdout.on('data', v => stdout += v);
@@ -308,3 +309,22 @@ for (const victim of ['ninja','runner','writer']) {
     assert.equal(await f.mtime('build/stable/base/out'),stable);assert.equal(await f.text('build/a/base/one'),'complete\n');assert.equal(await f.text('build/a/base/two'),'complete\n');
   });
 }
+
+test('P1 exported standalone Ninja runs from a different cwd without lifecycle hooks', {concurrency: false}, async t => {
+  const f=await fixture(t,'standalone-ninja',{'source':'standalone\n','jmake.js':eventPrelude+`export default({rule,target})=>{rule(${copyRule('build/a/base/out')});target('a',{outputs:['build/a/base/out'],before:()=>log('a.before'),after:()=>log('a.after')});};`});
+  const generated=await f.run(['build','a','--generate','--output','export/standalone.ninja','--json']);ok(generated);const {ninjaFile}=JSON.parse(generated.stdout);assert.equal(f.exists('actions'),false);assert.deepEqual(await f.lines('events'),[]);
+  ok(await f.run(['-f',ninjaFile,'-j2'],{program:'ninja',cwd:path.join(f.root,'export')}));
+  assert.equal(await f.text('build/a/base/out'),'standalone\n');assert.equal((await f.lines('actions')).length,1);assert.deepEqual(await f.lines('events'),[]);
+});
+
+test('P1 concurrent clean waits for active build and shared ownership protects other instances', {concurrency: false}, async t => {
+  const f=await fixture(t,'concurrent-clean',{'source':'locked\n','hold':'','jmake.js':`export default({rule,target})=>{
+    rule({inputs:['source'],outputs:['build/shared/out'],command:['sh','-ec','mkdir -p build/shared; echo partial > build/shared/out; echo started > started; while test -e hold; do sleep .02; done; cp source build/shared/out']});
+    target('a',{outputs:['build/shared/out']});target('b',{outputs:['build/shared/out']});};`});
+  const build=f.start(['build','a','b','-j','2']);const deadline=Date.now()+6000;
+  while(!f.exists('started')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
+  if(!f.exists('started')){try{process.kill(-build.child.pid,'SIGKILL');}catch{}const r=await build.done;assert.fail('writer did not start: '+r.stderr);}
+  const clean=f.start(['clean','a']);await new Promise(resolve=>setTimeout(resolve,100));assert.equal(clean.child.exitCode,null);assert.equal(f.exists('build/shared/out'),true);
+  await rm(path.join(f.root,'hold'));ok(await build.done);ok(await clean.done);assert.equal(await f.text('build/shared/out'),'locked\n');
+  ok(await f.run(['clean','b']));assert.equal(f.exists('build/shared/out'),false);assert.equal(await f.text('source'),'locked\n');
+});

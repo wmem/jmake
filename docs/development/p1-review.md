@@ -45,4 +45,6 @@ CLI Owner 已确认 `build --list/--show/--plan/--generate` 的拼写；四种�
 
 另在相同集成目标通过正式 CLI 独立注入 Ninja、runner、writer SIGKILL，三项均 PASS，完整进程祖先链保留在 kill-components-c8a086a 各 fixture/observed-processes.json。故障请求非零，返回前 writer 已不存在，下一请求恢复完整多输出且独立成功边 mtime 保持。
 
-尚无 P1 PASS。独立黑盒尚未覆盖恢复中二次中断、并发 clean、裸 Ninja 导出执行与相对 depfile 特殊路径验证；主进程 SIGKILL 已由 R2 fixture 覆盖。当前实现采用文件就绪标记/轮询和请求 journal，没有原型的 ACK/IPC 通知，因此不要求复现不存在的协议字段；仍需验证本请求回调不重复及已开始副作用的 unknown 语义。实现者的故障注入自测可以作为实现证据，不能替代独立验收；既有 P1 合同覆盖缺口不能由基础 fixture 通过替代。
+另补两个正式入口场景通过：`--generate --output` 导出后从不同 cwd 直接 `ninja -f ... -j2`，确实生成产物且无任何 JS Hook；竞争 clean 等待正在写入的 build 完成，clean a 保留 b 共享引用，再 clean b 才删。命令/等待状态与产物见 independent-extra 及同名日志。
+
+尚无 P1 PASS。独立黑盒尚未覆盖恢复中二次中断与相对 depfile 特殊路径验证；主进程 SIGKILL 已由 R2 fixture 覆盖。当前实现采用文件就绪标记/轮询和请求 journal，没有原型的 ACK/IPC 通知，因此不要求复现不存在的协议字段；仍需验证本请求回调不重复及已开始副作用的 unknown 语义。实现者的故障注入自测可以作为实现证据，不能替代独立验收；既有 P1 合同覆盖缺口不能由基础 fixture 通过替代。
