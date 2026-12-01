@@ -67,3 +67,7 @@ Rule新增可选preserveOnFailure，默认false保持F02。Graph Worker实现原
 ## I017 · 2026-12-02 · 执行阶段递归边界 · 合同修复
 
 独立Reviewer用before闭包捕获外层Task ctx复现普通/瞬时请求绕过callee.phase。Main以AsyncLocalStorage记录实际配置/规划/请求/Hook/Installer调用链，在Context与Lifecycle入口同时拒绝递归build；不依赖被借用对象身份。规划/配置的managed写入同样禁止，Hook/Installer的显式managed仍可用。39项CLI/P4/瞬时综合回归已通过，不新增产品能力或放宽原限制。
+
+## I018 · 2026-12-02 · 模块安装准备态 · 合同修复
+
+Main复现Installer仍在运行时另一命令可消费临时ready文件。ready现在显式分preparing/success，只有同一Installer异步调用链可内部use准备中的包；其它命令和list均视为pending，全部成功才公开就绪。每次use即使已有缓存也复核准备态和安装树。安装写前拒绝受管root/manifest/lock/loader/ready符号链接重定向，保留外部文件。五项真实CLI/本地npm回归通过，交独立复验。

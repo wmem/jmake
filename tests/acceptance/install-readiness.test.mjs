@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import {spawn,spawnSync} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+const cli=path.resolve(import.meta.dirname,'../../bin/jmake.mjs');
+test('安装未全成功时外部Command不能消费provisional准备态，Installer内部仍可use',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-readiness-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));const tool=path.join(root,'tool'),project=path.join(root,'project');await fs.mkdir(tool);await fs.mkdir(project);
+ await fs.writeFile(path.join(tool,'package.json'),'{"name":"readiness-tool","version":"1.0.0","type":"module","exports":"./index.js"}');
+ await fs.writeFile(path.join(tool,'index.js'),`export const value='prepared';export const installers={hold:async(c,ctx)=>{if((await ctx.use('readiness-tool')).value!=='prepared')throw Error('internal use failed');await ctx.exec('sh',['-ec','touch entered; while ! test -f release; do sleep 0.02; done'])}};export const commands={probe:{run:ctx=>ctx.log('MUST_NOT_RUN_EARLY')}};`);
+ await fs.writeFile(path.join(project,'jmake.js'),`export const install={modules:{'readiness-tool':'../tool'},hold:{}}`);
+ const child=spawn(process.execPath,[cli,'-P',project,'install'],{stdio:['ignore','pipe','pipe']});let text='';child.stdout.on('data',v=>text+=v);child.stderr.on('data',v=>text+=v);const done=new Promise(resolve=>child.on('close',resolve));t.after(()=>{if(child.exitCode===null)child.kill('SIGKILL')});
+ for(let i=0;i<250;i++){if(await fs.access(path.join(project,'entered')).then(()=>true,()=>false))break;await delay(20)}await fs.access(path.join(project,'entered'));
+ const state=JSON.parse(await fs.readFile(path.join(project,'.jmake/modules/ready.json')));assert.equal(state.status,'preparing');
+ const blocked=spawnSync(process.execPath,[cli,'-P',project,'probe','--json'],{encoding:'utf8'});assert.notEqual(blocked.status,0);assert.doesNotMatch(blocked.stdout+blocked.stderr,/MUST_NOT_RUN_EARLY/);assert.match(blocked.stderr,/尚未全部成功/);
+ const list=spawnSync(process.execPath,[cli,'-P',project,'install','--list','--json'],{encoding:'utf8'});assert.equal(JSON.parse(list.stdout).modules[0].status,'pending');
+ await fs.writeFile(path.join(project,'release'),'');assert.equal(await done,0,text);const allowed=spawnSync(process.execPath,[cli,'-P',project,'probe','--json'],{encoding:'utf8'});assert.equal(allowed.status,0,allowed.stderr);assert.match(allowed.stderr,/MUST_NOT_RUN_EARLY/);
+});

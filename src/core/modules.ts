@@ -1,14 +1,20 @@
 import fs from 'node:fs/promises';
+import {AsyncLocalStorage} from 'node:async_hooks';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {withPhase} from './phases.js';
 import type {Context} from './types.js';
+const preparation=new AsyncLocalStorage<ModuleManager>();
 const builtinNames=['@jmake/c','@jmake/linux','@jmake/spm','@jmake/dtc'];
 const builtinFiles=new Map(builtinNames.map(n=>[n,new URL(`../modules/${n.slice(7)}/index.js`,import.meta.url)]));
 const plain=(v:unknown):v is Record<string,any>=>v!==null&&typeof v==='object'&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
 async function exists(p:string){try{await fs.access(p);return true}catch{return false}}
 async function json(p:string){return JSON.parse(await fs.readFile(p,'utf8'))}
 async function write(p:string,value:unknown){const tmp=p+'.tmp-'+process.pid;await fs.writeFile(tmp,JSON.stringify(value,null,2)+'\n');await fs.rename(tmp,p)}
+async function noRedirects(file:string){
+ let current=path.parse(file).root;
+ for(const part of file.slice(current.length).split(path.sep)){current=path.join(current,part);try{if((await fs.lstat(current)).isSymbolicLink())throw new Error(`模块安装路径不能经符号链接重定向: ${current}`)}catch(error:any){if(error.code==='ENOENT')return;throw error}}
+}
 export class ModuleManager {
  readonly root:string; readonly declarations:Record<string,string>; private cache=new Map<string,any>();
  constructor(readonly projectDir:string,readonly exports:Record<string,any>){
@@ -27,8 +33,9 @@ export class ModuleManager {
   const local=s.startsWith('.')||s.startsWith('/')||s.startsWith('file:');
   return [n,local?'file:'+path.relative(this.root,path.resolve(this.projectDir,s.replace(/^file:/,''))):s];
  }))}
- private async ready(){let state;try{state=await json(path.join(this.root,'ready.json'))}catch{throw new Error(`工程模块未准备，请运行 jmake -P ${this.projectDir} install`)}
+ private async ready(allowPreparing=false){let state;try{state=await json(path.join(this.root,'ready.json'))}catch{throw new Error(`工程模块未准备，请运行 jmake -P ${this.projectDir} install`)}
   if(JSON.stringify(state.declarations)!==JSON.stringify(this.declarations))throw new Error('install.modules 声明已变化，请运行 jmake install');
+  if(state.status!=='success'&&!(allowPreparing&&preparation.getStore()===this))throw new Error('模块安装尚未全部成功，请等待或重试 jmake install');
  }
  private async validateTree(n:string){
   const root=path.join(this.root,'node_modules'); const visited=new Set<string>();
@@ -52,10 +59,10 @@ export class ModuleManager {
   const direct=path.join(root,n);if(!await exists(path.join(direct,'package.json')))throw new Error(`直接模块 ${n} 未安装；拒绝向父目录回退，请运行 jmake install`);await walk(direct);
  }
  async use(n:string):Promise<any>{
-  if(this.cache.has(n))return this.cache.get(n);
-  const builtin=builtinFiles.get(n);if(builtin){const value=await import(builtin.href);this.cache.set(n,value);return value}
+  const builtin=builtinFiles.get(n);if(builtin){if(this.cache.has(n))return this.cache.get(n);const value=await import(builtin.href);this.cache.set(n,value);return value}
   if(!Object.hasOwn(this.declarations,n))throw new Error(`模块 ${n} 未在 install.modules 直接声明`);
-  try{await this.ready()}catch(error){throw new Error(`模块 ${n} 未就绪: ${String(error)}`)}await this.validateTree(n);
+  try{await this.ready(true)}catch(error){throw new Error(`模块 ${n} 未就绪: ${String(error)}`)}await this.validateTree(n);
+  if(this.cache.has(n))return this.cache.get(n);
   const loader=await import(pathToFileURL(path.join(this.root,'loader.mjs')).href);
   const resolved=loader.resolve(n);const actual=await fs.realpath(fileURLToPath(resolved));
   if(!actual.startsWith(path.join(this.root,'node_modules')+path.sep))throw new Error(`模块 ${n} 入口越出工程安装树`);
@@ -68,8 +75,9 @@ export class ModuleManager {
   return result;
  }
  async list(){const modules=[];for(const [name,source] of Object.entries(this.declarations)){try{await this.ready();await this.validateTree(name);modules.push({name,source,status:'ready'})}catch(error){modules.push({name,source,status:'pending',error:String(error)})}}return {modules,installers:Object.keys(this.exports.install??{}).filter(n=>!['modules','after'].includes(n)),lock:await exists(path.join(this.root,'package-lock.json'))}}
- async install(ctx:Context){return withPhase('Installer',()=>this.installModules(ctx))}
+ async install(ctx:Context){return withPhase('Installer',()=>preparation.run(this,()=>this.installModules(ctx)))}
  private async installModules(ctx:Context){
+  for(const file of [this.root,...['package.json','package-lock.json','loader.mjs','ready.json'].map(n=>path.join(this.root,n))])await noRedirects(file);
   await fs.mkdir(this.root,{recursive:true});await fs.rm(path.join(this.root,'ready.json'),{force:true});this.cache.clear();
   const dependencies=this.sources();const manifest={name:'jmake-project-modules',private:true,type:'module',dependencies};
   let old:any;try{old=await json(path.join(this.root,'package.json'))}catch{}
@@ -82,7 +90,7 @@ export class ModuleManager {
   }
   await fs.writeFile(path.join(this.root,'loader.mjs'),'export const resolve = name => import.meta.resolve(name);\nexport const load = name => import(name);\n');
   // 求值 Installer 前允许加载已经准备且逐项核验的直接包；后续失败会撤销就绪。
-  await write(path.join(this.root,'ready.json'),{declarations:this.declarations});
+  await write(path.join(this.root,'ready.json'),{declarations:this.declarations,status:'preparing'});
   try{
    const modules=await this.discover();const installers=new Map<string,{source:string;run:Function}>();
    for(const item of modules){if(item.module.installers===undefined)continue;if(!plain(item.module.installers))throw new Error(`${item.name} installers 必须是对象`);
