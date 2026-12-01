@@ -1,6 +1,8 @@
 # 可持续实施任务书：从 Core 到整体签收
 
-**最终已确认**　P1–P6 完成 Core、C/Linux、spm、dtc、四个新 Git 工具和集成发行；P0 只提供可复现的技术证据。插件 Command/顶层配置/DTC 同步 include/CTest 构建凭据、Linux 版本调整以及 Firmware 以旧工具功能为基线均已确认，详见[最终决策](decisions.md)。**正式结果**　本地可验证软件范围已按阶段与最终发行独立审阅完成，环境E项保留，见[总体验收](../development/final-acceptance.md)。每项需独立保存真实环境、输入、命令、退出码、文件/状态、失败证据，不允许用原型 PASS 代签正式实现。开发执行组织见[待审 Agent 编排](agent-orchestration.md)，正式开发已获用户授权，当前进度见[实施记录](../development/index.mdoc)。
+**最终已确认**　P1–P6 完成 Core、C/Linux、spm、dtc、四个新 Git 工具和集成发行；P0 只提供可复现的技术证据。插件 Command/顶层配置/DTC 同步 include/CTest 构建凭据、Linux 版本调整以及 Firmware 以旧工具功能为基线均已确认，详见[最终决策](decisions.md)。**正式结果**　本地可验证软件范围已按阶段与最终发行独立审阅完成，环境E项保留，见[总体验收](../development/final-acceptance.md)。每项需独立保存真实环境、输入、命令、退出码、文件/状态、失败证据，不允许用原型 PASS 代签正式实现。开发执行组织历史见[实施组织记录](agent-orchestration.md)，正式开发已获用户授权，当前进度见[实施记录](../development/index.mdoc)。
+
+以下任务表保留实施时的先后依赖与退出条件，是历史任务书。现行操作看指南，签名看 API 参考；阶段完成与环境缺口由正式验收页给出。
 
 ## 依赖与交付顺序
 

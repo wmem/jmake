@@ -1,16 +1,18 @@
-{% section id="spec:home" title="开发者规范：从工程声明到执行结果" %}
+{% section id="spec:home" title="行为规范：声明如何成为可信结果" %}
 
 {% directory-order items=["core.md","execution.md","install.md","spm.md","commands.md","dtc.md","tools.md","ctest.md"] /%}
 
-build 需要知道每个文件从哪里来；install 需要知道谁负责准备哪一种依赖。二者读同一个 JS 模块，却拥有不同的回调、状态和成功条件。内置标准库与独立插件使用同一套公开接口。编译器参数、源码包策略、数据生成和设备协议由相应库解释。
+本目录说明工程声明的可观察行为：谁参与构建、文件何时可读、失败后哪些结果能使用、安装和主动命令什么时候发生。函数和字段的精确签名集中在 [API 参考](../reference/index.mdoc)，不要从历史草案推测类型。
 
-| 正在实现或审阅的对象 | 阅读路线 |
+| 要理解的关系 | 阅读顺序 |
 | --- | --- |
-| P1 Core、规则库、Task | 先读[配置与实例](core.md)确定谁参与，再读[文件边与请求执行](execution.md)确定何时允许运行、何时能声称成功 |
-| P3 加载器、Installer、源码包 | 先读[模块加载与分派](install.md)确定谁负责恢复，再读[spm 工作区与旧格式](spm.md)确定哪些数据可写 |
-| 独立扩展 | 阅读[Command 与顶层导出](commands.md)，区分工程 Task、可发现命令和 Installer；具体工程写法见[使用示例](../guide/tools.md) |
-| 内置 DTC 与 Git 业务包 | 从[同步数据与文件生成](dtc.md)、[固件和设备](tools.md)进入，再看[CTest 构建凭据与五类测试](ctest.md) |
+| Target/Profile 如何选择实例 | [配置与实例](core.md)，再看[文件边与执行](execution.md) |
+| 安装为何与构建分开 | [模块与 Installer](install.md)，源码工作区进一步看 [spm](spm.md) |
+| Task 和工具命令如何发现与分派 | [统一 Command](commands.md)，实际操作见[指南](../guide/requests.md) |
+| 数据怎样生成受管输出 | [DTC](dtc.md)，再看[生成工程例子](../guide/tools.md) |
+| 固件和设备的边界 | [工具行为](tools.md)，完整参数进入联合手册中的对应独立包 |
+| 测试如何证明本次构建成功 | [CTest 凭据与协议](ctest.md)，再进入对应工具的场景手册 |
 
-“合同”约束可观察行为；“建议形态”给出基线或原型采用的拼写，最终类型、错误字段和 helper 协议仍可评审。“P0 实测”只适用于记录过的样本。本轮隔离样本见[研究记录](../plan/research.md)，正式入口尚未验证。各阶段能否签收，见[依据与证据](../plan/evidence.md)。
+正式软件实现与独立验收已经完成，实际覆盖以[软件总验收](../development/final-acceptance.md)为准；真实设备与私服等缺前提的 E 项仍保留。P0 helper、阶段建议拼写和旧计划不能替代现行公开接口，也不能把已有软件证明外推为所有环境通过。
 
 {% /section %}

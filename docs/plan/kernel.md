@@ -1,6 +1,6 @@
 # 内核版本：实际目标外部模块与 UML/CTest
 
-**已批准（2026-12-01 更新）**　不再把 Linux 6.6.157 当成 Jmake 必须通过的精确版本。P2 外部 Kbuild 使用实际目标的架构、flavour、release、配置和符号表验证；CTest 的 Kernel/Driver UML 客体优先使用现有 Ubuntu 6.8 源码与 BusyBox 1.38.0。**已验证**　两个源码树存在且能在隔离 O= 目录生成基本配置。**仍未验证**　真实外部 .ko、匹配 Ubuntu -138 的发行 ABI、真实 UML 启动及客体测试。P0 的 6.6.157 BLOCKED 是历史事实，不得冒充通过。
+**历史专项决策与准备计划。** 用户已取消把 Linux 6.6.157 作为强制精确版本门；P2 按实际目标架构/flavour/release/config/符号表验外部 Kbuild，CTest 使用 Ubuntu 6.8/BusyBox 1.38.0 UML。研究阶段只确认源码和基本配置，后续真实模块/ABI/客体软件结果见[两线内核与模块记录](../development/p2-linux.md)和[CTest 验收](../development/p5-ctest-acceptance.md)。本页保留当时的前提和检查计划，不以旧“仍未验证”代表当前进度；旧 .157 BLOCKED 也不回写成 PASS。
 
 | 对象 | 源码/产物真正的用途 | 需要的验收证据 |
 | --- | --- | --- |

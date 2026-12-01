@@ -1,17 +1,18 @@
-{% section id="development:home" title="正式实现与阶段证据" %}
+{% section id="development:home" title="实现版本与验收证据" %}
 
-本目录从正式开发开始记录公共接口和实测验收。产品语义由[最终决策](../plan/decisions.md)决定；当前进度见仓库根 DEVELOPMENT-STATUS.md。
+本目录保留真实命令、环境、缺陷修复和独立复验。它用于回答某个版本到底证明了什么，不作为第二套现行 API 文档。签名查[参考](../reference/index.mdoc)，行为查[规范](../spec/index.mdoc)，操作从[指南](../guide/index.mdoc)进入。
 
-首批实现以 [P1 公共接口](p1-api.md)连接注册、规划、CLI 和受管图执行；接口字段是实施细化，不能降低 F01/F02。阶段记录只标记实际跑过的命令。[P1 阶段验收](p1-acceptance.md)已关闭 Core 阶段门，后续模块继续独立交付与审阅。
+当前本地软件范围已按阶段与最终发行独立放行，具体版本、统计和 E 边界集中在[软件总体验收](final-acceptance.md)、[总矩阵](acceptance-matrix.md)和[发行独立审阅](release-review.md)。索引不再复制各阶段变化中的测试计数，避免旧汇总被误认为当前状态。
 
-[P2–P4阶段验收](p2-p4-acceptance.md)汇总C/Linux、安装/spm、DTC与通用保旧的真实命令和独立结论。细节分别见[C规则库](p2-c.md)、[Kbuild](p2-linux.md)、[spm](p3-spm.md)、[DTC](p4-dtc.md)，独立报告保留原缺陷和复验记录。P5/P6待各自最终门，不能从本页阶段通过外推设备或发行通过。
+| 需要核对 | 证据入口 |
+| --- | --- |
+| Core、生命周期、失败与恢复 | [P1 阶段验收](p1-acceptance.md)、[P1 独立审阅](p1-review.md) |
+| C/Linux、spm、DTC 与保旧 | [P2–P4 汇总](p2-p4-acceptance.md)，再按其中链接看专项原始失败/复验 |
+| 固件、pyOCD、Console 软件 | [三工具软件验收](p5-tools-acceptance.md)、[独立复验](p5-review.md) |
+| CTest 的 Native/Kernel/Driver/MCU/System | [CTest 软件验收](p5-ctest-acceptance.md)与[独立报告](ctest-review.md) |
+| 真实同快照性能与慢项 | [性能报告](performance.md)，包含五轮、双 cold 定义、动作数和原数组 |
+| 编辑器安装件与真实宿主 | [编辑器证据](editor.md)，区分 TextMate/服务/Extension Host 和人工目视 |
 
-[P5三个工具软件验收](p5-tools-acceptance.md)已依据83项独立批次放行；真实设备E项保持BLOCKED。[真实性能报告](performance.md)保留同快照/参数/-j20的五轮与双cold定义，包含Jmake的小增量慢项。完整发行与CTest另需各自审阅。
-
-[总验收矩阵](acceptance-matrix.md)逐项区分阶段通过与发行/环境门；[编辑器](editor.md)提供独立JS模板VSIX并保留GUI未测边界。
-
-[CTest本地软件验收](p5-ctest-acceptance.md)已按242项独立批次放行；主仓最终汇总256/256、0skip。最终candidate002发行10/10、0skip已独立通过；真实EH五项通过，E边界仍保留。
-
-[正式软件总体验收](final-acceptance.md)汇总完整实现、版本、可复跑命令与环境边界；[完整发行独立审阅](release-review.md)保留候选正例、新发现和修复复验，不能把旧候选成功替代新组签收。
+阶段初次失败、原型局限和初版接口记录保留其当时身份；后续成功不删除这些历史。只读封存发行件代表签收版本，新文档预览与 `docs/quality` 读者任务另记，不能覆盖原 release 证据或把 E 项改成 PASS。
 
 {% /section %}
