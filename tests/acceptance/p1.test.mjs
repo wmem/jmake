@@ -37,7 +37,7 @@ async function fixture(t, name, files = {}) {
     const argv = options.program ? [options.program, ...args] : [process.execPath, cli, ...args];
     const command = {argv, cwd, started: new Date().toISOString()};
     commands.push(command);
-    const child = spawn(argv[0], argv.slice(1), {cwd, env: {...process.env, NO_COLOR: '1'}, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+    const child = spawn(argv[0], argv.slice(1), {cwd, env: {...process.env, NO_COLOR: '1', ...options.env}, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     command.pid = child.pid;
     let stdout = '', stderr = '';
     child.stdout.on('data', v => stdout += v);
@@ -327,4 +327,41 @@ test('P1 concurrent clean waits for active build and shared ownership protects o
   const clean=f.start(['clean','a']);await new Promise(resolve=>setTimeout(resolve,100));assert.equal(clean.child.exitCode,null);assert.equal(f.exists('build/shared/out'),true);
   await rm(path.join(f.root,'hold'));ok(await build.done);ok(await clean.done);assert.equal(await f.text('build/shared/out'),'locked\n');
   ok(await f.run(['clean','b']));assert.equal(f.exists('build/shared/out'),false);assert.equal(await f.text('source'),'locked\n');
+});
+
+test('P1 clean without arguments selects default targets and an empty selection deletes nothing', {concurrency: false}, async t => {
+  const config = active => `export default({rule,target})=>{rule(${copyRule('build/a/base/out')});rule(${copyRule('build/b/base/out')});target('a',{default:${active},outputs:['build/a/base/out']});target('b',{default:false,outputs:['build/b/base/out']});};`;
+  const f=await fixture(t,'clean-defaults',{'source':'keep\n','jmake.js':config(true)});
+  ok(await f.run(['build','a','b','-j','2']));ok(await f.run(['clean']));assert.equal(f.exists('build/a/base/out'),false);assert.equal(f.exists('build/b/base/out'),true);
+  ok(await f.run(['build','a','b','-j','2']));await f.put('jmake.js',config(false));ok(await f.run(['clean']));
+  assert.equal(f.exists('build/a/base/out'),true);assert.equal(f.exists('build/b/base/out'),true);assert.equal(await f.text('source'),'keep\n');
+});
+
+test('P1 clean --all-profiles includes base and variants while preserving other targets', {concurrency: false}, async t => {
+  const f=await fixture(t,'clean-all-profiles',{'source':'profiles\n','jmake.js':`export default({target})=>{
+    const spec={resolve:ctx=>({outputs:[ctx.paths.targetDir+'/out'],rules:[{inputs:['source'],outputs:[ctx.paths.targetDir+'/out'],command:['sh','-ec','mkdir -p "$1"; cp source "$1/out"','copy',ctx.paths.targetDir]}]})};
+    target('a',{...spec,defaultProfile:'debug',profiles:{debug:{}}});target('b',spec);};`});
+  ok(await f.run(['build','a:','a:debug','b','-j','2']));ok(await f.run(['clean','a','--all-profiles']));
+  assert.equal(f.exists('build/a/base/out'),false);assert.equal(f.exists('build/a/profiles/debug/out'),false);assert.equal(f.exists('build/b/base/out'),true);
+});
+
+test('P1 GCC depfile tracks a header path containing spaces, quote and dollar', {concurrency: false}, async t => {
+  const f=await fixture(t,'depfile-special-path',{'src/source file.c':`#include "../inc/header '$.h"\nint fixture(void){return VALUE;}\n`,"inc/header '$.h":'#define VALUE 1\n',
+    'jmake.js':`export default({rule,target})=>{rule({inputs:['src/source file.c'],outputs:['build/a/base/out.o'],depfile:'build/a/base/out.d',command:['gcc','-MMD','-MF','build/a/base/out.d','-c','src/source file.c','-o','build/a/base/out.o']});target('a',{outputs:['build/a/base/out.o']});};`});
+  ok(await f.run(['--version'],{program:'gcc'}));ok(await f.run(['build','a','-j','2']));const original=await f.mtime('build/a/base/out.o');
+  ok(await f.run(['build','a','-j','2']));assert.equal(await f.mtime('build/a/base/out.o'),original,'no-op recompiled because depfile paths were parsed incorrectly');
+  await f.put("inc/header '$.h",'#define VALUE 2\n');ok(await f.run(['build','a','-j','2']));assert.notEqual(await f.mtime('build/a/base/out.o'),original,'discovered header update did not rebuild');
+});
+
+test('P1 an interrupted after effect stays unknown and a new request is separately recorded', {concurrency: false}, async t => {
+  const f=await fixture(t,'after-effect-unknown',{'source':'after\n','pause-after':'','jmake.js':eventPrelude+`export default({rule,target})=>{rule(${copyRule('build/a/base/out')});target('a',{outputs:['build/a/base/out'],after:async()=>{log('effect');while(existsSync(new URL('./pause-after',import.meta.url)))await new Promise(resolve=>setTimeout(resolve,20));log('after.done');}});};`});
+  const active=f.start(['build','a','-j','2']);const deadline=Date.now()+6000;
+  while(!(await f.lines('events')).includes('effect')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
+  if(!(await f.lines('events')).includes('effect')){try{process.kill(-active.child.pid,'SIGKILL');}catch{}const r=await active.done;assert.fail('after did not start: '+r.stderr);}
+  active.child.kill('SIGKILL');assert.equal((await active.done).signal,'SIGKILL');
+  const requestDir=path.join(f.root,'build/.jmake/requests');const [request]=await readdir(requestDir);assert.ok(request);
+  const journalPath=path.join(requestDir,request,'result.json');const interrupted=JSON.parse(await readFile(journalPath,'utf8'));assert.equal(interrupted.instances['a:'].lifecycle,'unknown');
+  await f.put('interrupted-journal.json',JSON.stringify(interrupted,null,2));await rm(path.join(f.root,'pause-after'));ok(await f.run(['build','a','-j','2']));
+  assert.equal((await f.lines('events')).filter(e=>e==='effect').length,2);assert.equal((await f.lines('events')).filter(e=>e==='after.done').length,1);
+  assert.equal(JSON.parse(await readFile(journalPath,'utf8')).instances['a:'].lifecycle,'unknown');assert.equal((await readdir(requestDir)).length,2);
 });
