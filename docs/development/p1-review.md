@@ -22,6 +22,7 @@ fixture 调用真实 `node bin/jmake.mjs`，不导入私有 Registry 或 P0 执�
 | 多输出 | 初次漏输出和历史成功后漏输出均失败；消费者未启动；修复后可恢复 | F02、A09 |
 | 生命周期 | JSON plan 无 Hook/工具；普通 no-op 仍有 Hook；文件/after 失败兑现独立 after、阻断依赖 after | F01、A10/A18 |
 | 请求结果 | Task 两次 build 的 requestId 不同；no-op 的本次文件/生命周期/角色确认成功 | p1-api、CT7 前置 |
+| 失败结果/depfile | 历史旧产物不出现在失败实例的成功角色中；独立成功实例仍可消费；漏声明 depfile 在放行消费者前失败 | F01/F02、CT7 前置 |
 | Command | 两包同名、Task 同名、Core 保留名均在 handler 前诊断；缺包帮助提示 install 且不准备模块 | CMD1–CMD4 |
 | 清理/取消 | 历史已删目标可清理；保留来源和其他目标；路径重定向拒删；SIGINT=130 且重试保留独立成功边 | F02、A09/A17 |
 

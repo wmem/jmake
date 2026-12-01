@@ -44,7 +44,7 @@ async function fixture(t, name, files = {}) {
     const done = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {try {process.kill(-child.pid, 'SIGKILL');} catch {}}, options.timeout ?? 15000);
       child.once('error', error => {clearTimeout(timer); reject(error);});
-      child.once('exit', (code, signal) => {
+      child.once('close', (code, signal) => {
         clearTimeout(timer);
         Object.assign(command, {code, signal, stdout, stderr, ended: new Date().toISOString()});
         resolve(command);
@@ -248,4 +248,25 @@ test('P1 graph rejects dependency cycles, duplicate producers and symlink output
   await mkdir(path.join(f.root,'build/a/base'),{recursive:true});await symlink(path.join(f.root,'source'),path.join(f.root,'build/a/base/out'));
   await f.put('jmake.js',`export default({rule,target})=>{rule(${copyRule('build/a/base/out')});target('a',{outputs:['build/a/base/out']});};`);
   r=await f.run(['build','a','-j','2']);bad(r);assert.equal(await f.text('source'),'original\n');assert.equal(f.exists('actions'),false);
+});
+
+test('P1 failed build result cannot expose a historical artifact as current success', {concurrency: false}, async t => {
+  const f=await fixture(t,'failed-result-artifacts',{'source':'current\n','build/bad/base/out':'historical\n','jmake.js':eventPrelude+`export default({rule,target,task})=>{
+ rule(${copyRule('build/good/base/out')});rule({outputs:['build/bad/base/out'],always:true,command:['sh','-ec','exit 9']});
+ target('good',{outputs:['build/good/base/out'],artifacts:{primary:'build/good/base/out'},after:()=>log('good.after')});
+ target('bad',{outputs:['build/bad/base/out'],artifacts:{primary:'build/bad/base/out'},after:()=>log('bad.after')});
+ task('inspect',async ctx=>{try{await ctx.build(['good','bad'],{jobs:2});throw new Error('EXPECTED_BUILD_ERROR')}catch(error){if(!error.result)throw error;writeFileSync(new URL('./results.json',import.meta.url),JSON.stringify(error.result));}});};`});
+  ok(await f.run(['inspect']));const result=JSON.parse(await f.text('results.json'));assert.equal(result.status,'failed');assert.ok(result.requestId);
+  const badInstance=result.instances.find(i=>i.name==='bad'), goodInstance=result.instances.find(i=>i.name==='good');
+  assert.notEqual(badInstance.files,'success');assert.notEqual(badInstance.lifecycle,'success');assert.deepEqual(badInstance.artifacts,{});
+  assert.equal(goodInstance.files,'success');assert.equal(goodInstance.lifecycle,'success');assert.equal(await readFile(goodInstance.artifacts.primary,'utf8'),'current\n');
+  assert.deepEqual((await f.lines('events')).filter(e=>e.endsWith('.after')),['good.after']);
+});
+
+test('P1 omitted declared depfile fails before releasing a file consumer', {concurrency: false}, async t => {
+  const f=await fixture(t,'missing-depfile',{'source':'depfile\n','omit-d':'','jmake.js':`export default({rule,target})=>{
+ rule({inputs:['source'],outputs:['build/a/base/out'],depfile:'build/a/base/out.d',command:['sh','-ec','mkdir -p build/a/base; cp source build/a/base/out; if ! test -e omit-d; then echo "build/a/base/out: source" > build/a/base/out.d; fi']});
+ rule({inputs:['build/a/base/out'],outputs:['build/a/base/end'],command:['sh','-ec','echo consumer >> actions; cp build/a/base/out build/a/base/end']});target('a',{outputs:['build/a/base/end']});};`});
+  bad(await f.run(['build','a','-j','2']));assert.equal(f.exists('build/a/base/end'),false);assert.deepEqual(await f.lines('actions'),[]);
+  await rm(path.join(f.root,'omit-d'));ok(await f.run(['build','a','-j','2']));assert.equal(await f.text('build/a/base/end'),'depfile\n');assert.equal((await f.lines('actions')).length,1);
 });
