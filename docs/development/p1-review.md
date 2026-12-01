@@ -39,7 +39,8 @@ CLI Owner 已确认 `build --list/--show/--plan/--generate` 的拼写；四种�
 | R1 旁支实例读取 | A，已修复并独立复验 | p1-api 规定 ctx.target 只读取已解析依赖。67ab87d 的 consumer 无 deps 仍可读取先选中的 sibling；`evidence/g1-review/registry-boundary.mjs` 预期拒绝但实际成功，原始失败见 registry-boundary-output.txt。d5acfe1 为默认/外部 ContextFactory 统一加依赖闭包约束。同一复现现 exit0，Registry 4 项与 modules 2 项单测独立重跑均通过。此结论仅覆盖该边界修复。 |
 | R2 恢复晚于扫描 | A，已修复并独立复验 | c8a086a 正式 CLI 被 SIGKILL 后留下 pending 与 torn 输出；下一请求先执行 resolve，再在 prepareGraph 中恢复，因此 resolve 读到了未确认半成品。execution 明确要求“在新扫描前按上次 pending 的路径组作废未确认输出”。原始失败见 recovery-before-scan-c8a086a。b2595c6 将恢复移到请求锁内、扫描/准备 Hook 前；同一负例与独立全22项回归通过，见 independent-fixed.log。 |
 | R3 clean 范围 | A，已修复并独立复验 | guide/requests 明确无参 clean 选择默认目标、--all-profiles 仅扩大所选目标。b2595c6 的无参 clean 删除了 default:false 目标，--all-profiles 报未知参数；clean-scope-b2595c6.log 保存两项失败。838a82c 修复后两项通过，并验证所有目标 default:false 时空选择不删除，见 clean-scope-fixed.log。 |
-| R4 特殊 depfile 路径 | B，中严重度，修复中 | 正式 GCC depfile 的头名 `inc/header '$.h`、源名带空格。首轮成功，但 no-op 重新编译，object mtime 改变。depfile-after-b2595c6.log 与 fixture 保存初次失败；depfile-diagnosis 还记录 Ninja deps 实际解析结果和后续头文件更新确实改变 object。已观察影响是反复编译，尚未观察错误产物。Main 已机制实测依赖流保留路径的方案，决定实现修复后复验；不以记录限制代替修复。 |
+| R4 特殊 depfile 路径 | B，中严重度，已修复并独立复验 | 正式 GCC depfile 的头名 `inc/header '$.h`、源名带空格。首轮成功，但 no-op 重新编译，object mtime 改变。depfile-after-b2595c6.log 与 fixture 保存初次失败；depfile-diagnosis 记录 Ninja deps 实际解析结果和头文件更新后 object 字节变化。db44d32 使用原生 GCC Make 解析与 Ninja 依赖行流、原文件路径；独立同一反例通过，完整30项无skip通过，证据 independent-depfix。 |
+| R5 反斜杠后空格解码 | B，中严重度，待修复复验 | 对新 parser 扩展真实 GCC -MMD/-MP 样本，头名包含一个反斜杠和空格时，GCC 写出三个反斜杠后空格；逐字符 parser 解码成两个，导致 valid depfile 被拒绝。产物未放行，未观察坏结果；depfile-make-escapes 保留 GCC 原始 .d 和失败命令。Main 已提交按连续反斜杠计数的 a6fb25c，待独立原反例复验。 |
 
 ## c8a086a 独立集成回归
 
@@ -60,3 +61,7 @@ b2595c6 的独立 `npm run build` exit0，22 项正式 CLI 验收 22 PASS、0 sk
 另加三个确定性故障窗口，均通过，证据 fault-windows。fixture 现场编译隔离 LD_PRELOAD shim，在原生 runner 的 pending→confirmed rename 前及成功后、runner 返回 Ninja 前暂停；杀 CLI 后消费者均未运行，下次请求成功且独立边 mtime 保持。第三项在 Node 恢复 unlink 第一个 pending 输出后暂停，再杀 CLI，下一次重试完整收敛。仅修改测试工程的进程环境，不在产品实现添加故障钩子，shim 源码与显式环境记录在 fixture/命令证据内。
 
 发行定位通过一次真实 `npm pack --ignore-scripts`，解包到隔离安装目录，使用解包出的 CLI 从独立工程构建成功、JSON version 正常；证据 packed-cli。没有全局安装或系统写入。当前测试共30项；上述结果不能替代尚待修复的 R4，完整同目标回归将在修复后执行。
+
+## db44d32 独立集成回归
+
+`npm run build` exit0；完整30项正式验收30 PASS、0 skip，包括R4原反例、所有恢复窗口和真实打包。Command fixture 还独立验证唯一 handler 只调用一次、configKey 原样交付、带空格选项及 `--` 参数、JSON stdout；失败预期必须为CLI正常非零退出，不能由超时/外部信号假通过。新增第31项暴露 R5，仍需修复复验；不以此前30项通过签收尚待修复的 parser 边界。

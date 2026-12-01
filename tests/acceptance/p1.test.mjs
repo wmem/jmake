@@ -430,3 +430,14 @@ test('P1 packed CLI resolves its native runner from an isolated installation dir
   ok(await f.run([installedCLI,'build','a','-j','2'],{program:process.execPath}));assert.equal(await f.text('build/a/base/out'),'packed\n');
   ok(await f.run([installedCLI,'version','--json'],{program:process.execPath}));
 });
+
+test('P1 GCC depfile preserves backslash-space, colon and hash header names', {concurrency:false}, async t=>{
+  const names=['back\\ space.h','back\\slash.h','colon:name.h','hash#name.h'];
+  const files={'src/main.c':names.map(name=>`#include "../inc/${name}"`).join('\n')+'\nint fixture(void){return V0+V1+V2+V3;}\n',
+    'jmake.js':`export default({rule,target})=>{rule({inputs:['src/main.c'],outputs:['build/a/base/out.o'],depfile:'build/a/base/out.d',command:['gcc','-MMD','-MP','-MF','build/a/base/out.d','-c','src/main.c','-o','build/a/base/out.o']});target('a',{outputs:['build/a/base/out.o']});};`};
+  names.forEach((name,index)=>files['inc/'+name]=`#define V${index} ${index}\n`);
+  const f=await fixture(t,'depfile-make-escapes',files);const first=await f.run(['build','a','-j','2']);
+  if(f.exists('build/a/base/out.d'))await f.put('observed-gcc.d',await f.text('build/a/base/out.d'));
+  ok(first);const original=await f.mtime('build/a/base/out.o');ok(await f.run(['build','a','-j','2']));assert.equal(await f.mtime('build/a/base/out.o'),original);
+  await f.put('inc/'+names[0],'#define V0 9\n');ok(await f.run(['build','a','-j','2']));assert.notEqual(await f.mtime('build/a/base/out.o'),original);
+});
