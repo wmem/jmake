@@ -1,6 +1,6 @@
 # 可持续实施任务书：从 Core 到整体签收
 
-**最终已确认**　P1–P6 完成 Core、C/Linux、spm、dtc、四个新 Git 工具和集成发行；P0 只提供可复现的技术证据。插件 Command/顶层配置/DTC 同步 include/CTest 构建凭据、Linux 版本调整以及 Firmware 以旧工具功能为基线均已确认，详见[最终决策](decisions.md)。**未验证**　本表中的正式功能和发布验收。每项需独立保存真实环境、输入、命令、退出码、文件/状态、失败证据，不允许用原型 PASS 代签正式实现。开发执行组织见[待审 Agent 编排](agent-orchestration.md)，正式开发已获用户授权，当前进度见[实施记录](../development/index.mdoc)。
+**最终已确认**　P1–P6 完成 Core、C/Linux、spm、dtc、四个新 Git 工具和集成发行；P0 只提供可复现的技术证据。插件 Command/顶层配置/DTC 同步 include/CTest 构建凭据、Linux 版本调整以及 Firmware 以旧工具功能为基线均已确认，详见[最终决策](decisions.md)。**正式结果**　本地可验证软件范围已按阶段与最终发行独立审阅完成，环境E项保留，见[总体验收](../development/final-acceptance.md)。每项需独立保存真实环境、输入、命令、退出码、文件/状态、失败证据，不允许用原型 PASS 代签正式实现。开发执行组织见[待审 Agent 编排](agent-orchestration.md)，正式开发已获用户授权，当前进度见[实施记录](../development/index.mdoc)。
 
 ## 依赖与交付顺序
 
@@ -47,13 +47,15 @@
 
 ## P6：可复跑的集成与发布记录
 
-各新仓建议随实现交付单一可重放入口。以下命令是**拟建验收夹具**，当前未提供这些产品脚本。各阶段可先检普通 fixture，再在授权环境中启用带版本/设备标签的单项。
+各新仓建议随实现交付单一可重放入口。以下是实际验收入口，版本、命令和退出状态见实施报告。各阶段可先检普通 fixture，再在授权环境中启用带版本/设备标签的单项。
 
 ```sh
-node --test --test-concurrency=1 tests/acceptance/p2.test.mjs
+node --test --test-concurrency=1 tests/acceptance/p2-c.test.mjs tests/acceptance/p2-linux.test.mjs
 node --test --test-concurrency=1 tests/acceptance/p4.test.mjs
-# 在四个新仓各自运行，使用拟建的测试入口
-node --test --test-concurrency=1 tests/acceptance/plugin.test.mjs
+# 在四个新仓分别运行各自完整包回归
+npm test
+# Core仓在最终manifest对应发行物上复跑
+npm run test:release
 # 在一次性消费工程验证正式发行物
 npm install --prefix "$sandbox" "$release_tgz"
 "$sandbox/node_modules/.bin/jmake" -P "$fixture" install

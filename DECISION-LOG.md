@@ -107,3 +107,7 @@ CTest docs-only1de6a2b恢复/适配完整27页usage与33个实际可读正文文
 ## I027 · 2026-12-02 · 最终JSON机器输出合同修复与候选版本
 
 Main实测Task返回function/Symbol时--json exit0输出裸undefined，Reviewer在候选001另复现toJSON返回undefined同类A。Core69df5c8打印前检查JSON.stringify的顶层undefined并转为非零/有效JSON诊断；普通void返回success、显式空data为null及原退出码保持。Main19项相关CLI回归、最终257/257全套（134.19s）均exit0，Reviewer19项+原7变体独立复验关闭源码反例，候选002待重装。将Core候选版本更新0.1.0-dev.2以区别已知缺陷001的dev.1，四工具版本保持各自独立。无新产品需求；不能以001九项正例掩盖新增A。
+
+## I028 · 2026-12-02 · 最终发行软件放行
+
+Reviewer a28493a已合e0e971c：candidate002/Core dev.2 452b310，manifest SHA4b24cad...e6491，独立10/10（9自设计+1作者流程外部原样副本）exit0/0skip/33.09s；相关CLI19和原7变体、同SHA VSIX真实EH五项独立通过，JSON A在实际安装件关闭，无开放A/严重B。Main同组完整组合1/1exit0/11.53s。最终仅收敛报告/交接/状态/完整HTML，不能假称新运行代码已测；用finalize-release逐字节/实现树核对已验002与最终包，保持四包和VSIX原SHA、Core runtime字节/元数据不变后本地封存。实体设备/私服/人工键盘主题及其它宿主E仍保留。

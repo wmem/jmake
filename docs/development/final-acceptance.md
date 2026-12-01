@@ -21,9 +21,9 @@
 
 Main已实际把Core装到新全局前缀，以空npm缓存从四独立Git bundle恢复精确提交，经install.modules/use/公开commands/Rule接同工程：DTC C/H/SV、真实Cortex-M4 ELF→objcopy BIN→APP头→LZ4包、pyOCD对实际ELF/BIN离线检查、裸Ninja、真实CTest CTP/当前receipt/JSON-JUnit-HTML/no-op/clean。独立Reviewer另用特殊字符前缀验同链，并真实调用已安装Linux helper产出.ko及spm Lua发行资源。没有物理设备动作或宿主insmod。
 
-历史candidate001的九项发行正例与真实ExtensionHost通过后，又确认非法顶层JSON结果A，因此未最终放行。Core69df5c8已修复，Main19项相关回归、257全套及Reviewer原7变体全部通过；当前Core候选版本为0.1.0-dev.2。新的候选组必须单独重装复验，以完整发行独立报告记载的manifest/SHA为准，不能把001的正例冒作新组已验。
+历史candidate001的九项发行正例与真实ExtensionHost通过后，又确认非法顶层JSON结果A，因此未最终放行。Core69df5c8已修复，Main19项相关回归、257全套及Reviewer原7变体全部通过；当前Core候选版本为0.1.0-dev.2。最终candidate002已单独重装：Core0.1.0-dev.2/452b310，manifest SHA256 4b24cad0274189e10e9753912e83bccab6751aa9d038df19bc30402c8b8e6491；Main完整组合1/1 exit0（11.53s），Reviewer10/10 exit0（33.09s）、0skip，并在真实安装件关闭三个JSON原例。无开放A/严重B，本地可验软件范围放行；001保留为已知缺陷历史。最终文档封装通过逐个bin/dist/native字节、runtime元数据及Git实现树比较继承该已验运行实现，凭证另存release/finalization.json。
 
-两个完整离线HTML经实际Chromium读取：Core48正文/151链接、CTest33正文/100链接，零页面错误；新报告加入后继续重建。所有源码、各仓Git版本、npm锁、C资产、模板/测试夹具、黄金件、用户与开发文档和原始失败记录均在work及独立仓。
+两个完整离线HTML经实际Chromium读取：Core50正文/158链接、CTest33正文/100链接，零页面错误；新报告加入后继续重建。所有源码、各仓Git版本、npm锁、C资产、模板/测试夹具、黄金件、用户与开发文档和原始失败记录均在work及独立仓。
 
 ## 环境边界
 

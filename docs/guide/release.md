@@ -36,6 +36,8 @@ npm test
 sh research/product-review/render.sh
 node scripts/package-release.mjs
 npm run test:release
+# 最终文档收敛包与已验候选运行字节比较后提升
+node scripts/finalize-release.mjs release/candidate-002 release/final
 ```
 
 各独立包先按其README构建和测试并本地提交，Core也先提交源码/文档。打包脚本拒绝未提交工作树，只在work/release内写文件，不publish、不push。可用JMAKE_RELEASE_DIR指定本work内另一组候选发行供test:release验证。

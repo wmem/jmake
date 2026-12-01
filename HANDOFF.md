@@ -33,7 +33,7 @@ cp -R examples/hello/. .cache/hello-demo/
 | integrations/vs-xtpl-js/scripts/test-host.mjs | 私有VSCode/Xvfb真实ExtensionHost；JTPL_HOST_CACHE和JTPL_HOST_EVIDENCE可隔离环境/证据 |
 | research/product-review/render.sh / browser.mjs | 重建edoc与真实Chromium离线正文/链接导航 |
 
-阶段证据不混计为独立设计数量：P1独立39，P2 C10/Linux7，P3受控模块/spm15，P4及保旧97，FW/PY/TTY83，CTest242，完整发行另列。包/平台/原始退出码与缺陷闭环见各报告；不要把数值相加当成无重复总Case数。两个文档浏览器验证为Core50页/155链接和CTest33页/100链接，均零页面错误。
+阶段证据不混计为独立设计数量：P1独立39，P2 C10/Linux7，P3受控模块/spm15，P4及保旧97，FW/PY/TTY83，CTest242，完整发行另列。包/平台/原始退出码与缺陷闭环见各报告；不要把数值相加当成无重复总Case数。两个文档浏览器验证为Core50页/158链接和CTest33页/100链接，均零页面错误。
 
 ## 后续边界
 
