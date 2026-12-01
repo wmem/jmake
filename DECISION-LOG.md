@@ -127,3 +127,27 @@ Agent按任务从AGENTS/routes读取对应API、源码和单测，历史、证�
 Reviewer fc53428独立确认首次Hello/Native、8类两跳路由、五HTML的160页583链接/19跨项目及63/598保护，开放A/严重B为零；后续仅添加交付报告和最终预览快照。Graph交叉10页50条命令关闭4项有证据的文档问题，负例非零与脚手架预期纠正原样保留。发现Core after失败的人类CLI不展开原异常，本轮仅说明BuildError.result排障入口，不扩大产品开发。四独立包文档按各自Git提交合入main，版本和协议不变。
 
 DOC002补证：最终报告加入后，Main五份预览163次页面访问/590次链接点击通过；Reviewer9edbcd9追加111页联合产物的10入口/62点击，SHA014aacdb5c996d1fda00a1454d8fb417b00c6f6be4aa732ec999b906c2d3524b。四包HTML与先前全量检查相同，补证只归档不触发再渲染封存或当前预览；独立文档门完整关闭。
+
+## MCU001 · 2026-12-02 · 正式迁移启动 · 用户已批准
+
+新任务按审核的KY3134 M0–M6实施，替代预检文档“未开始”状态。复用唯一Main与三个既有native Worker；旧KY3134和三依赖主树只读，迁移工作树置本仓migrations/并由本地exclude忽略，源码仍分别独立Git提交。基线另设detached全树与三旧pin，Host另树避免Xmake配置争用。原用户允许全部逻辑CPU/所有适用仿真并发，当前20逻辑CPU在基线与SDK测试间动态分配，不设旧10核/2仿真上限。
+
+## MCU002 · 2026-12-02 · 公共适配接口冻结 · 技术实现
+
+cmlib导出异步sources({modules=['core'],os?,cpu?,adapters=[],integrations=[]})，返回绝对files/includes、空或真实defines/cflags、groups与perSource；不自动补依赖或推广项目私有宏。MSP保留systemIncludes及13个RT源码专属宏，Boot导出components和entry:false显式嵌入集合，保留soft独立ABI。项目自身的编译/链接组合桥仅用公开TargetSpec/Rule表达每源argv与真实产物；当前@jmake/c缺每源参数不先验当bug，也不擅增Core产品范围。源序变化须核对注册表与链接效果，不以集合相同代签所有可观察行为。
+
+## MCU003 · 2026-12-02 · 现行边界与差异
+
+原KY MCU AGENTS的A–E字母定义与本次用户要求不同，按用户最新分类执行并保留差异说明。先前预检NOTES的“DTC非必须”以新任务书的尽量DTC/唯一板根目标覆盖。I023已有旧2→新4事实，迁移如触发该空Case场景要单列认可/回退议题，不能因原Jmake已批准差异就声称本工程保持旧码。此项尚无迁移实测触发，不阻塞无关M0/M1工作。
+
+## MCU004 · 2026-12-02 · Host负向构建保持原失败分类
+
+旧Workflow实际编译/链接失败且匹配诊断才PASS，意外成功或缺诊断为测试FAIL1。早期迁移negative-check producer把断言放Rule内，使不符合预期时变Core构建ERROR2；这是迁移偏差，不是新合同。采用negative-attempt JSON角色仅确认真实尝试，Workflow按原断言给SUCCESS/FAIL1；启动器缺失/取消为ERROR2，不签ELF/负例成功假凭据。四个真实GCC/启动故障分支0/1/1/2已逐项复验，原C expected-exit不动。
+
+## MCU005 · 2026-12-02 · 公共数据与参数保真
+
+四固件Base已真实Jmake构建0；455编译单元与旧真实GCC argv在仅工作树路径、Firmware头目录、depfile记账和字节相等clock生成头路径归一后逐token有序一致，4个链接参数和对象次序也一致。Boot/App各增加8字节与当前Git版本+dirty身份字符串增长对应，Flash/RAM边界、Boot8192栈与App72032堆不变，原镜像CRC/HEX/向量检查已0，后续薄适配仍须复验。DTC Board根已聚合layout/clock/RTOS/硬件组件defaults，4固件data驱动源模块选择、ABI、定义与语言；JS图不塞进DTC。
+
+## MCU006 · 2026-12-02 · I023真实迁移出口差异 · 待用户选择
+
+原要求/行为：旧System Job执行--case且没有标准C Test Run Step，真实拒绝exit2，无测试动作。拟保留：现Jmake/CTest纯selection_error返回4，仍无测试动作；不暗改独立插件既有合同。理由：替换前端已存在I023与命令文档差异，保留统一错误类别无需项目私有fork。影响：检查确切2的脚本需认可4，非零拒绝与设备安全不变。任务书M4明确要求获得认可或回退，Main已发异步选择；未以用户沉默代批准，也不阻塞无关构建/测试。真实System Case结果/名字已按原行为修复，不将steps-only中间态签为保留结果。
