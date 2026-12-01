@@ -1,0 +1,19 @@
+{% section id="guide:home" title="从 hello 走到完整工程" %}
+
+{% directory-order items=["start.md","targets-rules.md","requests.md","dependencies.md","tools.md","ctest.md","device-tools.md","editor.md","release.md"] /%}
+
+使用路线围绕一件逐渐变复杂的事情展开：先产生一个程序，再为它选择参数、接入生成文件和测试，最后才引入设备及发行。每页给出完整例子，或明确标出应放回哪一个完整配置的片段；不要把几页相互独立的工程目录混在一起。
+
+1. [安装并运行 hello](start.md)：从现成 tgz 到个人 prefix、空消费目录和真实可执行文件。
+2. [目标变体与生成 Rule](targets-rules.md)：为同一程序选择 Profile，把生成文件写成可调度的输入关系。
+3. [Task、Hook 与失败恢复](requests.md)：区分主动请求和成功回调，读取本次结果并限定清理范围。
+4. [工具模块与源码依赖](dependencies.md)：分别准备私有 npm 安装树和可锁定 Git 工作区。
+5. [DTC 生成头与 SV](tools.md)：用完整数据/模板工程把生成物交给真正的消费者。
+6. [Native CTest](ctest.md)：构建 C runtime 测试、运行 CTP、定位本次 receipt 和报告，再进入其它测试场景。
+7. [固件、pyOCD 和 Console](device-tools.md)：先验证文件/地址，再按真实设备前提显式操作。
+8. [模板编辑器](editor.md)：给现有 .tpl 工程选择独立 JS 语言，不覆盖旧 Lua 用户。
+9. [发行与源码恢复](release.md)：使用已取得的 tgz/bundle，区分最新预览和已封存签收件。
+
+知道具体对象时直接查 [API 参考](../reference/index.mdoc)；要理解调度、安装和协议规则时查[行为规范](../spec/index.mdoc)。阶段开发记录是证据，不是另一套接口定义。
+
+{% /section %}

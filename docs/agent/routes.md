@@ -4,7 +4,7 @@
 
 | 任务 | 首读页面 | 精确实现/声明 | 精确测试 |
 | --- | --- | --- | --- |
-| Target/Profile/Rule、Hook、ctx.build、Command/JSON | [Core API](../reference/core.md)；必要时[执行语义](../spec/execution.md) | `src/core/types.ts`、`src/core/registry.ts`、`src/core/lifecycle.ts`、`src/core/context.ts`、`src/core/commands.ts`、`src/cli.ts` | `tests/acceptance/p1.test.mjs`、`tests/acceptance/transient.test.mjs`、`tests/acceptance/command-result.test.mjs`、`tests/acceptance/json-result.test.mjs`；`tests/graph/graph.test.mjs` |
+| Target/Profile/Rule、Hook、ctx.build、Command/JSON | [Core API](../reference/core.md)；必要时[执行语义](../spec/execution.md) | `src/core/types.ts`、`src/core/graph.ts`、`src/core/registry.ts`、`src/core/lifecycle.ts`、`src/core/context.ts`、`src/core/commands.ts`、`src/cli.ts` | `tests/acceptance/p1.test.mjs`、`tests/acceptance/transient.test.mjs`、`tests/acceptance/command-result.test.mjs`、`tests/acceptance/json-result.test.mjs`；`tests/graph/graph.test.mjs` |
 | GCC/C++/ARM、参数层/库/ABI/生成头 | [C API](../reference/c.md) | `src/modules/c/index.ts`、`src/modules/c/options.ts`、`src/modules/c/toolchain.ts` | `tests/acceptance/p2-c.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
 | Kbuild、已准备内核、共享符号 | [Linux API](../reference/linux.md) | `src/modules/linux/index.ts`、`src/modules/linux/runner.ts` | `tests/acceptance/p2-linux.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
 | JS 模块安装/隔离/Installer | [安装规范](../spec/install.md)、[依赖教程](../guide/dependencies.md) | `src/core/modules.ts`、`src/cli.ts` | `tests/acceptance/install-readiness.test.mjs`、`tests/acceptance/install-paths.test.mjs`、`tests/acceptance/p3-review.test.mjs` |

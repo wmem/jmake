@@ -4,9 +4,10 @@
 
 ## 安装和关联工程模板
 
-在 VS Code 的 **Extensions: Install from VSIX…** 中选择封存目录的安装件。已有 code 命令时也可执行以下命令；它在用户选择的编辑器环境安装，不是 Jmake install.modules：
+在 VS Code 的 **Extensions: Install from VSIX…** 中选择封存目录的安装件。先把 `ReleaseDir` 设为已取得的发行目录绝对路径（与[快速开始](start.md)同义）；不要求沿用另一个终端的变量。已有 code 命令时也可执行以下命令；它在用户选择的编辑器环境安装，不是 Jmake install.modules：
 
 ```sh
+: "${ReleaseDir:?请先设置实际发行目录的绝对路径}"
 code --install-extension "$ReleaseDir/vs-xtpl-js-0.1.0.vsix"
 ```
 

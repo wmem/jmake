@@ -21,7 +21,9 @@
 把 `ReleaseDir` 设为实际封存目录，`RestoreRoot` 设为不存在的新位置；下面各 clone 都读取本地 bundle，不访问远端。不要把 RestoreRoot 指向已有旧工具或现有工作仓。
 
 ```sh
-RestoreRoot="$DemoRoot/restored-work"
+: "${ReleaseDir:?请先设置实际发行目录的绝对路径}"
+RestoreParent="$(mktemp -d "${TMPDIR:-/tmp}/jmake-source.XXXXXX")"
+RestoreRoot="$RestoreParent/work"
 git clone "$ReleaseDir/jmake.bundle" "$RestoreRoot"
 mkdir -p "$RestoreRoot/packages"
 git clone "$ReleaseDir/jmake-firmware.bundle" "$RestoreRoot/packages/jmake-firmware"
