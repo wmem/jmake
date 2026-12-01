@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
-import {mkdtemp,mkdir,writeFile,readFile,readdir,lstat,rm,rename} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,readFile,readdir,lstat,rm,rename,symlink} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -60,9 +60,21 @@ test('P3 review ordinary module installation is isolated and rejects direct and 
  await f.put('plugin/package.json',pkg('plugin','1.0.0',{dependencies:{leaf:'file:'+path.join(f.root,'leaf')}}));await f.put('plugin/index.js',`export {value} from 'leaf';`);
  await f.put('package.json','{"type":"module","name":"untouched"}');await f.put('jmake.js',`export const install={modules:{plugin:'file:./plugin'}};export default async({use,task})=>{const m=await use('plugin');task('probe',()=>({origin:m.value}));};`);
  ok(await f.run(['install']));let r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).origin,'private-leaf');assert.equal(JSON.parse(await f.text('package.json')).name,'untouched');
+ await f.put('leaf/index.js',`export const value='private-leaf-rebuilt';`);r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).origin,'private-leaf','ordinary use changed local installed contents');ok(await f.run(['install']));r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).origin,'private-leaf-rebuilt');
  for(const name of ['plugin','leaf']){await f.put('node_modules/'+name+'/package.json',pkg(name,'9.0.0'));await f.put('node_modules/'+name+'/index.js',`export const value='WRONG-PARENT';`)}
- await rm(path.join(f.root,'.jmake/modules/node_modules/leaf'),{recursive:true,force:true});r=await f.run(['probe','--json']);bad(r);assert.match(r.stderr,/leaf/);assert.doesNotMatch(r.stdout,/WRONG-PARENT/);
+ await f.put('.jmake/modules/unchecked.mjs',`import {value} from 'plugin';console.log(JSON.stringify({origin:value}));`);
+ await rm(path.join(f.root,'.jmake/modules/node_modules/leaf'),{recursive:true,force:true});const unchecked=await f.run(['.jmake/modules/unchecked.mjs'],{program:process.execPath});ok(unchecked);assert.equal(JSON.parse(unchecked.stdout).origin,'WRONG-PARENT');r=await f.run(['probe','--json']);bad(r);assert.match(r.stderr,/leaf/);assert.doesNotMatch(r.stdout,/WRONG-PARENT/);
  ok(await f.run(['install']));await rm(path.join(f.root,'.jmake/modules/node_modules/plugin'),{recursive:true,force:true});r=await f.run(['probe','--json']);bad(r);assert.match(r.stderr,/plugin/);ok(await f.run(['install','--list','--json']));
+});
+
+test('P3 review dependency preflight agrees with native ESM resolution inside the private tree',async t=>{
+ const f=await fixture(t,'phantom-node-modules'),pkg=name=>JSON.stringify({name,version:'1.0.0',type:'module',exports:'./index.js'});
+ await f.put('leaf/package.json',pkg('leaf'));await f.put('leaf/index.js',`export const value='private';`);await f.put('plugin/package.json',JSON.stringify({...JSON.parse(pkg('plugin')),dependencies:{leaf:'file:'+path.join(f.root,'leaf')}}));await f.put('plugin/index.js',`export {value} from 'leaf';`);
+ await f.put('jmake.js',`export const install={modules:{plugin:'file:./plugin'}};export default async({use,task})=>{const m=await use('plugin');task('probe',()=>({origin:m.value}));};`);ok(await f.run(['install']));
+ await f.put('node_modules/leaf/package.json',pkg('leaf'));await f.put('node_modules/leaf/index.js',`export const value='WRONG-PARENT';`);await rm(path.join(f.root,'.jmake/modules/node_modules/leaf'),{recursive:true});
+ await f.put('.jmake/modules/node_modules/node_modules/leaf/package.json',pkg('leaf'));await f.put('.jmake/modules/node_modules/node_modules/leaf/index.js',`export const value='unreachable-phantom';`);
+ await f.put('.jmake/modules/unchecked.mjs',`import {value} from 'plugin';console.log(JSON.stringify({origin:value}));`);const native=await f.run(['.jmake/modules/unchecked.mjs'],{program:process.execPath});ok(native);
+ const result=await f.run(['probe','--json']);ok(result);assert.deepEqual(JSON.parse(result.stdout),JSON.parse(native.stdout));assert.equal(JSON.parse(result.stdout).origin,'unreachable-phantom');assert.doesNotMatch(result.stdout,/WRONG-PARENT/);
 });
 
 test('P3 review machine stdout encodes a string Task result as JSON',async t=>{
@@ -91,6 +103,7 @@ test('P3 review real npm registry aliases, required peers, optional absence and 
  for(const [project,range,expected]of [['one','^1','one'],['two','^2','two']]){await f.put(project+'/package.json','{"type":"module"}');await f.put(project+'/jmake.js',`export const install={modules:{alias:'npm:real-plugin@${range}'}};export default async({use,task})=>{const {value}=await use('alias');task('probe',()=>value);};`);ok(await f.run(['-P',path.join(f.root,project),'install'],{env}));const r=await f.run(['-P',path.join(f.root,project),'probe','--json'],{env});ok(r);assert.deepEqual(JSON.parse(r.stdout),{marker:expected,leaf:'leaf-one',peer:'peer'});}
  const lock=await f.text('one/.jmake/modules/package-lock.json');await f.put('lock-before.json',lock);await pack('real-plugin','1.1.0',plugin('one-new'),dependencies);
  ok(await f.run(['-P',path.join(f.root,'one'),'install'],{env}));assert.equal(await f.text('one/.jmake/modules/package-lock.json'),lock);
+ await f.put('one/jmake.js',`export const install={modules:{alias:'npm:real-plugin@^1',peerhost:'^1'}};export default async({use,task})=>{const {value}=await use('alias');task('probe',()=>value);};`);ok(await f.run(['-P',path.join(f.root,'one'),'install'],{env}));const afterManifest=await f.run(['-P',path.join(f.root,'one'),'probe','--json'],{env});ok(afterManifest);assert.equal(JSON.parse(afterManifest.stdout).marker,'one','adding a declaration refreshed an unrelated locked range');
  const before=requests.length;ok(await f.run(['-P',path.join(f.root,'one'),'probe','--json'],{env}));ok(await f.run(['-P',path.join(f.root,'one'),'install','--list','--json'],{env}));assert.equal(requests.length,before,'query/Task unexpectedly accessed registry');
  ok(await f.run(['-P',path.join(f.root,'one'),'install','--update'],{env}));const updated=await f.run(['-P',path.join(f.root,'one'),'probe','--json'],{env});ok(updated);assert.equal(JSON.parse(updated.stdout).marker,'one-new');assert.notEqual(await f.text('one/.jmake/modules/package-lock.json'),lock);
  const other=await f.run(['-P',path.join(f.root,'two'),'probe','--json'],{env});ok(other);assert.equal(JSON.parse(other.stdout).marker,'two');await f.put('registry-requests.json',JSON.stringify(requests,null,2));await f.put('lock-after.json',await f.text('one/.jmake/modules/package-lock.json'));
@@ -156,4 +169,11 @@ test('P3 review cancelling Git package preparation leaves no writer after the CL
  const active=f.start(['install'],{env});const deadline=Date.now()+10000;while(!f.exists('prepare-pid')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(f.exists('prepare-pid'),'prepare did not start');const pid=Number(await f.text('prepare-pid'));active.child.kill('SIGINT');
  await new Promise(resolve=>setTimeout(resolve,1200));const survived=existsSync('/proc/'+pid);await f.put('cancellation-observation.json',JSON.stringify({pid,survived,cliExitCode:active.child.exitCode}));if(survived)try{process.kill(pid,'SIGKILL')}catch{}await rm(path.join(f.root,'hold'));const result=await active.done;
  assert.equal(result.code,130,result.stdout+result.stderr);assert.equal(survived,false,'Git prepare writer survived cancellation');assert.equal(f.exists('.jmake/modules/ready.json'),false);
+});
+
+test('P3 review recursive cycles, development overlap and redirected install paths fail safely',async t=>{
+ const f=await fixture(t,'recursive-path-rejection');const origin=await source(f,'origin',{'source':'keep'});await f.put('origin/xspm.json',JSON.stringify({dependencies:{again:origin+'#main'}}));await commit(f,'origin','cycle');
+ await spmConfig(f,{dependencies:{root:origin+'#main'}});let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/环|cycle/);assert.equal(f.exists('xspm-lock.json'),false);
+ await spmConfig(f,{dependencies:{normal:{source:origin+'#main',path:'deps/shared'}},devDependencies:{dev:{source:origin+'#main',path:'deps/shared/child'}}});r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/重叠|overlap/);
+ await rm(path.join(f.root,'deps'),{recursive:true,force:true});await f.put('outside/keep','unchanged');await symlink(path.join(f.root,'outside'),path.join(f.root,'deps'));await spmConfig(f,{dependencies:{sample:origin+'#main'}});r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/重定向|Symbolic/);assert.equal(await f.text('outside/keep'),'unchanged');
 });

@@ -14,3 +14,5 @@
 维护差分在隔离旧工具副本运行：reinit选择、dirty与开发分支额外commit保护（含force不丢commit）、origin错误、clean全删除预检、递归dev/noDev保留、prune过期包和选择clean保锁均与旧工具一致。另验证Installer重复/保留/未知key先于handler失败，无Lua不需Xmake，Lua缺运行时不记initialized且修复重试成功。证据p3-expanded（其中Lua错误仅写stdout，首个fixture误只查stderr，已纠正；真实产品错误PARENT_FAULT在stdout，非新增缺陷）、lua-diff-fixed、p3-maintenance-matrix。
 
 当前13组中取消安装S4仍失败，不签P3 PASS。E：真实私有registry/Git服务的凭据失效与权限场景没有可用凭据，BLOCKED；已完成真实回环HTTP与本地Git等价服务，不能将其称为私服鉴权通过。
+
+另补原生ESM解析对照、递归循环、普通/dev路径重叠和符号链接重定向负例。一次探索错误地假设ESM不会查找私有node_modules/node_modules位置；实际原生Node与正式use均读取该私有树内的相同包，未回退到工程父包。该项为fixture假设错误（phantom-parent原日志保留），已改为与原生Node对照，不把限制合法原生解析的位置抬为新要求。直接/间接包真正缺失时，裸Node读父包、正式use拒绝，仍保留原负例。
