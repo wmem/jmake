@@ -1,6 +1,6 @@
 # Jmake 开发状态
 
-2026-12-01：正式开发已由用户授权；本会话为唯一 Main，未创建替代 Main。当前 G0 → G1，P1 尚未签收。工作目录是唯一正式仓库；父目录、旧工具和真实工程只读。
+2026-12-01：正式开发已由用户授权；本会话为唯一 Main，未创建替代 Main。当前 G1 独立阶段门收尾，G2 C/Linux 与 G2/P3 spm 并行；P1 尚待最后审阅结论。工作目录是唯一正式仓库；父目录、旧工具和真实工程只读。
 
 ## 环境与执行权限
 
@@ -18,4 +18,14 @@
 
 ## 阶段门与未测
 
-P1–P6、A01–A20、DTC/FW/PY/TTY/CT 均未签收。Core 首批集成 c8a086a 已实现真实 CLI/图/原生 runner；主仓首轮30测试27通过3失败，修复中。最先运行正式入口的输入集合增删、多输出缺件、Profile/依赖、Command 冲突和 Hook 负例。实机项须另获授权；实际目标 ABI 仍待验证；隔离 Ubuntu 6.8 源实际编出 release=6.8.12 的 UML linux/Module.symvers 和静态 BusyBox，rootfs 真启动及关机退出0。日志 evidence/kernel-prep/{build,boot}.log；尚未跑 CT2/CT3 Case/ABI。研发记录和证据按阶段更新，不用 P0 结果代签。
+P1–P6、A01–A20、DTC/FW/PY/TTY/CT 均未签收。Core 首批集成 c8a086a 已实现真实 CLI/图/原生 runner；主仓首轮30测试27通过3失败均已修，后续42/42+21图测试通过；独立30正式CLI全部通过，额外特殊路径边界继续复验。最先运行正式入口的输入集合增删、多输出缺件、Profile/依赖、Command 冲突和 Hook 负例。实机项须另获授权；实际目标 ABI 仍待验证；隔离 Ubuntu 6.8 源实际编出 release=6.8.12 的 UML linux/Module.symvers 和静态 BusyBox，rootfs 真启动及关机退出0。日志 evidence/kernel-prep/{build,boot}.log；尚未跑 CT2/CT3 Case/ABI。研发记录和证据按阶段更新，不用 P0 结果代签。
+
+## 2026-12-02 可恢复检查点
+
+- Main 当前实现：spm JS Installer/API 与 Lua桥，首批三组真实Git/Lua/旧CLI差分通过，尚未签P3。
+- /root/cli 已复用 g2/c：@jmake/c 首提交9e5a387已合主仓；9项真实gcc/g++/ARM测试自测通过，Main复跑中。
+- /root/graph 已复用 g2/linux：实际Kbuild模块实现中，使用准备好的UML树与实际目标树分别留证。
+- /root/review 正在G1全套独立验收（30+额外转义fixture），保留每次A/B缺陷反例与修复复验，不重复派发。
+- G0 edoc validate/outline/build已退出0，可打开 docs/jmake-review.html；随后随阶段报告继续重建。
+- Core依赖流修复a6fb25c已通过8种真实特殊头路径首编/no-op/改头；主仓native/runner.c不得由其他Worker并发编辑。
+- CPU/仿真无项目额外上限；guest准备已结束，当前编译预算可由两个实现Worker按-j4分配，必要时Main协调全部20线程。
