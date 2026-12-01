@@ -1,0 +1,30 @@
+// Documentation-only check. Consume the sealed package; never rebuild release.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+const docsRepo=path.resolve(import.meta.dirname,'../../..');
+const sourceRepo=path.resolve(process.argv[2]??docsRepo),releaseDir=path.join(sourceRepo,'release/final');
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const hashes=async()=>Object.fromEntries(await Promise.all((await fs.readdir(releaseDir)).map(async name=>[name,hash(await fs.readFile(path.join(releaseDir,name)))])));
+const sealedBefore=await hashes(),cacheBase=path.join(sourceRepo,'.cache/docs-quality');await fs.mkdir(cacheBase,{recursive:true});
+const demoRoot=await fs.mkdtemp(path.join(cacheBase,'readme-')),prefix=path.join(demoRoot,'cli'),project=path.join(demoRoot,'hello'),npmCache=path.join(demoRoot,'npm-cache');
+assert.equal((await fs.readdir(demoRoot)).length,0);await fs.mkdir(project);await fs.mkdir(npmCache);
+let env={...process.env,TMPDIR:cacheBase,npm_config_cache:npmCache};const commands=[];
+function run(program,args=[],cwd=project){const result=spawnSync(program,args,{cwd,env,encoding:'utf8'});commands.push({program,args,cwd,PATH:env.PATH,code:result.status,signal:result.signal,stdout:result.stdout,stderr:result.stderr});writeFileSync(path.join(import.meta.dirname,'readme-commands.json'),JSON.stringify(commands,null,2)+'\n');assert.equal(result.status,0,result.stdout+'\n'+result.stderr);return result.stdout}
+const versions={};for(const[program,args]of [['node',['--version']],['npm',['--version']],['ninja',['--version']],['gcc',['--version']]])versions[program]=run(program,args,sourceRepo);
+run('npm',['install','--global','--prefix',prefix,'--cache',npmCache,path.join(releaseDir,'jmake-0.1.0-dev.2.tgz')],sourceRepo);
+env={...env,PATH:path.join(prefix,'bin')+path.delimiter+env.PATH};
+const installedCore=path.join(run('npm',['root','--global','--prefix',prefix],sourceRepo).trim(),'jmake');
+run('cp',['-R',path.join(installedCore,'examples/hello')+'/.',project+'/'],sourceRepo);
+assert.match(run('jmake',['--version']),/0\.1\.0-dev\.2/);
+run('jmake',['install']);assert.match(run('jmake',['build','--list']),/hello/);run('jmake',['build','hello','--plan']);
+await assert.rejects(fs.access(path.join(project,'build/hello/base/hello')));
+run('jmake',['build','hello']);assert.equal(run('./build/hello/base/hello'),'hello\n');
+const executable=path.join(project,'build/hello/base/hello'),before=(await fs.stat(executable,{bigint:true})).mtimeNs.toString();run('jmake',['build','hello']);const after=(await fs.stat(executable,{bigint:true})).mtimeNs.toString();assert.equal(after,before);
+const sealedAfter=await hashes();assert.deepEqual(sealedAfter,sealedBefore);
+const readme=await fs.readFile(path.join(docsRepo,'README.md'),'utf8'),fence=readme.match(/```sh\n([\s\S]*?)\n```/)[1];
+const result={status:'success',scope:'README/guide-start package-to-hello only; no release regeneration or implementation changes',sourceRepo,docsRepo,releaseDir,demoRoot,prefix,project,npmCache,initialPrefixAndCache:'new empty run directory',readmeFenceSha256:hash(fence),versions,environment:{PATHBefore:process.env.PATH,PATH:env.PATH,TMPDIR:env.TMPDIR,npm_config_cache:npmCache},installedCore,installedCLI:await fs.realpath(path.join(prefix,'bin/jmake')),runner:await fs.realpath(path.join(installedCore,'dist/jmake-runner')),commands,hello:'hello\n',noopExecutableMtimeNs:{before,after},sealedReleaseUnchanged:true,sealedBefore,sealedAfter};
+await fs.writeFile(path.join(import.meta.dirname,'readme-result.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify({status:result.status,project,hello:result.hello,commands:commands.length,sealedReleaseUnchanged:true},null,2));

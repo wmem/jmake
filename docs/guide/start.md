@@ -1,59 +1,83 @@
-# 建立并检查一个 C 工程
+# 安装发行包并运行第一个工程
 
-本例用随发行提供的 @jmake/c 将 src/main.c 编译为打印 hello 的程序。完整可复制工程在 examples/hello；正式CLI回归见 tests/acceptance/manual.test.mjs。消费工程不需要 package.json 或 TypeScript 编译环境。
+本页从现成的 `jmake-0.1.0-dev.2.tgz` 开始，把发行包内的 hello 复制到一个新目录，完成安装准备、查询、构建和实际运行。消费工程不需要 TypeScript、Core 源码或外部插件。
 
-## 运行前准备什么
+## 检查运行条件
 
-| 用途 | 需要准备 |
-| --- | --- |
-| 运行正式工具 | Linux、Node.js 24、npm、Ninja，以及本地打包的 Jmake CLI。发行采用 npm 全局安装，消费工程无需编译 TypeScript |
-| 编译本例 | 可定位的本机 GCC。交叉工具链、内核准备树由对应目标单独提供 |
-| 使用内置库 | C 规则库随发行版固定版本提供；本例不用单独安装 Git 插件，也无需根 package.json |
+Core 包已经含编译后的 JS、标准库和原生 runner。本版实际签收 Linux x86_64/glibc；运行 CLI 需要 Node >=24、npm 和 Ninja，编译 hello 还需要 GCC。先执行以下命令，它们都应能显示版本：
 
-可对构建好的实际发行包执行 `npm install --global <发行包.tgz>`，再用 `jmake --version` 检查入口。尖括号需替换为实际包路径；也可用 --prefix 指定个人安装目录，无需系统安装。验证主机用过 Node v24.15.0、npm 11.12.1、Ninja 1.11.1 和 GCC 13.3.0；这些是正式实现的实测组合；当前打包原生runner只签收Linux x86_64，其它宿主未测。
-
-## 准备两个文件
-
-建立一个目录，以下两个相对路径均从该目录起算。将源程序保存为 `src/main.c`。
-
-```c
-#include <stdio.h>
-
-int main(void) {
-    puts("hello");
-    return 0;
-}
+```sh
+node --version
+npm --version
+ninja --version
+gcc --version
 ```
 
-将下列工程配置保存为同目录下的 `jmake.js`。`default` 在配置阶段声明对象，`binary` 由普通规则库提供。没有安装需求时可省略 `install`。binary/gcc 是已实现的公开工厂。
+封存测试使用 Node 24.15.0、npm 11.12.1、Ninja 1.11.1、GCC 13.3.0。这是已测组合，不是对其它系统的推定。缺工具时先准备本机运行环境，普通构建不会安装系统包。
 
-```javascript
-export default async function ({ use, target }) {
-    const { binary, gcc } = await use("@jmake/c")
-    target("hello", binary({ toolchain: gcc(), files: ["src/main.c"] }))
-}
+## 用个人 prefix 安装
+
+先取得封存发行目录。完整源码工作区内位于 `release/final`，其中应有 tgz 和 `manifest.json`。以下命令从工作区根执行；只有发行目录时直接把 `ReleaseDir` 设为该目录的绝对路径即可。`SourceRepo`、`InstallPrefix` 与 `ConsumerProject` 分别指源码、CLI 安装位置和工程，不能互相代替。
+
+```sh
+SourceRepo="$(pwd)"
+ReleaseDir="$SourceRepo/release/final"
+DemoRoot="$(mktemp -d "${TMPDIR:-/tmp}/jmake-hello.XXXXXX")"
+InstallPrefix="$DemoRoot/cli"
+ConsumerProject="$DemoRoot/hello"
+mkdir -p "$ConsumerProject" "$DemoRoot/npm-cache"
+export npm_config_cache="$DemoRoot/npm-cache"
+npm install --global --prefix "$InstallPrefix" --cache "$DemoRoot/npm-cache" \
+  "$ReleaseDir/jmake-0.1.0-dev.2.tgz"
+export PATH="$InstallPrefix/bin:$PATH"
+InstalledCore="$(npm root --global --prefix "$InstallPrefix")/jmake"
+cp -R "$InstalledCore/examples/hello/." "$ConsumerProject/"
+cd "$ConsumerProject"
+jmake --version
 ```
 
-## 先看计划，再运行程序
+最后应显示 `0.1.0-dev.2`。复制的是已安装包内的完整示例，而不是从相邻源码目录偶然加载文件。不要在 prefix 的 `lib/node_modules/jmake` 内编辑工程；后面的相对路径都从 `ConsumerProject` 起算。
 
-在工程根按顺序执行计划命令。
+## 先确认目标，再构建和运行
 
 ```sh
 jmake install
 jmake build --list
 jmake build hello --plan
 jmake build hello
-jmake build hello --show
-jmake build hello --explain
+./build/hello/base/hello
 ```
 
-1. install 读取安装声明。本例没有外部模块或源码包，无需为它们下载内容。
-2. list 应列出 `hello`。plan 应能看到从 `main.c` 到对象、再到可执行文件的命令，此时没有执行编译。
-3. 第一次 build 应生成程序。show 可查其命名产物绝对路径；从终端运行该路径对应的程序，标准输出应为一行 `hello`，退出码 0。默认实例目录为 `build/hello/base`，查到的路径可避免凭后缀猜文件名。
-4. 再次 build 时没有文件变化，预期不会执行编译或链接。将字符串改为 `hello again` 后构建并运行，应看到新的一行。
+`install` 读取安装声明并准备工程状态。hello 没有外部模块和源码依赖，因此不需要额外下载。列表应包含 `hello`；计划能看到从 `src/main.c` 到对象、再到程序的命令。最后一条命令输出一行 `hello`，退出码为 0。
 
-## 找不到配置或编译器
+再次执行 `jmake build hello`，没有文件变化时不应重编或链接。Jmake 仍会处理请求与生命周期，不能把“零编译”理解成进程什么都没做。可以将 `src/main.c` 中的字符串改为 `hello again`，重新构建后运行同一路径，应得到新输出。
 
-若从 `src/` 启动，Jmake 只看当前目录，找不到配置会报错。此时可在 `src/` 执行 `jmake -P .. build hello`。显式 CommonJS 包边界可将 ESM 配置命名为同目录的 `jmake.mjs`；两种入口同时存在会报错。缺 GCC 时应查看工具路径、准备相应编译器再重试，build 不下载安装系统工具。
+## 读懂已复制的配置
 
-加入第二种配置时，继续读[目标、变体与生成文件](targets-rules.md)。
+示例的 `src/main.c` 是普通 C 程序：
+
+```c
+#include <stdio.h>
+int main(void) { puts("hello"); return 0; }
+```
+
+下面是 `jmake.js` 的关键片段，用来解释目标；已复制的完整文件还包含 Profile 和一个主动 Task，暂时不必修改。
+
+```javascript
+const { binary, gcc } = await use("@jmake/c")
+target("hello", binary({ toolchain: gcc(), files: ["src/main.c"] }))
+```
+
+`use` 从当前 CLI 发行版取得内置库，`binary` 返回目标声明，`target` 给它命名。`files` 指实际输入，构建规则和命名产物由 C 库生成。精确参数见 [C API](../reference/c.md)，实例和路径规则见[配置与实例行为](../spec/core.md)。
+
+## 出错时先检查入口
+
+| 现象 | 检查与处理 |
+| --- | --- |
+| `jmake` 找不到 | 当前终端是否将 `InstallPrefix/bin` 放到 PATH 前面；新终端不会自动继承本例 export |
+| 找不到工程配置 | 当前目录应为 `ConsumerProject`；在其它目录显式使用 `jmake -P "$ConsumerProject" build hello`，工具不会向上猜工程 |
+| 目标不存在 | 确认复制了完整 hello，且运行的是该目录的 `jmake.js` |
+| GCC 或 Ninja 缺失 | 先准备对应工具并检查 PATH，不要期待 build 安装它们 |
+| 工程处于明确 CommonJS 包边界 | ESM 配置使用同目录 `jmake.mjs`；不要同时放 `jmake.js` 与 `jmake.mjs` |
+
+下一步使用示例已有的 debug/release，阅读[目标变体与生成规则](targets-rules.md)。需要修改 Jmake 自身时再走源码仓 `npm ci` / `npm run build` 路线；它不是消费工程的准备步骤。

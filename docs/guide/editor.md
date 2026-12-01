@@ -1,20 +1,31 @@
-# 编辑 JavaScript 模板
+# 给现有 JS 模板选择编辑语言
 
-本地发行另附vs-xtpl-js-0.1.0.vsix，扩展ID为jmake.vs-xtpl-js、语言ID为jmake-js-template。它使用Jmake四标签的JavaScript语义，和旧Lua模板扩展分别安装；旧工具与默认.xtpl关联保持原样。
+封存发行另附 `vs-xtpl-js-0.1.0.vsix`。它提供 Jmake 四标签的 JavaScript 高亮、补全、格式化和语法诊断，安装 ID 为 `jmake.vs-xtpl-js`、语言 ID 为 `jmake-js-template`。旧 Lua 扩展继续使用自己的 ID 和默认 `.xtpl` 关联。
 
-在VSCode的“Extensions: Install from VSIX...”选择实际安装包，也可在有code命令的开发机执行code --install-extension /absolute/path/vs-xtpl-js-0.1.0.vsix。本环境已把官方VSCode1.96.0和Xvfb仅解包至work/.cache，实际私有profile安装原VSIX，真实Extension Host自动激活/.tpl关联/补全/格式化CRLF/诊断行号及旧Lua共存均通过。人工键盘操作和目视主题颜色未测。
+## 安装和关联工程模板
 
-默认关联.jtpl和.js.xtpl。已有.tpl文件不用改名，可在工程.vscode/settings.json明确设置：
+在 VS Code 的 **Extensions: Install from VSIX…** 中选择封存目录的安装件。已有 code 命令时也可执行以下命令；它在用户选择的编辑器环境安装，不是 Jmake install.modules：
+
+```sh
+code --install-extension "$ReleaseDir/vs-xtpl-js-0.1.0.vsix"
+```
+
+默认关联 `.jtpl` 和 `.js.xtpl`。已有 `tpl/board.h.tpl` 不必重命名，在该工程 `.vscode/settings.json` 保存：
 
 ```json
 {
   "files.associations": {"**/tpl/*.tpl": "jmake-js-template"},
-  "[jmake-js-template]": {"editor.defaultFormatter": "jmake.vs-xtpl-js"}
+  "[jmake-js-template]": {"editor.defaultFormatter": "jmake.vs-xtpl-js"},
+  "jtpl.completion.context": {"width": "总线宽度"}
 }
 ```
 
-扩展提供四标签高亮、真实TypeScript JavaScript语言服务的局部/成员/标准库补全与语法诊断。动态DTC树的运行时字段不自动推断，可用jtpl.completion.context给工程字段和说明。工程模板不会为了诊断或补全而被执行。
+打开该目录的 `.tpl` 后，语言模式应为 Jmake JS Template；在标签内输入 `Math.` 可获得标准库成员，在已声明局部对象后输入点可获得可推断成员。动态 DTC 数据树的字段不会运行脚本自动推断，应显式填 completion.context。混合 Lua/JS 工程只关联 JS 目录，避免覆盖旧模板。
 
-格式化只改JS标签体，不改字面输出、字符串、注释标签和wrapper的`{{.}}`。跨标签控制块使用完整程序投影再格式化；无法安全回填时保留原文并给诊断。高亮优先遵守Core的字面结束标签，跨行JS字符串/块注释内部颜色可能不完整；宿主C/SystemVerilog的完整语言语义不由此扩展提供。旧Editor的嵌入Node与Core Node24对新JS语法的支持也可能不同。
+## 格式化和诊断的边界
 
-实测9/9引擎回归、独立VSIX解包及真实Extension Host五项检查通过，21个样本两种escape模式共42次真实DTC字节一致，原名.tpl和wrapper生成144字节一致。完整来源、包内资源、真实TextMate/TS/Prettier证据见[编辑器实现记录](../development/editor.md)。
+四标签语义见 [DTC 使用](tools.md)。格式化只改 JS 标签体，保留标签外 literal、字符串语义、模板注释与 wrapper 的 `{{.}}`；跨标签控制流使用完整程序，无法安全恢复时保留原文。语法错误映射到模板位置，业务字段或运行时设备错误不由编辑器签收。诊断和补全不会执行工程模板。
+
+高亮优先遵守第一个字面 closer，跨行 JS 字符串/块注释内部颜色可能不完整。旧编辑器内嵌 Node 与 Core Node 24 对较新 JS 语法的支持也可能不同；C/SystemVerilog 的完整宿主语言语义不由此扩展提供。
+
+实际 TextMate/TS/Prettier、42 次 DTC 字节对照、独立解包和 VS Code 1.96 真实 Extension Host 自动激活/补全/格式化 CRLF/诊断/旧 Lua 共存已通过；人工键盘与主题目视仍未测。这些结果分别保留在[编辑器证据](../development/editor.md)，不把自动化 API 等同于全部人工 GUI 行为。源码工作区中完整配置和样本在 `integrations/vs-xtpl-js/README.md` 与 examples。

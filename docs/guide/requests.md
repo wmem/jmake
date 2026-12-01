@@ -1,59 +1,71 @@
-# 发起、诊断与恢复构建请求
+# 用 Task 发起构建，用 Hook 记录生命周期
 
-本页的F01请求行为与公开[Command扩展](../spec/commands.md)已实现并独立复验；字段以[实际公共接口](../development/p1-api.md)为准。
+需要工程师主动选择的操作适合 Task；每次某个实例构建成功都要执行的动作适合 Hook。两者都能运行 JS，但触发时机不同。文件生产关系仍应写成 Rule，否则 Ninja 无法调度消费者。
 
-工程师可能要“检查调试版能否构建”，也可能要“每次调试版构建成功都记录一次”。前者适合显式 Task，后者适合目标 Hook。它们都能运行 JS，但触发时机直接影响 no-op 和错误处理。
+## 给 hello 增加主动检查
 
-## 给工程增加一个主动入口
-
-下面是已有 `hello:debug` 工程的配置片段。把 Task 放入原 `default`，将两个命名导出写在模块顶层。项目在配置中显式选择这些操作，注册 Task 本身不启动构建。
+从[快速开始](start.md)的 hello 工程出发，保持 `src/main.c`，将 `jmake.js` 完整替换为下面配置。它只使用内置 C 库，不增加安装依赖。
 
 ```javascript
-// 在 default 的参数中取得 task，然后在函数体内声明
-task("check-debug", async ctx => {
-    await ctx.build(["hello:debug"])
-    ctx.log("调试版构建成功")
-})
-```
-
-```javascript
-export async function beforeBuild(ctx) {
+export function beforeBuild(ctx) {
     ctx.log("开始构建请求")
 }
-
-export async function afterBuild(ctx) {
+export function afterBuild(ctx) {
     ctx.log("工程构建成功")
+}
+export default async function ({ use, target, task }) {
+    const { binary, gcc } = await use("@jmake/c")
+    target("hello", binary({
+        toolchain: gcc(), files: ["src/main.c"],
+        profiles: { debug: { cflags: ["-O0", "-g"] } },
+        after(ctx) { ctx.log("hello 实例成功") }
+    }))
+    task("check-debug", async ctx => {
+        const result = await ctx.build(["hello:debug"])
+        const instance = result.instances.find(item => item.key === "hello:debug")
+        await ctx.exec(instance.artifacts.executable)
+        return { requestId: result.requestId, status: result.status }
+    })
 }
 ```
 
-从终端运行 `jmake check-debug`。Task 显式等待构建，只有请求成功才继续打印“调试版构建成功”。直接运行 `jmake build hello:debug` 仍执行同一组构建 Hook。若只关心该实例，在目标配置内定义 `before(ctx)` 或 `after(ctx)`；即使全部文件都是最新的，成功参与的实例仍执行 after。同一依赖实例只执行一遍。查询计划不会打印这两个工程 Hook 的消息。
+运行 `jmake check-debug`，应先构建 debug 实例，再实际执行程序。源程序保持初始内容时输出 `hello`；Task 只有在构建成功后才会拿到本次确认的 executable 角色。直接执行 `jmake build hello:debug` 也运行这些 Hook，但不会自动运行 check-debug Task。
 
-有显式目标依赖时，可按这个顺序理解输出：Project.beforeBuild → 各实例的 before → 最终扫描和规划 → 文件规则与满足条件的实例 after → Project.afterBuild。例如，库的 before 创建的源码可以被这一轮扫描看见。依赖库的 after 要先于应用的 after 完成，但应用编译只需等待它实际读取的文件。想向应用提供一个头文件，就给它建生产 Rule；放在库的 after 中会错过文件调度时机。
+注册 Task 不会立即构建。`ctx.build` 是显式的新构建请求；失败会抛错，后续 exec 不会继续。精确 Context、返回值和错误字段见 [Core API](../reference/core.md)，失败和取消行为见[执行规范](../spec/execution.md)。
 
-## 按问题选择命令
+## 什么时候运行 Hook
 
-| 现场问题 | 计划命令 | 观察什么 |
+一个完整构建请求先执行 Project.beforeBuild，再执行各参与实例的 before，随后最终扫描和文件规划。文件就绪且依赖生命周期满足后，实例 after 执行；整个请求成功后才执行 Project.afterBuild。
+
+即使没有编译或链接，参与成功实例的 after 仍执行。同一依赖实例在本请求只处理一遍。库 after 必须先于消费者 after 完成，但消费者编译只等待真正读取的文件，不必等所有 JS 收尾。因此需要供应用读取的生成头应写 Rule，不应放在库的 after 中。
+
+执行 `jmake build hello:debug --plan` 不会打印本例 Hook 消息。查询不运行 Hook；如果文件只有 before 才生成，查询可以如实报缺输入，而不是偷偷执行准备动作。
+
+## 按问题选择入口
+
+以下命令都在上述 hello 工程中运行。list/show/plan/generate 四个选项互斥。
+
+| 需要确认 | 命令 | 结果 |
 | --- | --- | --- |
-| 当前能选哪些目标？ | `jmake build --list` | 目标、默认选择、可用 Profile |
-| 参数从哪一层来？ | `jmake build hello:debug --show` | 实例、工具路径、最终参数及来源、命名产物 |
-| 谁生产了这个文件？ | `jmake build hello:debug --plan` | 规则的输入、输出与实际命令 |
-| 要交给 Ninja 一份描述 | `jmake build hello:debug --generate` | 输出独立文件图及必要配套。直接运行裸图只执行文件规则，完整生命周期经 Jmake 入口 |
-| 为什么今天重编？ | `jmake build hello --verbose --explain` | 实际执行的命令与增量原因；这会构建 |
-| 需要机器读取清单 | `jmake build --list --json` | stdout 为查询数据，诊断走 stderr |
-| 查工具来源或 Task 用法 | `jmake install --list` 或 `jmake check-debug --help` | 声明与准备状态，或工程 Task 的参数 |
-| 只看版本与帮助 | `jmake --version`、`jmake --help` | 无工程也能使用；单独执行 `jmake` 显示帮助 |
+| 目标和 Profile | `jmake build --list` | 列出可选目标与配置 |
+| 最终参数和来源 | `jmake build hello:debug --show --json` | 已解析实例、工具、参数和命名产物 |
+| 文件输入/输出/命令 | `jmake build hello:debug --plan --json` | 只读图校验，不编译 |
+| 交给裸 Ninja | `jmake build hello:debug --generate --output build/export.ninja` | 生成文件图及配套状态；裸图不运行 JS Hook |
+| 本次为何重编 | `jmake build hello:debug --verbose --explain` | 实际构建，并输出命令与增量原因 |
+| 模块是否已准备 | `jmake install --list` | 声明与准备状态，不补装缺件 |
+| Task 怎么调用 | `jmake check-debug --help` | 帮助，不执行 Task |
 
-build 的 list/show/plan/generate 互斥。查询不调用 Hook；若某个输入只有 before 才能准备，计划可以如实报告缺失。IDE 可选择每个 Target/Profile 的 `compile_commands.json` 以获得真实目录和 argv；内核模块的 IDE 支持依赖 Kbuild 可提供的信息。
+`--json` 保持 stdout 为机器数据，诊断和日志走 stderr。`--show` 给出的历史路径是声明信息；不能仅凭该路径有文件，就认定新请求成功。C 实例的 compile_commands 角色可供 IDE 使用，字段查 [C API](../reference/c.md)。
 
-## 如何读一次失败
+## 失败和清理
 
-1. **前置准备失败。** 修复首个报错的 before；本请求未进入 Ninja。
-2. **进入 Ninja 后某一分支失败。** 找实例、失败命令、退出码和缺少的输出。另一个独立分支可能继续编译并执行其成功 after。整个请求非零，工程的 afterBuild 不执行。某个 ELF 留在磁盘上不足以判断这个请求或测试准备是否成功。
-3. **主动取消。** 停止新动作与回调，等在途进程收束。若回调已经操作外部系统、但完成确认丢失，先核实实际结果；恢复不会自动重放该副作用。
-4. **修复后重试。** 正常情况下再次执行同一 build 即可：执行器会作废未确认输出并复用其他已确认的边。若怀疑工具内部更新或保留时间戳的手工改写未被检测，可显式清理对应实例后重建。
+| 情况 | 下一步 |
+| --- | --- |
+| before 失败 | 修复首个准备错误；本请求未进入 Ninja |
+| 某文件边或 after 失败 | 查看失败命令/退出码；独立分支可能已成功，但工程 afterBuild 不执行，整个请求仍失败 |
+| 主动取消 | 等待在途进程收束；已发生但未确认的外部副作用先核实，不能当作自动回滚或安全重放 |
+| 修复后重试 | 再执行同一 build；未确认输出由恢复处理，其他已确认边可以复用 |
 
-## 限定清理范围
+清理范围显式选择：`jmake clean hello:debug` 清该实例，`jmake clean hello --all-profiles` 清该目标的各配置，`jmake clean --all` 清整个工程明确托管的构建产物。无参数 clean 使用默认目标选择。共享生成物仍有其他所有者时保留；源码、依赖锁、安装树和未知外部路径受保护。
 
-`jmake clean hello:debug` 只清理该实例独占的托管产物；`jmake clean hello --all-profiles` 扩大到该目标的各配置；`jmake clean --all` 覆盖工程所有明确托管的构建产物。无参数 clean 使用默认目标选择。共享生成头仍被其他实例引用时应保留。删除源文件或删除目标声明后，清理仍需识别它曾拥有的对象文件。源码、安装目录、依赖锁和未知外部路径受保护。
-
-需要修复依赖时请看[准备模块与源码包](dependencies.md)；重建二进制和恢复依赖是两种操作。
+若问题是工具模块或 Git 源码准备失败，转到[安装依赖](dependencies.md)。清理构建产物与恢复依赖是两种操作。

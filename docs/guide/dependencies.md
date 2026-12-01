@@ -1,46 +1,82 @@
-# 准备工具模块与源码依赖
+# 分别准备工具模块和源码依赖
 
-模块/Installer、真实Git、npm回环registry、旧spm锁和Lua差分已经[独立复验](../development/p3-review.md)。示例Git地址和describeBoard是第三方包占位；实际四包可用交付的本地目录、tgz或独立Git提交安装。真实私服鉴权另列BLOCKED。
+工具模块供 `use` 加载 JS 函数或公共命令；源码依赖则要恢复为编译器可读的 Git 工作区。二者由同一个 `jmake install` 发起，但声明、锁和维护范围不同。本页用实际本地包和本地 Git 演示，不要求不存在的公共远端。
 
-工程可能同时依赖一个生成工具和一份要编进程序的 HAL 源码。工具要能被 JS 导入，HAL 要出现在编译器能够读取的 Git 工作区。把它们分开声明，另一位开发者才能恢复两种依赖各自的版本。
+## 安装一个已取得的工具包
 
-## 从独立 Git 仓库使用工具函数
+继续使用[快速开始](start.md)保留的 `ReleaseDir`、`DemoRoot` 和 PATH。另建空工程，以固件工具的惰性帮助验证模块准备，不生成固件或连接设备：
 
-以下用虚构的 `board-tools` 说明普通第三方包的接法。URL、tag 以及包导出的 `describeBoard` 都是示例占位，换成自己已有的 ESM 包。四个实际工具的API分别见其包内README。
+```sh
+ModuleProject="$DemoRoot/modules"
+mkdir -p "$ModuleProject/tools"
+cp "$ReleaseDir/jmake-firmware-0.1.0-dev.1.tgz" "$ModuleProject/tools/"
+cd "$ModuleProject"
+```
+
+保存以下完整 `jmake.js`：
 
 ```javascript
 export const install = {
     modules: {
-        "board-tools": "git+ssh://git@git.example.org/team/board-tools.git#v1"
-    },
-    spm: {
-        dependencies: { hal: "git@git.example.org:team/hal.git#stable" }
-    },
-    async after(ctx) {
-        ctx.log("安装阶段完成")
+        "jmake-firmware": "file:./tools/jmake-firmware-0.1.0-dev.1.tgz"
     }
 }
-
-export default async function ({ use, task }) {
-    const tools = await use("board-tools")
-    task("board-info", async ctx => ctx.log(await tools.describeBoard()))
-}
+export default function () {}
 ```
 
-1. 在工程目录执行 `jmake install --list`。缺少模块时仍可看到声明，尚不能验证的 Installer 应显示为待安装。
-2. 执行 `jmake install`。工程私有 npm 环境准备 `board-tools`，随后内置 spm 同步 HAL 及必要初始化。全都成功才打印示例中的安装消息；此时没有运行 board-info 或构建 Hook。
-3. 执行 `jmake board-info` 才调用该函数。这个示例由工程显式注册 Task；提供公共 Command 的包可直接通过命令名调用，另见[统一命令](../spec/commands.md)。插件也可提供 Rule 或 Installer。仅写入 modules 不会给工程添加构建回调；只有 install 对象里同名属性才会触发该 Installer。
+```sh
+jmake install --list
+jmake install
+jmake firmware --help
+```
 
-模块可来自 npm 版本范围、Git URL/ref 或工程相对目录。配置模块顶层不要静态 import 尚待安装的包，构建声明内再 `await use(name)`。本地模块改源码后显式再 install 重备。缺包的 build/Task 会提示安装，不会偷偷补包或升级。
+首次 list 可显示模块尚未准备；install 成功后帮助应显示 firmware 命令。帮助不执行封包 handler。缺包时 build/Task/公共命令会提示安装，不会偷偷补装或升级。真实私服 URL、凭据和访问权限应由项目提供，本地例子不证明私服鉴权已通过。
 
-## 新 checkout 要带什么
+模块也可来自实际 npm 版本或 Git URL/ref。只在 `default` 的配置函数内 `await use("包名")`，不要在模块顶层静态 import 尚待安装的包，否则会让安装入口也无法加载。上述完整例子只检查命令发现；在配置函数内使用 API 的片段为：
 
-| 需恢复的对象 | 工程保留什么 | 恢复成功的信号 |
+```javascript
+const firmware = await use("jmake-firmware")
+// 再用其公开工厂声明 Target/Rule，或在 Task 中显式调用。
+```
+
+公共 Command、Task 和 Installer 的字段查 [Core API](../reference/core.md)，执行/冲突/就绪行为见[安装规范](../spec/install.md)与[命令规范](../spec/commands.md)。把包写进 modules 并不自动执行其全部 Installer；还要有 `install` 中对应领域配置。
+
+## 恢复一份实际 Git 源码
+
+源码通过内置 spm 准备，不需把 `@jmake/spm` 加入 modules。下面在本地创建一份只有头文件的 Git 来源，完整演示锁定；它不访问远端、不修改全局 Git 配置。
+
+```sh
+SourceOrigin="$DemoRoot/local-hal"
+SourceProject="$DemoRoot/source-deps"
+mkdir -p "$SourceOrigin/include" "$SourceProject"
+printf '#define HAL_VERSION 1\n' > "$SourceOrigin/include/version.h"
+git -C "$SourceOrigin" init --initial-branch=main
+git -C "$SourceOrigin" add include/version.h
+git -C "$SourceOrigin" -c user.name=Docs -c user.email=docs@example.invalid \
+  commit -m "Initial local dependency"
+export DOCS_HAL_ORIGIN="$SourceOrigin"
+cd "$SourceProject"
+```
+
+保存完整 `jmake.js`：
+
+```javascript
+export const install = {
+    spm: { dependencies: { hal: { git: process.env.DOCS_HAL_ORIGIN, ref: "main" } } }
+}
+export default function () {}
+```
+
+执行 `jmake install`，应生成 `deps/hal/include/version.h`、根 `xspm-lock.json` 和准备状态。用 `git -C deps/hal rev-parse HEAD` 核对它处于实际提交。后续普通 install 恢复锁定提交；只有显式 `jmake install --update` 才请求更新。此示例用环境变量传递本地来源，每个新终端需重新设置；实际工程应固定团队可用的来源并评审锁变化。
+
+源包若有递归 `xspm.json` 和必要 `xspm.lua` 初始化，spm 按兼容合同处理；只有需要 Lua Hook 时才需要相应 Xmake 环境。脏工作区或清单/锁不匹配应先调查，不能把删除锁或强制清理当作常规恢复步骤。精确配置和维护操作见 [spm API](../reference/spm.md)，保护行为见 [spm 规范](../spec/spm.md)。
+
+## 新 checkout 保留什么
+
+| 对象 | 应保留的输入 | 成功信号 |
 | --- | --- | --- |
-| 工具模块 | `install.modules` 和 `.jmake/modules/package-lock.json`；本地来源还要有声明的源码 | 对应包能从本工程的安装树加载，父目录同名包不能代替缺件 |
-| 源码包 | `install.spm` 和根 `xspm-lock.json` | 依赖工作区处于锁定提交，所需的旧初始化 Hook 已成功 |
-| 机器本地安装状态 | 由 install 再生成加载器、node_modules 和准备状态 | 仅复制一个锁文件无法证明工具已可用 |
+| 工具模块 | install.modules、`.jmake/modules/package-lock.json`；本地来源文件也必须取得 | 从本工程私有安装树加载成功，父目录同名包不能代替缺件 |
+| Git 源码 | install.spm、`xspm-lock.json` 及可访问的来源 | 工作区处于锁定提交，必要初始化完成 |
+| 机器准备状态 | 由 install 再生成，不把 node_modules 当作跨机器凭据 | 本轮 install 正常退出，不能只凭复制过来的锁声明已就绪 |
 
-spm 首次没有锁时，全部 spm 包和必要初始化成功才写旧格式锁。之后普通 install 即便遇到移动的分支也恢复原提交。要主动前进，显式执行 `jmake install --update`，评审两类锁各自的变化。已有 spm 锁而根清单新增或改动了不匹配项，普通安装报错并提示 update。子仓可继续用原 `xspm.json` 和 `xspm.lua`，遇必需的 Lua 安装钩子才需要 Xmake。
-
-失败时先定位是 npm、某个 Installer、包初始化还是 install.after 报错，修复原因再 install。此前成功的工作区或初始化记录可以保留。`jmake clean` 不处理依赖目录。精确分派顺序和工作区保护分别见[安装规范](../spec/install.md)与[spm 兼容规范](../spec/spm.md)。
+安装失败先看是 npm、Installer、源包初始化还是 install.after；修复首因后重试。`jmake clean` 管构建产物，不删除依赖工作区。下一页把内置 [DTC 生成文件接入编译](tools.md)，无需安装外部模板工具。

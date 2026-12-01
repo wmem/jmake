@@ -1,51 +1,60 @@
-# 同一配置中的数据生成与测试
+# 用 DTC 生成头文件并交给 C 编译
 
-内置DTC和独立CTest都使用jmake.js顶层领域对象，并通过同一公开Command入口运行。下面使用已实现API；设备工具的实际字段和安全边界见[固件与设备](device-tools.md)。
+DTC 读取同步 JS 数据，用四标签模板生成文件。它是内置模块，不需另装 Git 插件。本例生成 C 头和 SystemVerilog，再用真正的 C 程序读取头中的时钟值。完整函数、配置和返回值见 [DTC API](../reference/dtc.md)，数据与模板行为见 [DTC 规范](../spec/dtc.md)。
+
+## 复制完整生成工程
+
+先完成[快速开始](start.md)，保留 `InstalledCore`、`DemoRoot` 和 CLI 的 PATH。另建工程，不覆盖 hello：
+
+```sh
+GeneratedProject="$DemoRoot/generated"
+mkdir -p "$GeneratedProject"
+cp -R "$InstalledCore/examples/generated/." "$GeneratedProject/"
+cd "$GeneratedProject"
+jmake install
+jmake dtc --query board.clock --json
+jmake build hello hdl -j 2
+./build/hello/base/hello
+cat build/generated/board.sv
+```
+
+数据查询应返回 `48000000`，程序输出 `clock=48000000` 并退出 0，SV 中有 `localparam int CLOCK_HZ = 48000000`。构建时先生成头，再编译读取它的 main.c；不是靠碰巧串行或构建后的 Hook 补文件。
+
+## 数据怎样成为本轮输入
+
+复制后的 `board.mjs` 包含完整数据操作：
 
 ```javascript
-export const install = {modules: {'jmake-ctest': '../tools/jmake-ctest'}}
-export const dtc = {
-    data: 'board.mjs',
-    tpl: [{files: ['tpl/board.h.tpl'], out: 'build/generated/board.h'}],
-    debugDataOut: 'build/generated/data.json',
-    debugMatchOut: 'build/generated/match.json'
-}
-export const ctest = {
-    jobs: f => [f.native({id: 'math', tests: ['math_test.c'], suites: ['math']})]
-}
-export default async function ({use, rule, target, task}) {
-    const dtcApi = await use('@jmake/dtc')
-    for (const item of await dtcApi.dtcRules(dtc, {projectDir: import.meta.dirname})) rule(item)
-    const {binary} = await use('@jmake/c')
-    target('app', binary({files: ['main.c'], includes: ['build/generated'],
-                          headers: ['build/generated/board.h']}))
-    task('board-clock', async ctx => {
-        const tree = await dtcApi.evaluate(dtc, {projectDir: ctx.paths.projectDir})
-        return {clock: tree.board.clock}
-    })
-}
+dtc_include('./defaults.mjs')
+dtc_update('board', {clock: 48000000})
 ```
 
-board.mjs是同步JS数据脚本，例如export default {board:{enable:true,match:'board.h.tpl',clock:48000000}}。模板tpl/board.h.tpl可写#define BOARD_CLOCK {{ clock }}。普通import只引入JS绑定，不自动合并默认导出；dtc_include同步执行并按原数据操作语义合并，不支持数据依赖图内top-level await。
+defaults.mjs 提供启用节点、模板匹配及初值。显式 `dtc_include` 同步执行并合并默认导出，因此紧接着的 update 能看到活动树。普通 ESM import 只取得 JS 绑定，不会自动合并 default。数据依赖链含 top-level await 会明确失败；需要最终输出的数据必须可序列化，函数等不能跨边界传出。
 
-四标签为`{{ expr }}`表达式、`{* expr *}`原样表达式、`{% JS code %}`代码和`{# comment #}`注释；默认是否转义由escape选项控制。四标签细节、metadata/node matching、wrapper的`{{.}}`插槽和debug结构见[DTC接口](../development/p4-dtc.md)。可复制examples/generated同时生成头和SystemVerilog，并以真实GCC消费头。
+已复制的完整配置把同一生产规则交给多个目标。下面仅摘出相关片段，不是单独的 jmake.js：
 
-| 操作 | 正式入口与行为 |
-| --- | --- |
-| 准备工具 | jmake install --list只查准备状态；jmake install准备模块，不运行default、jobs或Hook |
-| 查数据 | jmake board-clock --json返回时钟；jmake dtc --query board.clock --json只读数据 |
-| 主动生成 | jmake dtc --plan --json查规则；jmake dtc主动生成，不调用构建Hook |
-| 编译消费 | jmake build app -j4通过同一DTC Rule生成头；headers为普通依赖，首编和后续改头都正确 |
-| 列/运行测试 | jmake ctest --list只列描述；jmake ctest math --reporter json --reporter junit --reporter html构建并运行 |
-
-math_test.c使用随包C runtime，不是普通main程序：
-
-```c
-#include <cautest/cautest.h>
-CAUTEST_CASE(add) { CAUTEST_EXPECT_EQ_INT(4, 2 + 2); }
-CAUTEST_SUITE(math, CAUTEST_CASE_ENTRY(add));
+```javascript
+for (const item of await dtcRules(dtc, {projectDir: import.meta.dirname})) rule(item)
+target('hello', binary({
+    files: ['main.c'], includes: ['build/generated'],
+    headers: ['build/generated/board.h']
+}))
+target('hdl', {outputs: ['build/generated/board.sv']})
 ```
 
-CTest的jobs(f)延迟取得工厂，f.native保留旧原生构建/CTP运行能力，以Core完整瞬时请求确认角色。也可在default使用公开nativeTarget注册普通Target，再用f.native({id:'math',artifact:{target:'math-tests',role:'executable'}})消费；角色为executable，不是凭历史exe路径探测。只有本次请求、实例文件与生命周期均成功且角色已确认时才签发receipt。after失败、错误协议buildId、缺角色都阻止测试。
+headers 是普通输入依赖，保证首次并行生成顺序，也保证之后改头会重编。GCC depfile 在首编之后继续追踪实际包含文件。多个目标读取同组输出时只声明一次生产 Rule。
 
-更完整的Native/Kernel/Driver/MCU/System、Workflow、CTP3、GCOV、资源/失败/清理和配置字段在jmake-ctest包内docs/usage，原功能映射在docs/development/jmake-migration.md。真实UML Kernel/Driver和模拟MCU分别留证；模拟不代表真实板卡通过。
+## 主动生成和查询
+
+| 需要做的事 | 命令 | 是否生成文件 |
+| --- | --- | --- |
+| 查最终数据 | `jmake dtc --query board.clock --json` | 否 |
+| 查生产规则 | `jmake dtc --plan --json` | 否 |
+| 只生成，不发起构建生命周期 | `jmake dtc` | 是，复用受管图，不调用构建 Hook |
+| 生成并编译消费者 | `jmake build hello hdl` | 是，完整构建请求 |
+
+模板四标签是 `{{ expr }}`、`{* expr *}`、`{% JS code %}`、`{# comment #}`；是否转义由 escape 配置决定，raw 标签直接输出。wrapper 的精确 `{{.}}` 是替换插槽。模板内业务字段、name/parent/root/template/output、匹配顺序和独占行规则由[模板行为](../spec/dtc.md)定义；编辑支持见 [JS 模板编辑](editor.md)。
+
+可将 board.mjs 的时钟改为另一个整数再构建，头、程序输出和 SV 都应一致变化。缺字段、非法模板或数据错误时先读包含文件/行/节点的诊断；失败不会放行消费者。修复后重试即可。输出字节完全相同的生成会保留 mtime，并通过 restat 减少下游工作；它不是对任意手工回写旧时间戳的内容缓存承诺。
+
+生成文件已进入图后，可用 [CTest](ctest.md)组织实际程序和测试协议结果。
