@@ -4,7 +4,7 @@
 
 ## 环境与执行权限
 
-会话 01a2323b-58f3-7bb1-9e6c-0fb36dcce412 的 turn_context 显示 gpt-6.1-sol / high；service_tier 未暴露，用户已设置 Fast，不修改全局配置。Node 24.15.0、npm 11.12.1、Ninja 1.11.1；10 物理核。用户追加授权允许全部可用 SMT 逻辑 CPU；nproc/affinity 实测 20，首轮每个验证 jobs=2，合计不超过 20，仿真并发最多 2。无远程 push、系统包安装、宿主 insmod 或设备动作授权。
+会话 01a2323b-58f3-7bb1-9e6c-0fb36dcce412 的 turn_context 显示 gpt-6.1-sol / high；service_tier 未暴露，用户已设置 Fast，不修改全局配置。Node 24.15.0、npm 11.12.1、Ninja 1.11.1；10 物理核。用户追加授权允许全部可用 SMT 逻辑 CPU；nproc/affinity 实测 20，首轮每个验证 jobs=2，当前轻量验证按实际需要分配，项目无额外 CPU 限额，可用全部 20 线程，仿真并发数量限制亦已由用户取消，按实际资源协调。无远程 push、系统包安装、宿主 insmod 或设备动作授权。
 
 ## 任务与下一动作
 

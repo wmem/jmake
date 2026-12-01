@@ -23,3 +23,11 @@ test('选择不扫描，resolve 每请求重跑',async()=>{
  let calls=0;const r=new Registry('/tmp/jmake-registry',{default({target}){target('x',{resolve(){calls++;return {outputs:[]}}})}},async()=>{});
  await r.configure();const a=await r.select();assert.equal(calls,0);assert.throws(()=>r.get('x'),/尚未解析/);await r.resolve(a);await r.resolve(await r.select());assert.equal(calls,2);
 });
+
+test('resolve 不可消费未声明依赖的旁支，factory 不能绕过约束',async()=>{
+ for(const withFactory of [false,true]){
+ const r=new Registry('/tmp/jmake-registry',{default({target}){target('other',{outputs:['build/other'],artifacts:{primary:'build/other'}});target('consumer',{resolve(ctx){ctx.target('other');return {outputs:[]}}})}},async()=>{});
+ await r.configure();if(withFactory)r.contextFactory=()=>({target:ref=>r.get(ref)});
+ await assert.rejects(r.resolve(await r.select(['other','consumer'])),/未声明实例依赖/);
+ }
+});

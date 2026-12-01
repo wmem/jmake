@@ -36,9 +36,13 @@ export class Registry {
   return {key:`${n}:${p??''}`,name:n,profile:p,spec};
  }
  private context(instance:Instance,phase:string):Context {
-  if(this.contextFactory)return this.contextFactory(instance,phase);
+  const allowed=new Set<string>();
+  const add=(key:string)=>{if(allowed.has(key))return;allowed.add(key);for(const dep of this.instances.get(key)?.dependencies??[])add(dep)};
+  for(const dep of instance.dependencies)add(dep);
+  const target=(ref:Ref)=>{const key=this.identity(ref).key;if(!allowed.has(key))throw new Error(`${instance.key} 未声明实例依赖 ${key}`);return this.get(ref)};
+  if(this.contextFactory)return {...this.contextFactory(instance,phase),target};
   const unavailable=()=>{throw new Error(`${phase} 阶段不可执行此操作`)};
-  return {paths:instance.paths,name:instance.name,profile:instance.profile,config:instance.config,spec:instance.spec,defaults:this.defaultOptions,options:{},args:[],signal:new AbortController().signal,target:r=>this.get(r),use:this.use,log:()=>{},build:unavailable,managed:unavailable,exec:unavailable};
+  return {paths:instance.paths,name:instance.name,profile:instance.profile,config:instance.config,spec:instance.spec,defaults:this.defaultOptions,options:{},args:[],signal:new AbortController().signal,target,use:this.use,log:()=>{},build:unavailable,managed:unavailable,exec:unavailable};
  }
  async select(refs?:Ref[]):Promise<Instance[]> {
   this.instances=new Map(); const result:Instance[]=[];const visiting:string[]=[];

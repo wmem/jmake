@@ -19,7 +19,7 @@
 
 10900k 的模型列表已确认 `gpt-6.1-sol` 支持 `high`。**会话创建必须同时显式指定 `model="gpt-6.1-sol"`、`model_reasoning_effort="high"`、`service_tier="fast"`**（Codex 的 Fast/priority 为等价服务档位），而不是仅依赖 Gateway 的全局默认。Main 派生的子 Agent 也要继承同一组设置；如果具体 spawn 接口支持覆盖，仍明确传递，避免不同版本的继承行为造成差异。创建后检查实际生效的 model/effort/service tier，不能仅凭配置文本认定已生效。**当前暴露给 GPT 的 Gateway `create_session`/`delegate_codex` 接口只有 model 和 reasoning_effort，没有 service_tier 字段**：这是实施前必须解决的工具接入缺口，需由 Gateway 增加该参数的透传、使用已验证的会话级 Codex 配置覆盖或提供等效会话创建入口；不得擅自以全局 Fast 默认替代三项显式指定，也不得假报配置成功。具体配置参考 [Codex 配置字段](https://github.com/openai/codex/blob/main/codex-rs/config/src/config_toml.rs) 与 [API Fast 模式](https://developers.openai.com/api/docs/guides/fast-mode)。旧 P0/Astra 会话仅作参考，不代替新的 GPT-6.1-Sol Main。
 
-Gateway 当前未设置硬性 Codex 并发上限（`execution_limits.codex=0`），这不表示服务器具备无限资源。建议常态 **1 Main + 2 个并行实现 Worker + 1 个阶段验证/审阅 Worker**。只有任务相互独立、磁盘与 CPU 资源足够时增加第 3 个实现 Worker；单机工具仿真总并发不超过 2，所有实际编译子进程的合计 jobs 不超过机器**可用逻辑 CPU（包含 SMT）**。大型内核、UML、固件/设备集成测试须占用明确的 pool；并行数由 Main 调度，不通过每个 Worker 各自开满 nproc 叠加。2026-12-01 用户追加授权允许使用全部可用逻辑 CPU，取代原物理核上限；仿真任务合计最多 2 个的约束继续适用。
+Gateway 当前未设置硬性 Codex 并发上限（`execution_limits.codex=0`），这不表示服务器具备无限资源。建议常态 **1 Main + 2 个并行实现 Worker + 1 个阶段验证/审阅 Worker**。只有任务相互独立、磁盘与 CPU 资源足够时增加第 3 个实现 Worker；用户最新授权已取消仿真任务数量上限，仿真可按实际资源并行；项目不再另设 CPU 限额，可使用环境暴露的**全部可用 CPU（包含 SMT）**；Main 按实际 affinity/nproc 协调编译、测试和运行。当前环境实测 nproc=20、affinity=0–19；大型内核、UML、固件/设备集成测试须占用明确的 pool；并行数由 Main 调度，不通过每个 Worker 各自开满 nproc 叠加。2026-12-01 用户追加授权允许使用全部可用逻辑 CPU，取代原物理核上限；用户后续又明确取消仿真数量限制；Main 继续协调 CPU、内存、磁盘与输出目录，不设置额外固定并发上限。
 
 ## 三、工程与分支隔离
 
