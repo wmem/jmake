@@ -91,3 +91,7 @@ examples/firmware-pipeline使用真实arm-none-eabi GCC生成Cortex-M4 ELF，公
 ## I023 · 2026-12-02 · CTest空Case退出分类 · D类建议已按最新授权采纳
 
 原合同强调保留旧测试行为。Reviewer实际只读运行旧cautest b9cce34确认：旧CLI只承诺空Job退出4；真实CTP目录完成但显式Case无匹配时旧实现记selection_error、零Case、退出2。此前新commands.md/I016把Case也描述为4，不能用新作者文档倒推旧合同缺陷。Main建议新插件仅在纯空Case选择、没有协议/构建/清理/collector等基础设施故障且零Case执行时返回4，其它真实ERROR仍2。理由：与空Job统一，调用脚本可区分未选中和运行失败；影响：此窄场景退出码2→4，报告仍保留selection_error与零Case事实。已向用户说明，并按其最新“需要修改需求时给出建议、记录并按建议完成”授权采纳；Reviewer分类D，不能冒称旧Case4行为或未批准新增验收门。原对照日志由Reviewer保留old-contrast.log。
+
+## I024 · 2026-12-02 · 发行组合首次回归 · 示例链接修复
+
+五个npm包、五个独立Git bundle与JS模板VSIX已真实打包exit0，源提交/完整性/文件清单保存在初始preflight-manifest。新前缀/空npm cache四Git消费成功，DTC/程序/固件运行到实际ARM ELF时pyOCD正确拒绝：GNU ld默认PT_LOAD包含ELF文件头，起始物理地址0x08000000早于APP允许0x08004000。修复示例app.ld显式PHDRS，排除下载段前文件头；未放宽pyOCD范围校验。实际重链接readelf为非空LOAD0x08004000+0x484、空LOAD忽略，ELF和填好运行头的BIN离线check均exit0。初始失败日志/manifest完整保留，待新候选包完整重跑，不从手工续跑冒称发行门已过。
