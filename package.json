@@ -1,6 +1,6 @@
 {
   "name": "jmake",
-  "version": "0.1.0-dev.1",
+  "version": "0.1.0-dev.2",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -20,7 +20,11 @@
     "native",
     "docs",
     "examples",
-    "README.md"
+    "README.md",
+    "DEVELOPMENT-STATUS.md",
+    "DECISION-LOG.md",
+    "KNOWN-LIMITATIONS.md",
+    "HANDOFF.md"
   ],
   "scripts": {
     "build": "tsc && cc -std=c11 -O2 -Wall -Wextra native/runner.c -o dist/jmake-runner",

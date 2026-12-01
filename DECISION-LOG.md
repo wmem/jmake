@@ -99,3 +99,11 @@ examples/firmware-pipeline使用真实arm-none-eabi GCC生成Cortex-M4 ELF，公
 ## I025 · 2026-12-02 · 完整离线手册与独立版本 · 发行准备
 
 CTest docs-only1de6a2b恢复/适配完整27页usage与33个实际可读正文文件，产品src/assets/package/scripts相对冻结3f1ce46为空差分；完整HTML已入独立Git。Main真实Chromium打开Core48页/点击151内部链接、CTest33页/点击100链接，均零pageerror；首次child浏览夹具预期忽略了合法anchor字段，修正夹具并保留失败后全过。三工具本地main与v0.1.0-dev.1、CTest main/v0.1.0均本地集成，无远端。统一发行另附两个可打开HTML及JS VSIX，清单记录独立提交与校验，候选组固定后供最终Reviewer消费。
+
+## I026 · 2026-12-02 · 缩小编辑器环境缺口 · 隔离验证
+
+继续完成可准备环境：官方VSCode1.96.0与Ubuntu Xvfb仅下载/解包work/.cache，未系统安装、未改全局profile。原VSIX SHA84fb94c...5658不变，真实ExtensionHost Node20.18.1/Electron32.2.6自动激活/工程.tpl/补全/实际格式化与CRLF/诊断行号、旧LuaVSIX共存五项实际exit0。Reviewer已独立再跑同字节安装件/唯一runId并确认exit0。只剩人工键盘/目视主题未测，不再写缺ExtensionHost软件证据。新增验证脚本允许独立证据目录，不改变产品src/原安装件。
+
+## I027 · 2026-12-02 · 最终JSON机器输出合同修复与候选版本
+
+Main实测Task返回function/Symbol时--json exit0输出裸undefined，Reviewer在候选001另复现toJSON返回undefined同类A。Core69df5c8打印前检查JSON.stringify的顶层undefined并转为非零/有效JSON诊断；普通void返回success、显式空data为null及原退出码保持。Main19项相关CLI回归、最终257/257全套（134.19s）均exit0，Reviewer19项+原7变体独立复验关闭源码反例，候选002待重装。将Core候选版本更新0.1.0-dev.2以区别已知缺陷001的dev.1，四工具版本保持各自独立。无新产品需求；不能以001九项正例掩盖新增A。

@@ -34,10 +34,10 @@
 | PY1–3 | 离线/注入/SDK与Installer PASS；本次ID+操作+PASS、实读控制流/锁/取消/安全边界；物理PY4 E/BLOCKED |
 | TTY1–3 | 真实前台PTY软件PASS；参数/.env/全字节/锁/监护恢复；真实USB/UART/控制线E/BLOCKED |
 | CT1–7 | 独立242/242已放行，含17自写/223回归/2真UML矩阵；真实MCU为E，不用host-sim代签 |
-| JS编辑配套 | 真实TextMate/TS语言服务/Prettier及VSIX已9/9和42次字节验证通过，最终独立审阅中；旧Lua扩展只读；桌面GUI不可用单列E |
+| JS编辑配套 | 真实TextMate/TS语言服务/Prettier及VSIX已9/9和42次字节验证通过，最终独立审阅中；旧Lua扩展只读；真实Extension Host五项已通过；人工键盘/目视主题未测 |
 
 ## E / BLOCKED 与交付边界
 
-真实私有npm/Git鉴权、物理探针/MCU/UART/USB及控制线、其他在役Boot版本黄金件与VSCode桌面交互均需对应凭据、设备或GUI环境。已先准备实际pyOCD项目隔离运行时、真实UML kernel/静态BusyBox/rootfs和PTY环境，允许的可验证工作继续完成。真实设备刷写/复位、宿主insmod、系统安装与远程push尚未授权；本地包/Git bundle/源码/证据不因远端缺失停止。
+真实私有npm/Git鉴权、物理探针/MCU/UART/USB及控制线、其他在役Boot版本黄金件及人工键盘/主题目视检查均需对应凭据、设备或人工环境。已先准备实际pyOCD项目隔离运行时、真实UML kernel/静态BusyBox/rootfs和PTY环境，允许的可验证工作继续完成。真实设备刷写/复位、宿主insmod、系统安装与远程push尚未授权；本地包/Git bundle/源码/证据不因远端缺失停止。
 
 当前原生发行资源只实测Linux x86_64/glibc与Node24.15.0/Ninja1.11.1，不把同机新前缀安装称为跨发行版/架构兼容。性能冻结Core为ba50171，完整原始commit和tar指纹明示；不把P0微基准或未测完整固件的速度代入本结果。

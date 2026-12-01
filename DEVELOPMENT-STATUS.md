@@ -22,7 +22,7 @@
 | G4-CTEST | /root/graph / packages/jmake-ctest feature/jmake | 产品3f1ce46冻结；独立17+223回归+真UML矩阵2=242/242，Reviewer3415855已合7bd23f6 | 软件范围放行，docs-only1de6a2b已交27页完整手册/已归档HTML，产品src/assets差分为空；实机MCU E |
 | G5-PERF | /root/cli / .worktrees/performance g5/performance | 真实cmlib fc509b7 core组件快照18库实现+24原测试，固定Cautest runtime | 完成主五轮+补五轮，60构建/24目标83Case；e977be3已合b2faf79，待完整发行独立审阅 |
 | G4/G5-REVIEW | /root/review / .worktrees/review g1/review | 既有P1/P2/P3/P4各批均已分类归档 | FW/PY/TTY及新接缝83/83已合069fb7c；CTest242已放行；现完整发行/性能/VSIX独立审阅 |
-| G5-EDITOR | /root/cli / .worktrees/editor g5/editor | 只读旧vs-xtpl，JS独立扩展不覆盖Lua | a991481已合主仓，9引擎/42字节对照/独立VSIX解包通过；最终独立审阅中，GUI E |
+| G5-EDITOR | /root/cli / .worktrees/editor g5/editor | 只读旧vs-xtpl，JS独立扩展不覆盖Lua | a991481已合主仓，9引擎/42字节对照/独立VSIX解包通过；最终独立审阅中，实际私有VSCode1.96 ExtensionHost5项通过；人工键盘/主题未测 |
 | G5-INTEGRATION | Main / master | 正式examples/CLI回归、手册与统一打包在实施 | 等各包门关闭后生成发行/源bundle/总矩阵/HTML/handoff |
 
 ## 真实客体与环境边界
@@ -36,3 +36,5 @@ scripts/prepare-guest.sh从批准Ubuntu/BusyBox树只读archive，隔离构建AR
 先读本文件和DECISION-LOG.md，再看各工作树git status/log及Agent消息；不要重新派发已在执行的任务。Core npm run build / npm test；包内npm test；研究HTML入口research/product-review/render.sh。所有局部失败证据保留，阶段PASS以独立报告为准，P5/P6整体尚未签收。
 
 最终汇总检查点：Main完整npm test已256/256、0skip、exit0（132.54s），evidence/g5-release/core-final.log；五包/bundle/VSIX初次打包exit0，首次消费组合捕获并修正示例ELF下载段布局，真实ELF/BIN续验exit0；初始失败与manifest留存，完整新候选消费重跑待包内手册docs-only提交后执行。Reviewer已进入最终发行/性能/VSIX审阅，不能在其结束前将整体门写PASS。
+
+收敛版本：Core0.1.0-dev.2（69df5c8修复顶层function/Symbol/toJSON无JSON表示时裸undefined），Main最终257/257、0skip、exit0（134.19s）；Reviewer19相关CLI+原7变体通过，准备candidate002全10发行复验。candidate001有A已退为历史证据，不能作为最终无缺陷交付。真实VSCode/Xvfb已在.cache隔离准备并通过作者/独立EH五检查，原VSIX不变，仅人工键盘/主题未测。

@@ -37,7 +37,7 @@ for(let i=0;i<repos.length;i++){
 const editorMeta=JSON.parse(await fs.readFile(path.join(root,'integrations/vs-xtpl-js/package.json'),'utf8'));
 const editorFile='vs-xtpl-js-'+editorMeta.version+'.vsix';
 await fs.copyFile(path.join(root,'integrations/vs-xtpl-js/artifacts',editorFile),path.join(out,editorFile));
-const editor={id:editorMeta.publisher+'.'+editorMeta.name,version:editorMeta.version,filename:editorFile,sha256:createHash('sha256').update(await fs.readFile(path.join(out,editorFile))).digest('hex'),sourceCommit:records[0].commit,gui:'E/BLOCKED: no desktop Extension Host; provider and unpacked VSIX verified'};
+const editor={id:editorMeta.publisher+'.'+editorMeta.name,version:editorMeta.version,filename:editorFile,sha256:createHash('sha256').update(await fs.readFile(path.join(out,editorFile))).digest('hex'),sourceCommit:records[0].commit,extensionHost:'VSCode 1.96.0 / Node20.18.1 / Electron32.2.6 real isolated host verified',gui:'Manual keyboard and theme inspection untested'};
 const manuals=[];
 for(const [name,source,filename] of [['jmake','docs/jmake-review.html','jmake-manual.html'],['jmake-ctest','packages/jmake-ctest/evidence/jmake/manual/index.html','jmake-ctest-manual.html']]){
  await fs.copyFile(path.join(root,source),path.join(out,filename));

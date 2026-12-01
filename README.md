@@ -8,12 +8,16 @@ Node 24 / TypeScript ESM 构建工具。工程用一份 jmake.js 声明 Target�
 npm ci
 npm run build
 node bin/jmake.mjs --version
-node bin/jmake.mjs -P examples/hello install
-node bin/jmake.mjs -P examples/hello build hello
-examples/hello/build/hello/base/hello
+mkdir -p .cache/hello-demo
+cp -R examples/hello/. .cache/hello-demo/
+node bin/jmake.mjs -P .cache/hello-demo install
+node bin/jmake.mjs -P .cache/hello-demo build hello
+.cache/hello-demo/build/hello/base/hello
 npm test
 ```
 
 消费工程不需要编译 TypeScript。构建后 npm pack 取得实际 tgz，再以 npm install --global --prefix /your/prefix /path/to/jmake.tgz 安装，将该 prefix/bin 加入 PATH。Core 需要 Node >=24、Ninja、Linux 原生 runner；编译工程另需对应 GCC/Kbuild 工具链。当前原生发行资源实测 Linux x86_64/glibc，未测其它宿主。Python 工具的项目隔离环境由显式 Installer 准备，普通命令不安装系统依赖。
 
 从 [快速开始](docs/guide/start.md) 阅读用法，复制 examples/hello 或 examples/generated。完整离线手册为 docs/jmake-review.html；重建入口 research/product-review/render.sh。真实设备验证的 BLOCKED 项和模拟/客体通过结果分别记录，不能互相代签。
+
+交付恢复见 [HANDOFF.md](HANDOFF.md)，环境/路径/性能和兼容调整见 [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)。
