@@ -125,3 +125,9 @@ test('DTC06 runtime-only module dependencies require explicit inputs before publ
  const r=await f.run(['dtc']);bad(r);assert.match(r.stderr,/未规划依赖|补充.*inputs/);assert.match(r.stderr,/b\.mjs/);assert.equal(f.exists('build/out'),false);
  await f.put('counter','0');await f.put('jmake.js',`export const dtc=${JSON.stringify({...cfg,inputs:['counter','b.mjs']})};`);ok(await f.run(['dtc']));assert.equal(await f.text('build/out'),'B');
 });
+
+test('DTC09 public dtcRules metadata option matches the same config option at execution time',async t=>{
+ const f=await fixture(t,'metadata-option',{'data.mjs':`export default {board:{enable:true,match:'*.tpl'}};`,'tpl/name.tpl':'{{ root.name ?? "NO_METADATA" }}',
+ 'jmake.js':`import {fileURLToPath} from 'node:url';export default async({use,target,rule})=>{const {dtcRules,dtcTarget}=await use('@jmake/dtc');const cfg=out=>({data:'data.mjs',tpl:[{files:['tpl/*.tpl'],out}]});const rules=await dtcRules(cfg('build/from-option'),{projectDir:fileURLToPath(new URL('.',import.meta.url)),metadata:false});rules.forEach(rule);target('option',{outputs:rules.flatMap(r=>r.outputs)});target('config',dtcTarget({...cfg('build/from-config'),metadata:false}));};`});
+ ok(await f.run(['build','option','config','-j','4']));const option=await f.text('build/from-option'),config=await f.text('build/from-config');await f.put('observed/options-vs-config.json',JSON.stringify({option,config}));assert.equal(config,'NO_METADATA');assert.equal(option,config,'the accepted DataOptions.metadata value affected planning but was lost from the runtime rule');
+});

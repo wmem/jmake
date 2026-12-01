@@ -10,6 +10,7 @@
 | D2 debug数据快照 | A，Main确认并修复中 | 旧debug文档与实测明确debugDataOut在metadata name注入前截取raw root；新文件含自动root/a/disabled.name。旧/新JSON均保留于generator-legacy/fixture/observed。 |
 | D3 debug匹配结构 | A，Main确认并修复中 | 旧debugMatchOut为每模板flat templatePath/matchedObjects，新为每任务index/output/templates/debug包装。规范以旧debug_output为观察参照；Main确认保留旧观察语义，不是命名美化建议。 |
 | D4 跨请求不同Profile生产者覆盖 | A，待修复 | 规范规定跨Profile共享只允许同一生产者。先build gen:a生成A，再单独build gen:b（不同data、同out）exit0并改为B；dtc-conflict保留B实际内容。同期选双Profile会在图内重复生产者校验失败，顺序请求没有持久冲突保护。 |
+| D5 Rule选项丢失 | A，Main确认并修复中 | 公共dtcRules接受DataOptions.metadata=false，规划按false渲染，但runtime只序列化原config又默认true。正式CLI同图对照产物分别root/NO_METADATA；metadata-option保留原反例。Main已将effective config统一用于规划/producerKey/runtime，待提交后复验。 |
 
 首12项10过：同步include/普通import不并default/显式include仅并一次、活动引用、helper相对include、请求隔离、类型/环/TLA/无法序列化字段、直接render四标签/CRLF字节向量、特殊路径SV与可选wrapper。另两类fixture误预期已纠正：匹配但渲染空串的模板仍产生fragment分隔符；主动Command有持久所有权，清理所有Target后仍须保留，--all才删除。两者不报产品缺陷。
 
@@ -28,4 +29,4 @@
 
 本页为进行中审阅，尚未签P4。
 
-另补同一逻辑producer的绝对/相对路径配置：Command先生成、Target再消费，内容和mtime保持，共享清理保护通过。D4负例也添加正向边界：被拒绝的不同owner不能污染所有权；同owner源内容更新、同owner配置演进仍须允许。以上已纳入独立18项入口，待Main producerKey修复后全量复验。
+另补同一逻辑producer的绝对/相对路径配置：Command先生成、Target再消费，内容和mtime保持，共享清理保护通过。D4负例也添加正向边界：被拒绝的不同owner不能污染所有权；同owner源内容更新、同owner配置演进仍须允许。含D5共19项独立入口，待Main修复提交后全量复验。
