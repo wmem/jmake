@@ -115,3 +115,9 @@ Reviewer a28493a已合e0e971c：candidate002/Core dev.2 452b310，manifest SHA4b
 ## I029 · 2026-12-02 · 最终封存完成
 
 Main封存脚本exit0，final manifest SHA00401262a1cf43bdac2711ffc87729ac80b8937d9bc654c37558fcb7d8559703，Core425ede2/tagv0.1.0-dev.2。Reviewer0c79fc4独立解析实际317个tar条目：只11文档变化，非文档字节/权限/类型/链接和package.json全相同，src/native/examples不变，四工具tgz和VSIX相同；根副本与finalization双摘要一致。真实新prefix/空cache五JSON快捷检查、最终两HTML36页116链接均exit0，无新增A/严重B，软件及文档封存放行。后补封存证据独立归档，不循环重包已签产物；E物理设备/私服/人工键盘主题和其它宿主仍保留。
+
+## DOC001 · 2026-12-02 · 文档质量整改 · 用户明确授权
+
+本轮独立文档任务保持API、CLI、协议、退出码及产品测试标准不变。当前接口说明集中在 docs/reference；阶段API页改作兼容入口，原正文保存在 docs/development/history/interfaces 并标明历史。README首先服务发行版消费者，源码开发是第二条路径。四包手册由各独立仓维护，根预览显式组合，不凭空提供远端Git地址。
+
+Agent按任务从AGENTS/routes读取对应API、源码和单测，历史、证据、发行与生成物按需展开。新预览明确未签收，与封存HTML不同；63个release和598个实现/分发资源按字节保护。独立审阅分A–E，不把C建议或D新需求变成产品阻断；既有I023空Case 2→4与实机E继续明确。

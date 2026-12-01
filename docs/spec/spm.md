@@ -1,8 +1,8 @@
 # spm 的锁、工作区与旧初始化钩子
 
-已批准 F05 保留首次成功写旧锁、后续恢复与显式更新。旧 Lua 桥接按需保留；新 CLI 维护入口签名待定。本轮仅核对合同，实际 P0.6 与未验差分见[原型证据](../plan/evidence.md)。
+F05 规定首次全部成功才写旧格式锁、后续恢复和显式更新。旧 Lua 桥接按需保留；当前维护入口是工程 Task 调用 [SPM API](../reference/spm.md)，没有额外的 Core spm 命令。[正式独立审阅](../development/p3-review.md)记录实际回归；[原型证据](../plan/evidence.md)仅保留历史。
 
-spm 是安装域的首个内置 Installer。实施计划用 `@jmake/spm` 指发行模块，`spm` 是其 installers 映射的匹配键。工程通过 `install.spm` 提供根清单，无需把内置模块再列入 install.modules。已有依赖仓库可继续使用旧清单。兼容对照为旧 Xmake xspm 0.3.0 的清单、磁盘布局、文档和测试；Core 不增加 Git 专用类型。
+spm 是安装域的首个内置 Installer。发行版用 `@jmake/spm` 指发行模块，`spm` 是其 installers 映射的匹配键。工程通过 `install.spm` 提供根清单，无需把内置模块再列入 install.modules。已有依赖仓库可继续使用旧清单。兼容对照为旧 Xmake xspm 0.3.0 的清单、磁盘布局、文档和测试；Core 不增加 Git 专用类型。
 
 ## 从清单定位工作区
 
@@ -18,7 +18,7 @@ spm 是安装域的首个内置 Installer。实施计划用 `@jmake/spm` 指发�
 
 - **首次无锁。** 解析 Git ref、安装源码并完成本 spm 范围内全部必要初始化后，才发布原格式锁。若子包成功而父包初始化失败，可保留子包的成功状态；根成功锁不得提前出现。
 - **匹配锁的普通安装。** 恢复锁定提交，ref 移动也不升级。对象本地已有可离线恢复。需要解析远程 ref 时，若远端已删除它，不得回退到陈旧本地分支/tag。已有锁遇到新增或变动的不匹配条目应提示显式 update。
-- **显式更新。** 重新解析允许更新的 ref。初始化失败保留可恢复状态和上次成功锁，成功后更新记录。旧版选择性 update 仅刷新匹配子树；no-dev 保留被跳过开发项的文件、锁和状态。维护入口签名待定。
+- **显式更新。** 重新解析允许更新的 ref。初始化失败保留可恢复状态和上次成功锁，成功后更新记录。旧版选择性 update 仅刷新匹配子树；no-dev 保留被跳过开发项的文件、锁和状态。维护参数见当前 SPM API。
 - **旧 CLI。** 旧 Xmake xspm 无锁普通同步仍可随远端移动。原 CLI 可以读取新写的旧格式锁；共享同一根的两种工具会看到同一锁文件。
 
 ## Git 保护和旧 Lua 运行时
@@ -27,4 +27,4 @@ spm 是安装域的首个内置 Installer。实施计划用 `@jmake/spm` 指发�
 
 旧 `xspm.lua` 的 `on_install(ctx)` 按需在 Xmake Lua 中执行。进程 cwd 为消费工程；ctx 提供 name、rootdir、projectdir、commit、source、ref、path，包目录通过 rootdir 取得。失败不标 initialized，修复后可重试。没有 Lua Hook 的包不需要 Xmake。这与新 DTC 使用 JS 的约定互相独立。
 
-只读 status/list、reinit、选择性 clean、只剪除过期受管包的 prune 等以旧行为为对照。删除前预检，clean 保留锁并保护仍声明的子树。`jmake clean` 只清理构建产物，不代理源码包删除。完整差分如何设计见[P3 任务书](../plan/p3.md)。
+只读 status/list、reinit、选择性 clean、只剪除过期受管包的 prune 等以旧行为为对照。删除前预检，clean 保留锁并保护仍声明的子树。`jmake clean` 只清理构建产物，不代理源码包删除。完整差分结果见[P3 独立审阅](../development/p3-review.md)，原[P3任务书](../plan/p3.md)保留历史要求。

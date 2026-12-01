@@ -1,6 +1,6 @@
 # 工程对象、实例与配置 API
 
-已批准的 D01/D03/D05 规定配置、实例及文件图。新的 [Command 扩展](commands.md)方向已确认，精确接口和结果字段已实现，见[公共API](../development/p1-api.md)与[P1独立验收](../development/p1-acceptance.md)。历史研究不代签正式结果。
+本页规定配置、实例与文件图的当前行为；[Core API](../reference/core.md)集中说明签名，`src/core/types.ts` 提供精确声明。[Command 扩展](commands.md)和[P1独立验收](../development/p1-acceptance.md)已落实；历史研究不代签正式结果。
 
 Core 收集受信任的 ESM 配置，解析选中的实例，向后端交付通用文件图。标准库把源文件展开为编译、归档、链接等 Rule。即使移除 C 库，使用者仍应能通过公开 API 描述同样的文件关系。
 
@@ -17,15 +17,15 @@ Core 收集受信任的 ESM 配置，解析选中的实例，向后端交付通�
 
 ## 注册 API 与执行上下文
 
-下表是 D03 的接口方向。阶段和结果属于合同；选项精确类型和返回字段以src/core/types.ts为准，实施页列关键签名。
+下表解释职责和使用阶段。精确类型和返回字段以 `src/core/types.ts` 为准；[Core API](../reference/core.md)维护当前接口摘要，不在阶段页另设签名。
 
 | 配置 API | 职责 |
 | --- | --- |
 | `project(info)`、`defaults(options)` | 各最多一次。前者设工程信息与构建根，后者提供标准库可读的公共配置 |
 | `use(name)` | 异步取得内置或工程直接声明的已准备模块 |
 | `target(name, spec)`、`rule(spec)` | 声明命名目标、公共文件边。重复 Target 或一个输出有两个生产者要报错 |
-| `task(name, handler 或 spec)` | 声明主动命令。重复 Task、与内置命令同名要报错；与新插件 Command 的同名检查见命令草案；Target 可以与 Task 同名，选择 Target 用 build |
-| `commands` 模块导出（建议） | 内置和直接插件共用公开注册方式，提供可发现的主动命令；见[分派与帮助](commands.md) |
+| `task(name, handler 或 spec)` | 声明主动命令。重复 Task、与内置命令同名要报错；与新插件 Command 的同名检查见[命令规范](commands.md)；Target 可以与 Task 同名，选择 Target 用 build |
+| `commands` 模块导出 | 内置和直接插件共用公开注册方式，提供可发现的主动命令；见[分派与帮助](commands.md) |
 | `plugin(extension)` | 受限 setup 可提供 Rule、Task 和复用函数，不隐式 build/install 或注入 Hook；跟 Installer 发现无绑定关系 |
 
 | 执行期接口 | 可用范围与约束 |
@@ -45,11 +45,11 @@ Core 收集受信任的 ESM 配置，解析选中的实例，向后端交付通�
 
 1. 将请求和显式目标依赖归一为 `(name, profile)`。省略 Profile 时选被引用目标的默认实例；没有默认 Profile 就选基础。`name:` 或显式 `profile:null` 选基础，`name:profile` 选具体变体。字面名 base 可为普通 Profile。拒绝未知引用、未知 Profile、环、危险分隔符和路径穿越。
 2. `dependencies(ctx)` 可根据当前实例配置返回目标引用，简单目标也可直接写 `deps`。这一步不依赖本次尚未生成的文件。菱形依赖按实例去重；仅消费共享 Rule 的文件不会使另一个命名目标参与生命周期。
-3. 前置准备全成功后，按依赖拓扑调用 `resolve(ctx)`。规则库现在可以扫描源码，读取依赖实例的只读产物、公开 metadata 及工程默认值，返回 `{ outputs, artifacts, rules, metadata? }`（建议形态）。简单目标也可直接给出产物与规则。resolve 不构建、不下载。
+3. 前置准备全成功后，按依赖拓扑调用 `resolve(ctx)`。规则库现在可以扫描源码，读取依赖实例的只读产物、公开 metadata 及工程默认值，返回 `{ outputs, artifacts, rules, metadata? }`。简单目标也可直接给出产物与规则。resolve 不构建、不下载。
 4. Core 从最终 outputs 反向求可达文件边。artifacts 将名称映射到声明的托管文件，primary 是常用可选角色。未被本请求覆盖的旧文件不能进入成功结果。见[文件边与执行](execution.md)。
 
 ## 由规则库解释的参数与接口
 
 C 库按 **标准库默认 → Project Defaults → 依赖接口 → Target 基础 → 当前 Target 的 Profile** 合并。标量按层覆盖，普通数组按次序追加，原生参数不擅自重排去重。`replace` 作用于可覆盖层，保留必需工具链参数与依赖接口；同名宏冲突要诊断。不能从 debug/release 名称推断优化或调试参数。来源可查，Profile 在最后一层，此次序已批准。
 
-静态库 A 私下调用 B 时，A 自己需要 B 的头才能编译；应用最终链接 A 时仍可能需要 B 来解析符号。B 的编译接口不能因此全部泄露给应用。顶层属性默认私有，public 同时服务自身与消费者，interface 只服务消费者。生成头要传递生产关系以保证首次并行；明显 ABI 冲突由规则库诊断。metadata 的具体结构待定，Core 只传递它。
+静态库 A 私下调用 B 时，A 自己需要 B 的头才能编译；应用最终链接 A 时仍可能需要 B 来解析符号。B 的编译接口不能因此全部泄露给应用。顶层属性默认私有，public 同时服务自身与消费者，interface 只服务消费者。生成头要传递生产关系以保证首次并行；明显 ABI 冲突由规则库诊断。Core 只传递 metadata；C 库当前的接口、参数来源与 ABI 字段见 [C API](../reference/c.md)。

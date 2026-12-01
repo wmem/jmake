@@ -1,0 +1,38 @@
+> 历史实施记录：正文来自整改前基线 `614e473`，保留当时表述与数量，不作为当前 API 或签收状态。当前接口以 `docs/reference/` 为准；其中“待测”不能直接推定为当前未完成。
+
+# DTC 实现接口与首批实测
+
+内置 `@jmake/dtc` 已提供 `jmake dtc`、数据 API 和公开文件 Rule 工厂。数据脚本在独立 Worker 中执行，注入同步 dtc_include/get/get_root/update/update_root/replace/remove；普通 ESM import 不自动合并 default，显式 include 才合并。新执行域不依赖旧 QuickJS/Xmake，也不执行 DTC Action、Lua 或 EJS。
+
+## 工程接入
+
+工程顶层导出 dtc 普通对象，字段沿用产品手册的 data、tpl、debugDataOut、debugMatchOut。tpl 项使用 files、out、可选 escape 与 input_template；不存在的可选 wrapper 回退为未包装内容。额外动态文件读写由 config.inputs 显式列输入。
+
+`jmake dtc --query chip.clock --json` 只读数据，`jmake dtc --plan --json` 返回规则描述，都不写生成物或调用 Hook。`jmake dtc` 使用 ctx.managed 运行文件图，不触发 Project/Target 构建 Hook。
+
+`await use('@jmake/dtc')` 返回以下公共函数：
+
+| 函数 | 结果 |
+| --- | --- |
+| evaluate(config 或 data路径, {projectDir, signal, metadata?}) | 最终可序列化数据树，默认补充对象 name |
+| evaluateDetailed(...) | {tree, files}，包括实际 import/include 文件 |
+| query(config, dottedPath, options) | 字段值；`.`/`root` 读取整树 |
+| compile(source, options) / render(source, context, options) | 四标签 JS 模板；直接render默认escape=true |
+| dtcRules(config, options) | 通用Rule数组，数据/模板/可选wrapper/运行实现均为真实输入 |
+| dtcTarget(config 或 ctx工厂) | 方便的TargetSpec，支持按实例选择不同配置 |
+
+多个 Profile 要共享同一生成器时，在配置中调用一次 dtcRules 并通过 rule 注册一次，不在各实例重复声明生产者；各 Target 只引用同组 outputs。主动 Command 与 Rule 使用相同输出组、受管确认和所有权，历史清理由 Core 处理。
+
+## 求值和输出边界
+
+每个请求新建 Worker，避免 ESM 传递缓存或全局API跨请求污染。同步 require(esm) 支撑嵌套 include，按真实发起脚本解释相对路径；执行链带 top-level await 时明确失败。最终数据中的函数、特殊实例、循环、undefined 等给出字段路径，不通过 JSON 静默丢弃。
+
+模板保留 `{{ expr }}`、`{* expr *}`、`{% JS code %}`、`{# comment #}`；跨标签控制块、独占行、CRLF、Unicode、转义 opener 和 wrapper `{{.}}` 都有实测。节点严格 enable===true，按原排序和匹配聚合；root/parent/template/output 系统上下文优先，不向调试树写循环 parent。debugDataOut 截取补充 name 前的原树；debugMatchOut 保留扁平 {templatePath, matchedObjects} 数组。生成读取模板/wrapper 时按旧 Xmake 文本读取的可观察行为将 CRLF 归一 LF；直接 render 字符串保留传入换行。
+
+生成先完成全部读取与渲染，再写同目录临时文件并替换。相同字节不更新输出 mtime，配合 restat 剪除下游；这是本次生成内容比较，不是默认文件内容 hash 增量。最终文件与两份 debug 文件全部列为同组受管 outputs。运行时若出现未规划的新模块依赖，提示补充 inputs，不能隐式扩充正在执行的图。
+
+## 已测与剩余
+
+`tests/unit/dtc-data-template.test.mjs` 和 `tests/acceptance/p4.test.mjs` 首批共11组自测通过：同步/活动引用/隔离/类型/循环/TLA/不可传递字段、四标签及定位、Command无Hook、首次并行C/H、深层依赖与模板成员增删、输出不变restat、metadata/wrapper、失败不放行/恢复、双Profile共享与历史clean、特殊路径SystemVerilog产物。
+
+首批日志在 evidence/g3-dtc/。后续旧xdtc等义Lua/JS逐字节对照、DTC01–12与中断/共享生产者已由[独立P4审阅](../../p4-review.md)完整复验，六项接缝缺陷均已按原反例关闭；最终97项包括19个DTC独立fixture、2个Core接缝、14个保旧fixture和62个既有回归。

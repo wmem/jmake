@@ -34,3 +34,9 @@ Root当前源码无需再次设计；恢复先读HANDOFF.md、DECISION-LOG.md、
 只读Git archive准备真实6.8.12 ARCH=um kernel/modules/Module.symvers、静态BusyBox1.38/rootfs并运行Case/ABI；不冒充Ubuntu-138 flavour。pyOCD与官方VSCode1.96/Xvfb均在work私有环境准备。真实设备/私服鉴权与人工键盘主题E保留，不代签PASS。没有远程push、生产设备、宿主insmod、系统包安装或其它主机操作。具体路径/ARG_MAX/mtime/版本/兼容边界见KNOWN-LIMITATIONS.md。
 
 最终封存：Core源码/标签425ede2/v0.1.0-dev.2，最终归档只改变11文档、全部非文档字节/mode/type/link及package.json与已验002相同。独立新前缀五JSON与最终两HTML36页116链接通过；root发布副本/finalization双摘要一致。不因新增封存报告再重打已签归档。后续仅在用户新任务/具备实机或私服窗口时继续，不能把E自动转PASS。
+
+## 文档质量整改 · 2026-12-02 · 当前独立任务
+
+产品发行保持封存。本轮仅整改中文用户路径、当前 API 权威、独立包手册与 Agent 路由；不重开产品实现和验收标准。Main 维护 reference/agent 与验证工具，cli 在 docs/user 工作树改主用户路径，graph 在四独立仓 docs/quality 分支改插件路径，review 在 docs/review 工作树独立审阅。
+
+实施保护基线位于忽略的 `.cache/docs-quality/baseline.json`，包含63个release文件与598个实现/分发/元数据文件。新预览仅写 docs/preview，各包同名目录；旧签收HTML和原证据不覆盖。恢复时先查 docs/quality/，用文档检查和隔离读者任务复验，禁止为此直接重跑写原证据的发行套件。
