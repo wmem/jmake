@@ -43,6 +43,7 @@ async function execute(plan:LinuxPlan) {
  let kbuild=plan.kbuild;
  if(plan.existingKbuild) kbuild=(await readFile(plan.existingKbuild,'utf8'))+'\n'+kbuild;
  await writeChanged(path.join(plan.moduleDir,'Kbuild'),kbuild);
+ if(next.Kbuild) {const final=await signature(path.join(plan.moduleDir,'Kbuild'));next.Kbuild.destMtime=final.mtime;next.Kbuild.destSize=final.size;}
  await atomic(indexFile,JSON.stringify(next)+'\n');await atomic(kernelFile,kernelState);
  const env={...process.env,...plan.env};for(const key of ['MAKEFLAGS','MFLAGS','KBUILD_OUTPUT','KBUILD_EXTMOD']) delete env[key];
  process.stderr.write('jmake linux: '+JSON.stringify([plan.makeExecutable,...plan.makeArgs])+'\n');
