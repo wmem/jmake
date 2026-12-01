@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const extension=path.resolve(import.meta.dirname,'..'),repo=path.resolve(extension,'../..');
 const cache=path.resolve(process.env.JTPL_HOST_CACHE??path.join(repo,'.cache/editor-host'));
-const evidence=path.join(repo,'evidence/g5-editor/host');await fs.mkdir(evidence,{recursive:true});
+const evidence=path.resolve(process.env.JTPL_HOST_EVIDENCE??path.join(repo,'evidence/g5-editor/host'));await fs.mkdir(evidence,{recursive:true});
 const code=path.join(cache,'runtime/VSCode-linux-x64/bin/code'),xvfb=path.join(cache,'runtime/xvfb/usr/bin/Xvfb');
 const desktop=path.join(cache,'runtime/VSCode-linux-x64/code');
 const run=path.join(cache,'run-'+Date.now());await fs.mkdir(run,{recursive:true});
