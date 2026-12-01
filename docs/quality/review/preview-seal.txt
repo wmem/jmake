@@ -1,0 +1,13 @@
+最终文档预览补证，基于Main de42826。不是再次产品或读者验收。
+
+运行 node docs/quality/review/preview-seal.mjs <work>，exit0。
+最终联合HTML SHA256：014aacdb5c996d1fda00a1454d8fb417b00c6f6be4aa732ec999b906c2d3524b。
+本HTML含111页；独立快速验证10个当前入口/报告页，实际点击62个页内导航，含Hello、CTest、Core路由、发行/Editor前置和四包跨project入口，0页面错误/0网络。
+四包独立HTML的SHA与原160页/583点击批次完全一致，不重复执行其全量导航。
+release63文件与实现/元数据598文件仍全部同基线字节；详细SHA、页名、命令和结果见preview-seal.json/log。
+
+protect.mjs仅在原.cache基线缺失时读取归档baseline-protection.json；其它读取错误照常抛出。
+已在没有.cache的独立临时根测试fallback（通过只读符号链接映射现有输入），明确选择归档基线，63/598均PASS。证据为protected-fallback.json/log；没有改动或移走真实缓存。
+
+原首次读者/八类路由/产品结论保持；无新增A/严重B，I023和E边界不变。
+本补证产生在最终HTML之后，不要求重新渲染以包含本记录，避免递归重建。
