@@ -1,0 +1,1217 @@
+# Core Target/Rule registration, graph and JSON results
+
+## AGENTS.md
+
+```text
+# Jmake 任务导航
+
+当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
+先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+不要求通读产品合同、阶段历史或所有插件文档。
+
+- 用户安装或配置问题：README → docs/guide/ 对应教程。
+- Target、Rule、Hook、Command、结果：docs/reference/core.md。
+- C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
+- 独立工具：进入 packages/jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
+- 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
+
+当前 TypeScript 声明及实现是签名的事实依据；reference 是唯一当前签名说明。
+Guide 给操作路径，Spec 给行为，Development/Plan 保留实施和批准历史。
+不要把历史“待实现”当现状，也不要将真实未测 E 写成 PASS。
+已批准的 CTest I023 空 Case 2→4 差异须明确标注，不能声称全部保持旧行为。
+
+只修改当前任务授权范围。文档整改不改 src/native/dist/assets/runtime/package 行为。
+父目录旧 Jmake、旧 xmake/cautest/dtc 仓只读，不进行远程 push、系统安装或设备操作。
+release/candidate-002、release/final 和 release 根签收件封存；不重建覆盖。
+
+测试先定位最小相关文件；`node --test tests/unit/registry.test.mjs` 是 Core 注册单测。
+完整测试可能改写 evidence；文档任务使用 docs/quality/ 下的隔离检查。
+文档验证：`python3 docs/quality/check.py`；预览构建见 docs/quality/README.md。
+不要为文档任务运行 npm run test:release 或重建发行件。
+
+默认不读：docs/plan、docs/development/history、evidence、release、node_modules、
+dist、.cache、.worktrees 和生成 HTML；路由或故障证据需要时才展开。
+每个包的旧迁移资料和历史审阅也按需读取，不能替代当前 API。
+
+```
+
+## docs/agent/routes.md
+
+```text
+# 按任务只读需要的资料
+
+从根 `AGENTS.md` 到本页，再选择下面一行。先读当前参考页；只有行为边界不清时才展开规范。源码和测试路径都以**主仓根**为基准，插件路径带 `packages/`，进入独立仓后去掉此前缀。若任务已经明确属于某插件，从根 AGENTS 直接进入该包 AGENTS → routes，不必绕读本页。表中测试是定位线索，不要求每次全量执行。
+
+| 任务 | 首读页面 | 精确实现/声明 | 精确测试 |
+| --- | --- | --- | --- |
+| Target/Profile/Rule、Hook、ctx.build、Command/JSON | [Core API](../reference/core.md)；必要时[执行语义](../spec/execution.md) | `src/core/types.ts`、`src/core/graph.ts`、`src/core/registry.ts`、`src/core/lifecycle.ts`、`src/core/context.ts`、`src/core/commands.ts`、`src/cli.ts` | `tests/acceptance/p1.test.mjs`、`tests/acceptance/transient.test.mjs`、`tests/acceptance/command-result.test.mjs`、`tests/acceptance/json-result.test.mjs`；`tests/graph/graph.test.mjs` |
+| GCC/C++/ARM、参数层/库/ABI/生成头 | [C API](../reference/c.md) | `src/modules/c/index.ts`、`src/modules/c/options.ts`、`src/modules/c/toolchain.ts` | `tests/acceptance/p2-c.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| Kbuild、已准备内核、共享符号 | [Linux API](../reference/linux.md) | `src/modules/linux/index.ts`、`src/modules/linux/runner.ts` | `tests/acceptance/p2-linux.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| JS 模块安装/隔离/Installer | [安装规范](../spec/install.md)、[依赖教程](../guide/dependencies.md) | `src/core/modules.ts`、`src/cli.ts` | `tests/acceptance/install-readiness.test.mjs`、`tests/acceptance/install-paths.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| SPM 源码清单/锁/Lua Hook | [SPM API](../reference/spm.md) | `src/modules/spm/index.ts`、`native/spm-bridge.lua` | `tests/acceptance/p3-spm.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| DTC 数据/模板/主动生成/Rule | [DTC API](../reference/dtc.md)，标签行为查[规范](../spec/dtc.md) | `src/modules/dtc/{types,index,data,data-worker,template,generator}.ts` | `tests/unit/dtc-data-template.test.mjs`、`tests/acceptance/p4.test.mjs`、`tests/acceptance/p4-review.test.mjs` |
+| Firmware 升级/差分/产品数据/协议 | `packages/jmake-firmware/AGENTS.md` → `docs/agent/routes.md` | 在独立仓按其路由定位；不要拿旧 x-firmware 签名代替当前 API | 同包路由指向协议、文件安全和 LZ4/bsdiff 测试 |
+| pyOCD 地址/探针/读回安全 | `packages/jmake-pyocd/AGENTS.md` → `docs/agent/routes.md` | 同包 JS API 与 Python worker | 同包离线 worker/JS 测试；实机 E 单列 |
+| Console Raw/PTY/退出恢复 | `packages/jmake-console/AGENTS.md` → `docs/agent/routes.md` | 同包前台 CLI 与终端 worker | 同包 PTY 字节/恢复测试；真人键盘 E 单列 |
+| CTest Native、BuildProvider/receipt、其他场景 | `packages/jmake-ctest/AGENTS.md` → `docs/agent/routes.md` | 同包 Jmake adapter、Native job、artifacts；以该路由为准 | 同包 Native/BuildProvider 精确测试；不要默认读 95 篇历史页 |
+| 安装发行版/编辑器/分发验收 | [发行教程](../guide/release.md)、[编辑器](../guide/editor.md) | `scripts/`、`integrations/vs-xtpl-js/`；按实际子任务再查 | `tests/release/installed.test.mjs`、`tests/release/review.test.mjs`（可能写原证据，文档任务禁用） |
+| 文档/链接/示例/预览 | [文档整改说明](../quality/README.md) | `docs/edoc.config.js`、`docs/quality/`；各包 docs 配置 | `python3 docs/quality/check.py`，隔离读者任务和浏览器检查 |
+
+使用插件 HTML 时，下面的入口只跳到已组合的内容；源码路径仍按上表进入各自独立仓。新版主预览组合四包，独立插件预览不会自动读取主仓历史。
+
+{% reference project="jmake-ctest" id="jmake-ctest:use:index" label="CTest 场景入口" /%}
+{% reference project="jmake-firmware" id="jmake-firmware:use:index" label="Firmware 使用手册" /%}
+{% reference project="jmake-pyocd" id="jmake-pyocd:use:index" label="pyOCD 使用手册" /%}
+{% reference project="jmake-console" id="jmake-console:use:index" label="Console 使用手册" /%}
+
+默认跳过 `docs/plan`、`docs/development/history`、所有 `evidence/release`、缓存、工作树、生成物。需要查批准原因、某次故障或签收原文时，再读对应的单页记录。检索也应限定到路由指出的目录，避免把 node_modules、dist 和生成 HTML 的副本计入阅读。
+
+```
+
+## docs/reference/core.md
+
+```text
+# Core：配置、文件 Rule 与请求结果
+
+本页是当前公开 API 的阅读入口。精确类型集中在 `src/core/types.ts`，根导出在 `src/index.ts`，发行包提供 `dist/index.d.ts`。以下代码是签名摘要，不能单独作为工程运行。完整配置见[Hello](../guide/start.md)，行为约束见[工程与实例](../spec/core.md)和[执行生命周期](../spec/execution.md)。
+
+## 配置阶段
+
+`jmake.js` 的默认导出接收 `ConfigAPI`，可异步声明。`project(info)` 与 `defaults(options)` 各最多一次；Target 名称在工程内唯一。
+
+```ts
+project(info: {name?: string; version?: string; buildRoot?: string}): void
+defaults(options: Record<string, unknown>): void
+use(name: string): Promise<any>
+target(name: string, spec: TargetSpec): void
+rule(spec: Rule): void
+task(name: string, spec: Hook | CommandSpec): void
+plugin(extension: ((api: Pick<ConfigAPI, 'rule' | 'task'>) => unknown)
+  | {setup(api: Pick<ConfigAPI, 'rule' | 'task'>): unknown}): Promise<void>
+```
+
+`TargetSpec` 支持 `default`、`defaultProfile`、`profiles`、`deps`、异步 `dependencies(ctx)`、`before`、`after`、延迟 `resolve(ctx)`，以及简单目标的 `outputs`、`artifacts`、`rules`、`metadata`。`resolve` 返回 `Resolved`：必填 `outputs: string[]`，可选 `artifacts: Record<string,string>`、`rules: Rule[]`、`metadata`。Profile 不隐含编译参数。`Ref` 为字符串或 `{target: string, profile?: string | null}`；`null` 和 `name:` 选基础实例。
+
+## Rule 的完整字段
+
+必填 `outputs: string[]` 与非空 `command: string[]`；参数按 argv 传递，不隐式启动 shell。可选字段如下。
+
+| 字段 | 类型与用途 |
+| --- | --- |
+| `inputs`, `orderOnly` | `string[]`；前者参与增量，后者只约束先后 |
+| `cwd`, `env` | `string`、`Record<string,string>`；执行目录和显式环境 |
+| `depfile` | `string`；需要验证的 GCC 依赖文件 |
+| `always`, `restat` | `boolean`；强制进入动作、按输出 mtime 剪除下游 |
+| `preserveOnFailure` | `boolean`；显式保护上次已确认输出，默认关闭 |
+| `producerKey` | `string`；稳定的逻辑生产者身份，必须区分真实变体 |
+| `pool` | `string` 或 `{name: string, depth: number}` |
+| `description` | `string`；动作说明 |
+
+路径按工程根解释，`cwd` 单独控制子进程工作目录。普通输入集合变化和命令变化参与判脏；默认不读取文件内容 hash。共享输出须有兼容的生产者和 recipe，不能用同一个 `producerKey` 掩盖不同配置。
+
+## 执行上下文
+
+`Context` 的 `paths` 含绝对 `projectDir`、`buildRoot` 和实例可用的 `targetDir`；实例上下文还提供 `name`、`profile`、`spec`、`config`、`defaults`、`artifacts`。主动命令从 `options`、`args` 取参数，取消通过 `signal` 传递。
+
+```ts
+target(ref: Ref): Readonly<Instance>
+build(refs?: Ref[], options?: BuildOptions): Promise<BuildResult>
+buildTransient(targets: Record<string, TargetSpec>, refs?: Ref[],
+  options?: BuildOptions): Promise<BuildResult>
+managed(rules: Rule[], options?: {owner?: string; outputs?: string[]}
+  & BuildOptions): Promise<GraphResult>
+withProjectLock<T>(fn: () => Promise<T> | T): Promise<T>
+use(name: string): Promise<any>
+log(message: unknown): void
+exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResult>
+```
+
+`BuildOptions` 为 `jobs?`、`verbose?`、`explain?`、`signal?`。`ExecOptions` 为 `cwd?`、`env?`、`stdio?: 'inherit'|'pipe'`、`signal?`、`allowFailure?`；结果为 `{code, stdout, stderr}`。非零默认抛错，默认 cwd 是工程根。
+
+`target()` 只查询已解析描述，不构建也不签发成功证明。Task/Command 可等待 `build()`；Hook、Installer、配置和规划阶段不能递归构建。`buildTransient()` 使用同一完整生命周期，但只在本次请求增加临时声明，不重新执行工程 default。`managed()` 使用同一锁、所有权和失败保护，**不调用构建 Hook**。锁可重入，长操作须传播取消信号。
+
+## Command 与 Task
+
+模块命名导出 `commands: Record<string, CommandSpec>`；Task 接受同型描述符或 `Hook = (ctx) => void | Promise<void>`。Core 保留五个名称，所有 Task/Command 名称冲突均报错。详细分派见[命令规范](../spec/commands.md)。
+
+`CommandSpec` 必填 `run(ctx, config?)`，可选 `summary`、`configKey`、`errorExitCode`、`options: Record<string, OptionSpec>`。`OptionSpec` 必填 `type: 'string'|'boolean'|'number'`，可选 `default`、`repeatable`、`required`、`description`、`alias`。重复选项按出现顺序累积；第一次显式值替换默认数组。
+
+显式返回 `{kind: 'jmake.command-result', code, data}`，`code` 为 0–255 整数，CLI 采用该码，JSON 模式只输出 data。`errorExitCode` 为 1–255，默认 1，控制选中命令参数或未捕获错误；取消仍为 130。普通返回值保持普通结果语义；不可序列化的 JSON 顶层值须诊断，不能静默产生空 stdout。
+
+## 本次请求的成功证明
+
+`BuildResult` 含 `requestId`、`status: 'success'|'failed'|'cancelled'`、`projectDir`、`buildRoot`、`instances`、`edges`。每个实例记录 `key/name/profile`、分别计算的 `files` 和 `lifecycle`、本次已确认 `artifacts`、可选 `metadata/error`。边记录 `id/outputs/status/error?`。失败抛出的 `BuildError.result` 保留这些状态。
+
+文件存在不等于请求成功。测试插件必须同时确认当前请求成功、指定实例 files/lifecycle 成功和所需角色；失败请求中独立分支留下的产物也不能签发本次测试 receipt。精确交接实现见 CTest 包的 BuildProvider 文档。
+
+回归定位：`tests/acceptance/p1.test.mjs`、`transient.test.mjs`、`producer.test.mjs`、`command-result.test.mjs`、`json-result.test.mjs`，以及 `tests/graph/`。这些是产品测试定位，不要求文档编辑默认重跑整套发行验收。
+
+```
+
+## src/core/types.ts:1
+
+```text
+export type Ref = string | {target: string; profile?: string | null};
+export interface Paths {projectDir: string; buildRoot: string; targetDir?: string}
+export interface Rule {inputs?: string[]; outputs: string[]; command: string[]; cwd?: string; env?: Record<string,string>; orderOnly?: string[]; depfile?: string; always?: boolean; restat?: boolean; preserveOnFailure?: boolean; producerKey?: string; pool?: string | {name:string; depth:number}; description?: string}
+export interface ExecOptions {cwd?: string; env?: Record<string,string>; stdio?: 'inherit'|'pipe'; signal?: AbortSignal; allowFailure?: boolean}
+export interface ExecResult {code: number; stdout: string; stderr: string}
+export interface OptionSpec {type: 'string'|'boolean'|'number'; default?: string|boolean|number|(string|boolean|number)[]; repeatable?:boolean; required?: boolean; description?: string; alias?: string}
+export interface Context {
+ paths: Paths; name?: string; profile?: string|null; artifacts?: Record<string,string>;
+
+```
+
+## src/core/types.ts:18
+
+```text
+export type Hook = (ctx:Context)=>void|Promise<void>;
+export interface Resolved {outputs: string[]; artifacts?:Record<string,string>; rules?:Rule[]; metadata?:Record<string,any>}
+export interface TargetSpec {default?:boolean; defaultProfile?:string; profiles?:Record<string,Record<string,any>>; deps?:Ref[]; dependencies?:(ctx:Context)=>Ref[]|Promise<Ref[]>; before?:Hook; after?:Hook; resolve?:(ctx:Context)=>Resolved|Promise<Resolved>; outputs?:string[]; artifacts?:Record<string,string>; rules?:Rule[]; metadata?:Record<string,any>; [key:string]:any}
+export interface CommandResult<T=unknown> {kind:'jmake.command-result';code:number;data:T}
+export interface CommandSpec {summary?:string; errorExitCode?:number; configKey?:string; options?:Record<string,OptionSpec>; run(ctx:Context, config?:any):unknown|Promise<unknown>}
+export interface ConfigAPI {project(info:{name?:string; version?:string; buildRoot?:string}):void; defaults(options:Record<string,unknown>):void; use(name:string):Promise<any>; target(name:string,spec:TargetSpec):void; rule(spec:Rule):void; task(name:string,spec:Hook|CommandSpec):void; plugin(extension:((api:Pick<ConfigAPI,'rule'|'task'>)=>unknown)|{setup(api:Pick<ConfigAPI,'rule'|'task'>):unknown}):Promise<void>}
+export interface Instance {key:string; name:string; profile:string|null; spec:TargetSpec; config:Record<string,any>; paths:Paths; dependencies:string[]; outputs:string[]; artifacts:Record<string,string>; metadata:Record<string,any>; resolved:boolean}
+export interface Plan {projectDir:string; buildRoot:string; instances:Instance[]; rules:Rule[]; outputs:string[]}
+
+```
+
+## src/core/types.ts:19
+
+```text
+export interface Resolved {outputs: string[]; artifacts?:Record<string,string>; rules?:Rule[]; metadata?:Record<string,any>}
+export interface TargetSpec {default?:boolean; defaultProfile?:string; profiles?:Record<string,Record<string,any>>; deps?:Ref[]; dependencies?:(ctx:Context)=>Ref[]|Promise<Ref[]>; before?:Hook; after?:Hook; resolve?:(ctx:Context)=>Resolved|Promise<Resolved>; outputs?:string[]; artifacts?:Record<string,string>; rules?:Rule[]; metadata?:Record<string,any>; [key:string]:any}
+export interface CommandResult<T=unknown> {kind:'jmake.command-result';code:number;data:T}
+export interface CommandSpec {summary?:string; errorExitCode?:number; configKey?:string; options?:Record<string,OptionSpec>; run(ctx:Context, config?:any):unknown|Promise<unknown>}
+export interface ConfigAPI {project(info:{name?:string; version?:string; buildRoot?:string}):void; defaults(options:Record<string,unknown>):void; use(name:string):Promise<any>; target(name:string,spec:TargetSpec):void; rule(spec:Rule):void; task(name:string,spec:Hook|CommandSpec):void; plugin(extension:((api:Pick<ConfigAPI,'rule'|'task'>)=>unknown)|{setup(api:Pick<ConfigAPI,'rule'|'task'>):unknown}):Promise<void>}
+export interface Instance {key:string; name:string; profile:string|null; spec:TargetSpec; config:Record<string,any>; paths:Paths; dependencies:string[]; outputs:string[]; artifacts:Record<string,string>; metadata:Record<string,any>; resolved:boolean}
+export interface Plan {projectDir:string; buildRoot:string; instances:Instance[]; rules:Rule[]; outputs:string[]}
+export interface BuildOptions {jobs?:number; verbose?:boolean; explain?:boolean; signal?:AbortSignal}
+
+```
+
+## src/core/registry.ts:20
+
+```text
+   defaults:options=>{check();if(this.defaultsSet)throw new Error('defaults 只能声明一次');this.defaultsSet=true;this.defaultOptions={...options}},
+   use,
+   target:(n,spec)=>{check();name(n,'Target');if(this.targets.has(n))throw new Error(`重复 Target: ${n}`);if(!spec||typeof spec!=='object')throw new Error(`Target ${n} 必须是对象`);for(const p of Object.keys(spec.profiles??{}))name(p,'Profile');if(spec.defaultProfile!==undefined&&!Object.hasOwn(spec.profiles??{},spec.defaultProfile))throw new Error(`Target ${n} 未知默认 Profile: ${spec.defaultProfile}`);this.targets.set(n,spec)},
+   rule:spec=>{check();if(!spec||!Array.isArray(spec.outputs))throw new Error('Rule 需要 outputs 数组');this.publicRules.push({...spec,producerKey:spec.producerKey??'public:'+JSON.stringify(spec.outputs.map(p=>path.resolve(this.projectDir,p)).sort())})},
+   task:(n,spec)=>{check();name(n,'Task');if(reserved.has(n)||this.tasks.has(n))throw new Error(`Task 名称冲突: ${n} (Core/工程 Task)`);if(typeof spec!=='function'&&typeof spec?.run!=='function')throw new Error(`Task ${n} 缺少 run`);this.tasks.set(n,spec)},
+   plugin:async ext=>{check();const restricted={rule:this.api.rule,task:this.api.task};if(typeof ext==='function')await ext(restricted);else if(typeof ext?.setup==='function')await ext.setup(restricted);else throw new Error('plugin 需要 setup 函数')}
+  };
+ }
+
+```
+
+## src/core/registry.ts:75
+
+```text
+ }
+ get(ref:Ref):Readonly<Instance>{const {key}=this.identity(ref);const instance=this.instances.get(key);if(!instance)throw new Error(`实例不在当前请求中: ${key}`);if(!instance.resolved)throw new Error(`实例 ${key} 的产物尚未解析（仅能在依赖 resolve 完成后读取）`);return Object.freeze({...instance,outputs:Object.freeze([...instance.outputs]) as unknown as string[],artifacts:Object.freeze({...instance.artifacts}),metadata:Object.freeze({...instance.metadata})})}
+ async resolve(instances:Instance[]):Promise<Plan>{return withPhase('planning',()=>this.resolveInstances(instances))}
+ private async resolveInstances(instances:Instance[]):Promise<Plan>{
+  const rules=[...this.publicRules];
+  for(const instance of instances){instance.resolved=false;instance.outputs=[];instance.artifacts={};instance.metadata={}}
+  for(const instance of instances){
+   const value=instance.spec.resolve?await instance.spec.resolve(this.context(instance,'resolve')):instance.config;
+
+```
+
+## src/core/graph.ts:163
+
+```text
+ },signal);
+}
+export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<PreparedGraph> {
+ return withProjectLock(plan.projectDir,async()=>{
+  if(options.signal?.aborted) throw abortError();
+  await waitForLockedCommandIdle();
+  const project=await realpath(plan.projectDir),root=pathOf(project,plan.buildRoot),state=path.join(root,'.jmake');
+  await noAliases(root);await mkdir(state,{recursive:true});await noAliases(state);
+
+```
+
+## src/cli.ts:130
+
+```text
+  }
+  if(json){
+   const encoded=JSON.stringify(data===undefined?(explicitResult?null:{status:'success'}):data);
+   if(encoded===undefined)throw new Error('Command result is not JSON serializable');
+   originalWrite(encoded+'\n');
+  }
+  return interrupted?130:code;
+ } catch(error) {
+
+```
+
+## tests/graph/graph.test.mjs:25
+
+```text
+});
+
+test('missing multi-output blocks consumer; successful branch after runs and recovery keeps its mtime',async t=>{
+ const p=await fixture(t);const pair={inputs:['source'],outputs:['build/a','build/b'],command:['sh','-ec','cp source build/a; test ! -e omit && cp source build/b || true']};const consumer=copy('build/end',['build/a','build/b']);consumer.command=['cp','build/b','build/end'];
+ const instances=[instance(p,'pair:',['build/end']),instance(p,'good:',['build/good'])],rules=[pair,consumer,copy('build/good')];
+ await writeFile(path.join(p,'omit'),'');const callbacks=[];let result=await run(p,rules,instances,{onInstanceReady:async key=>callbacks.push(key)});assert.equal(result.status,'failed');assert.equal(await has(path.join(p,'build/end')),false);assert.deepEqual(callbacks,['good:']);assert.equal(result.instances['good:'].lifecycle,'success');const stable=await time(path.join(p,'build/good'));
+ await rm(path.join(p,'omit'));result=await run(p,rules,instances);assert.equal(result.status,'success');assert.equal(await time(path.join(p,'build/good')),stable);
+ // A previous success must not let stale second output validate a later omission.
+
+```
+
+## tests/acceptance/json-result.test.mjs:6
+
+```text
+import {spawnSync} from 'node:child_process';
+const cli=path.resolve(import.meta.dirname,'../../bin/jmake.mjs');
+test('JSON结果拒绝顶层函数/Symbol并保留普通空返回和显式空data语义',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-json-result-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ await fs.writeFile(path.join(dir,'jmake.js'),`export default({task})=>{task('function-result',()=>()=>42);task('symbol-result',()=>Symbol('result'));task('void-result',()=>{});task('explicit-empty',()=>({kind:'jmake.command-result',code:0,data:undefined}))}`);
+ for(const name of ['function-result','symbol-result']){const r=spawnSync(process.execPath,[cli,'-P',dir,name,'--json'],{encoding:'utf8'});assert.equal(r.status,1,r.stderr);const data=JSON.parse(r.stdout);assert.equal(data.status,'failed');assert.match(data.error,/not JSON serializable/)}
+ const run=name=>{const r=spawnSync(process.execPath,[cli,'-P',dir,name,'--json'],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout)};
+ assert.deepEqual(run('void-result'),{status:'success'});assert.equal(run('explicit-empty'),null);
+
+```
+
+# C parameter merge and language flags participate in ABI
+
+## AGENTS.md
+
+```text
+# Jmake 任务导航
+
+当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
+先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+不要求通读产品合同、阶段历史或所有插件文档。
+
+- 用户安装或配置问题：README → docs/guide/ 对应教程。
+- Target、Rule、Hook、Command、结果：docs/reference/core.md。
+- C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
+- 独立工具：进入 packages/jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
+- 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
+
+当前 TypeScript 声明及实现是签名的事实依据；reference 是唯一当前签名说明。
+Guide 给操作路径，Spec 给行为，Development/Plan 保留实施和批准历史。
+不要把历史“待实现”当现状，也不要将真实未测 E 写成 PASS。
+已批准的 CTest I023 空 Case 2→4 差异须明确标注，不能声称全部保持旧行为。
+
+只修改当前任务授权范围。文档整改不改 src/native/dist/assets/runtime/package 行为。
+父目录旧 Jmake、旧 xmake/cautest/dtc 仓只读，不进行远程 push、系统安装或设备操作。
+release/candidate-002、release/final 和 release 根签收件封存；不重建覆盖。
+
+测试先定位最小相关文件；`node --test tests/unit/registry.test.mjs` 是 Core 注册单测。
+完整测试可能改写 evidence；文档任务使用 docs/quality/ 下的隔离检查。
+文档验证：`python3 docs/quality/check.py`；预览构建见 docs/quality/README.md。
+不要为文档任务运行 npm run test:release 或重建发行件。
+
+默认不读：docs/plan、docs/development/history、evidence、release、node_modules、
+dist、.cache、.worktrees 和生成 HTML；路由或故障证据需要时才展开。
+每个包的旧迁移资料和历史审阅也按需读取，不能替代当前 API。
+
+```
+
+## docs/agent/routes.md
+
+```text
+# 按任务只读需要的资料
+
+从根 `AGENTS.md` 到本页，再选择下面一行。先读当前参考页；只有行为边界不清时才展开规范。源码和测试路径都以**主仓根**为基准，插件路径带 `packages/`，进入独立仓后去掉此前缀。若任务已经明确属于某插件，从根 AGENTS 直接进入该包 AGENTS → routes，不必绕读本页。表中测试是定位线索，不要求每次全量执行。
+
+| 任务 | 首读页面 | 精确实现/声明 | 精确测试 |
+| --- | --- | --- | --- |
+| Target/Profile/Rule、Hook、ctx.build、Command/JSON | [Core API](../reference/core.md)；必要时[执行语义](../spec/execution.md) | `src/core/types.ts`、`src/core/graph.ts`、`src/core/registry.ts`、`src/core/lifecycle.ts`、`src/core/context.ts`、`src/core/commands.ts`、`src/cli.ts` | `tests/acceptance/p1.test.mjs`、`tests/acceptance/transient.test.mjs`、`tests/acceptance/command-result.test.mjs`、`tests/acceptance/json-result.test.mjs`；`tests/graph/graph.test.mjs` |
+| GCC/C++/ARM、参数层/库/ABI/生成头 | [C API](../reference/c.md) | `src/modules/c/index.ts`、`src/modules/c/options.ts`、`src/modules/c/toolchain.ts` | `tests/acceptance/p2-c.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| Kbuild、已准备内核、共享符号 | [Linux API](../reference/linux.md) | `src/modules/linux/index.ts`、`src/modules/linux/runner.ts` | `tests/acceptance/p2-linux.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| JS 模块安装/隔离/Installer | [安装规范](../spec/install.md)、[依赖教程](../guide/dependencies.md) | `src/core/modules.ts`、`src/cli.ts` | `tests/acceptance/install-readiness.test.mjs`、`tests/acceptance/install-paths.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| SPM 源码清单/锁/Lua Hook | [SPM API](../reference/spm.md) | `src/modules/spm/index.ts`、`native/spm-bridge.lua` | `tests/acceptance/p3-spm.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| DTC 数据/模板/主动生成/Rule | [DTC API](../reference/dtc.md)，标签行为查[规范](../spec/dtc.md) | `src/modules/dtc/{types,index,data,data-worker,template,generator}.ts` | `tests/unit/dtc-data-template.test.mjs`、`tests/acceptance/p4.test.mjs`、`tests/acceptance/p4-review.test.mjs` |
+| Firmware 升级/差分/产品数据/协议 | `packages/jmake-firmware/AGENTS.md` → `docs/agent/routes.md` | 在独立仓按其路由定位；不要拿旧 x-firmware 签名代替当前 API | 同包路由指向协议、文件安全和 LZ4/bsdiff 测试 |
+| pyOCD 地址/探针/读回安全 | `packages/jmake-pyocd/AGENTS.md` → `docs/agent/routes.md` | 同包 JS API 与 Python worker | 同包离线 worker/JS 测试；实机 E 单列 |
+| Console Raw/PTY/退出恢复 | `packages/jmake-console/AGENTS.md` → `docs/agent/routes.md` | 同包前台 CLI 与终端 worker | 同包 PTY 字节/恢复测试；真人键盘 E 单列 |
+| CTest Native、BuildProvider/receipt、其他场景 | `packages/jmake-ctest/AGENTS.md` → `docs/agent/routes.md` | 同包 Jmake adapter、Native job、artifacts；以该路由为准 | 同包 Native/BuildProvider 精确测试；不要默认读 95 篇历史页 |
+| 安装发行版/编辑器/分发验收 | [发行教程](../guide/release.md)、[编辑器](../guide/editor.md) | `scripts/`、`integrations/vs-xtpl-js/`；按实际子任务再查 | `tests/release/installed.test.mjs`、`tests/release/review.test.mjs`（可能写原证据，文档任务禁用） |
+| 文档/链接/示例/预览 | [文档整改说明](../quality/README.md) | `docs/edoc.config.js`、`docs/quality/`；各包 docs 配置 | `python3 docs/quality/check.py`，隔离读者任务和浏览器检查 |
+
+使用插件 HTML 时，下面的入口只跳到已组合的内容；源码路径仍按上表进入各自独立仓。新版主预览组合四包，独立插件预览不会自动读取主仓历史。
+
+{% reference project="jmake-ctest" id="jmake-ctest:use:index" label="CTest 场景入口" /%}
+{% reference project="jmake-firmware" id="jmake-firmware:use:index" label="Firmware 使用手册" /%}
+{% reference project="jmake-pyocd" id="jmake-pyocd:use:index" label="pyOCD 使用手册" /%}
+{% reference project="jmake-console" id="jmake-console:use:index" label="Console 使用手册" /%}
+
+默认跳过 `docs/plan`、`docs/development/history`、所有 `evidence/release`、缓存、工作树、生成物。需要查批准原因、某次故障或签收原文时，再读对应的单页记录。检索也应限定到路由指出的目录，避免把 node_modules、dist 和生成 HTML 的副本计入阅读。
+
+```
+
+## docs/reference/c.md
+
+```text
+# C/GCC：目标工厂、参数与库接口
+
+精确声明在 `src/modules/c/index.ts`、`toolchain.ts`、`options.ts`；本页集中维护当前参数说明，规范页只规定行为，阶段页只保留证据。
+
+通过 `await use('@jmake/c')` 取得 `binary`、`staticLibrary`、`sharedLibrary`、`gcc` 和 `replace`。这些工厂返回公开 `TargetSpec`，只在 `dependencies(ctx)` 选择实例，在 `resolve(ctx)` 展开源文件和公开 `Rule`。配置和查询不写编译数据库或响应文件；它们由图内普通生成边写入。
+
+以下是组合库与程序的配置片段；运行前需准备 `math/*.c`、`math/include` 和 `src/main.c`。可直接复制的单文件工程见[Hello](../guide/start.md)。
+
+```js
+export default async ({use, defaults, target}) => {
+  const {gcc, binary, staticLibrary, replace} = await use('@jmake/c')
+  defaults({c: {cflags: ['-Wall']}})
+  target('math', staticLibrary({
+    default: false,
+    files: ['math/*.c'],
+    public: {includes: ['math/include']}
+  }))
+  target('app', binary({
+    toolchain: gcc(),
+    files: ['src/main.c'],
+    deps: ['math'],
+    cflags: ['-O1'],
+    profiles: {fast: {cflags: replace(['-O2'])}}
+  }))
+}
+```
+
+`gcc({path, prefix, cc, cxx, ar, sysroot, env, flags, cflags, cxxflags, asflags, ldflags, abi})` 描述 GCC 工具链。`path` 是工具目录，`prefix` 例如 `arm-none-eabi-`；明确的 `cc/cxx/ar` 可以覆盖工具名或路径。工具在解析阶段按工程目录及有效 PATH 定位，记录实际路径、GCC 版本和目标三元组。`flags`、sysroot 及工具链分语言参数是必需工具链层，Target/Profile 的 `replace` 不删除它们。C++ 源码和静态链接闭包中的 C++ 库会选择 g++ 链接；Profile 名称没有编译含义。ARM 的 CPU、Thumb、FPU、链接入口和标准库策略均须明确提供参数。
+
+Target 可用字段包括 `files/exclude`、`includes/defines`、`cflags/cxxflags/asflags/ldflags`、`links/linkdirs/linkFiles/linkerScript`、`toolchain/deps`、`public/interface`、`headers/inputs/orderOnly`、`output/cwd/env/abi/responseFile`。`files` 是显式路径或 glob 数组，也可为异步上下文函数；每次 resolve 在全部 before 完成后展开 glob。未生成的源码必须显式列出。`.c`、`.cc/.cpp/.cxx/.C`、`.s/.S/.asm` 分别由 GCC 适配器识别。`output` 相对工程根；默认产物位于实例目录，静态库为 `libNAME.a`，动态库为 `libNAME.so`，本机程序为 `NAME`，arm-none-eabi 程序为 `NAME.elf`。
+
+`headers` 是首次构建前已知的普通文件依赖，生成头应在生产 Rule 的 outputs 和消费者的 headers 中同时声明。GCC depfile 继续跟踪源码实际读取的头文件。`inputs` 添加普通输入，`orderOnly` 只约束顺序。对象名由源文件绝对路径产生稳定标识，因此不同目录、工程外及同名源文件不会共用对象。静态库在通用图登记 pending 后删除旧归档，再运行 ar 生成全新归档，源列表删除不会保留历史成员，也不留下未归属的临时归档。
+
+合并次序为标准库默认、工程 defaults（推荐 `defaults({c: ...})`，也接受直接 C 字段）、依赖编译接口、Target 基础/基础 public、Profile/Profile public。数组保留次序和重复项；标量覆盖。`replace([...])` 删除该字段先前可覆盖层，保留依赖接口和工具链必需项。defines 可写字符串数组或名称到值的对象；同名不同值（包括原生 `-D`）报错。`metadata.c.provenance` 记录每项来源，`requiredToolchain` 记录保留的工具链层；`commands` 和 `toolchain` 展示真实 argv、工具路径和环境。
+
+顶层属性只服务本实例；`public` 同时服务本实例与消费者，`interface` 只服务消费者。三种 deps 使用相同可见性规则。静态库的 `linkClosure` 从本库开始，按依赖声明顺序保留私有/公共库的递归链接闭包；编译接口只继续传播 public/interface 关系。静态菱形依赖可以保留重复库位置，不能为了去重破坏静态链接次序。动态库只将公共/interface 链接关系继续暴露。显式 ABI 标签/字段与 GCC 目标三元组、明显的 CPU/架构/浮点/位宽选项在依赖闭包内校验；不承诺从任意原生参数推导全部 ABI。
+
+每实例提供 `primary`、`executable/archive/sharedLibrary` 和 `compileCommands` 产物角色。`metadata.c` 包含 `compileInterface`、`linkInterface`、`linkClosure`、`linkRequirements`、`abi`、`requiresCxx`、有效字段、来源和命令。`compile_commands.json` 使用标准 `directory/file/output/arguments` 字段，不伪造 shell 命令字符串。`responseFile: true` 强制响应文件，`false` 关闭，数值指定 argv 字符数阈值，默认超过 8192 启用。实际 arguments 保留 `@file`，额外的 `expandedArguments` 给出展开后的等价 argv。数据库和响应文件由每实例一条数据边更新，内容相同保留 mtime；编译边直接启动 GCC，没有逐文件 Node 编译包装。
+
+响应文件不取消 GCC 自身限制：本机 GCC 13 对一个 150000 字符的宏值，以及总量超过 128 KiB 的 12000 个短宏，均在 driver 启动 cc1 时触发 Linux `Argument list too long`；响应文件和编译数据库生成已完成，真正失败的是 GCC 内部 exec。验收记录这两个真实负例，以及 2500 个短宏和含空格/引号/美元值的成功响应文件；失败请求不返回成功产物角色。更大的全部元数据命令仍受宿主 ARG_MAX 限制，没有声称响应文件能提供无限长度。
+
+原 P2 阶段验收入口为 `node --test --test-concurrency=1 tests/acceptance/p2-c.test.mjs`，固定每次 Ninja `-j4`。命令、退出、真实 GCC/G++/ar/ARM 产物及参数证据保留在 `evidence/g2-c/`（历史证据，不随文档更新重写）。可重跑的临时工程位于该目录下被 Git 忽略的 scratch，不依赖父目录原型入口。
+
+```
+
+## src/modules/c/toolchain.ts:2
+
+```text
+import path from 'node:path';
+import {execFile} from 'node:child_process';
+export interface GccOptions {
+ path?:string;prefix?:string;cc?:string;cxx?:string;ar?:string;sysroot?:string;
+ env?:Record<string,string>;flags?:string[];cflags?:string[];cxxflags?:string[];asflags?:string[];ldflags?:string[];
+ abi?:string|Record<string,string>;[key:string]:any;
+}
+export function gcc(options:GccOptions={}):GccOptions {return {...options,kind:'gcc'}}
+
+```
+
+## src/modules/c/options.ts:11
+
+```text
+ if(!Array.isArray(value))throw new Error(`${field} must be an array`);return value;
+}
+export function merge(layers:Layer[]):{value:Record<string,any>;provenance:Provenance} {
+ const provenance:Provenance={},value:Record<string,any>={};
+ for(const layer of layers) {
+  if(!layer.value)continue;
+  for(const key of arrays) {
+   let item=layer.value[key];if(item===undefined)continue;
+
+```
+
+## src/modules/c/index.ts:76
+
+```text
+ for(const flags of [value.cflags??[],value.cxxflags??[],value.asflags??[]])checkDefines([...required,...(tc.cflags??[]),...macroFlags,...flags]);
+ const abi=abiOf(tool.target,tc,value,required);
+ const languageFlags=(file:string)=>{
+  const cxx=value.language?value.language==='c++':isCxx(file),assembly=value.language?value.language.startsWith('assembler'):/\.(s|S|asm)$/.test(file);
+  return assembly?[...tc.asflags??[],...value.asflags??[]]:cxx?[...tc.cflags??[],...tc.cxxflags??[],...value.cflags??[],...value.cxxflags??[]]:[...tc.cflags??[],...value.cflags??[]];
+ };
+ for(const file of files)compatible(abi,abiOf(tool.target,tc,value,[...required,...languageFlags(file)]),file);
+ for(const item of describe(dependencies(ctx,options)))compatible(abi,item.data.abi,item.key);
+
+```
+
+## tests/acceptance/p2-review.test.mjs:33
+
+```text
+});
+
+test('P2 review Profile replace retains mandatory toolchain and dependency layers',async t=>{
+ const f=await fixture(t,'profile-replace',{'dep.c':'int dep(void){return 3;}\n','main.c':'#if REQUIRED!=7 || DEP!=3 || PROFILE!=5\n#error wrong required layers\n#endif\n#if defined(DEFAULT) || defined(BASE)\n#error replace failed\n#endif\nint main(void){return 0;}\n',
+ 'jmake.js':prelude+`defaults({c:{cflags:['-DDEFAULT=1']}});target('dep',staticLibrary({default:false,files:['dep.c'],public:{cflags:['-DDEP=3']}}));target('app',binary({files:['main.c'],deps:['dep'],toolchain:gcc({flags:['-DREQUIRED=7']}),cflags:['-DBASE=2'],profiles:{tuned:{cflags:replace(['-DPROFILE=5'])}}}));};`});
+ ok(await f.run(['build','app:tuned','-j','4']));const q=await f.run(['build','app:tuned','--plan','--json']);ok(q);const app=instance(JSON.parse(q.stdout),'app'),flags=app.metadata.c.commands.find(c=>c.stage==='compile').expandedArguments;
+ for(const flag of ['-DREQUIRED=7','-DDEP=3','-DPROFILE=5'])assert.ok(flags.includes(flag));for(const flag of ['-DDEFAULT=1','-DBASE=2'])assert.ok(!flags.includes(flag));ok(await f.run([],{program:app.artifacts.primary}));
+});
+
+```
+
+## tests/acceptance/p2-review.test.mjs:66
+
+```text
+});
+
+test('P2 review toolchain language flags participate in obvious ABI conflict checks',async t=>{
+ const f=await fixture(t,'abi-toolchain-cxxflags',{'dep.cpp':'int dep(void){return 1;}\n','main.c':'int main(void){return 0;}\n',
+ 'jmake.js':prelude+`target('dep',staticLibrary({files:['dep.cpp'],toolchain:gcc({cxxflags:['-m32']})}));target('app',binary({files:['main.c'],deps:['dep'],toolchain:gcc({flags:['-m64']})}));};`});
+ const result=await f.run(['build','app','--plan','--json']);bad(result);assert.match(result.stderr,/ABI/);
+});
+
+
+```
+
+# SPM maintenance shares install lock
+
+## AGENTS.md
+
+```text
+# Jmake 任务导航
+
+当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
+先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+不要求通读产品合同、阶段历史或所有插件文档。
+
+- 用户安装或配置问题：README → docs/guide/ 对应教程。
+- Target、Rule、Hook、Command、结果：docs/reference/core.md。
+- C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
+- 独立工具：进入 packages/jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
+- 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
+
+当前 TypeScript 声明及实现是签名的事实依据；reference 是唯一当前签名说明。
+Guide 给操作路径，Spec 给行为，Development/Plan 保留实施和批准历史。
+不要把历史“待实现”当现状，也不要将真实未测 E 写成 PASS。
+已批准的 CTest I023 空 Case 2→4 差异须明确标注，不能声称全部保持旧行为。
+
+只修改当前任务授权范围。文档整改不改 src/native/dist/assets/runtime/package 行为。
+父目录旧 Jmake、旧 xmake/cautest/dtc 仓只读，不进行远程 push、系统安装或设备操作。
+release/candidate-002、release/final 和 release 根签收件封存；不重建覆盖。
+
+测试先定位最小相关文件；`node --test tests/unit/registry.test.mjs` 是 Core 注册单测。
+完整测试可能改写 evidence；文档任务使用 docs/quality/ 下的隔离检查。
+文档验证：`python3 docs/quality/check.py`；预览构建见 docs/quality/README.md。
+不要为文档任务运行 npm run test:release 或重建发行件。
+
+默认不读：docs/plan、docs/development/history、evidence、release、node_modules、
+dist、.cache、.worktrees 和生成 HTML；路由或故障证据需要时才展开。
+每个包的旧迁移资料和历史审阅也按需读取，不能替代当前 API。
+
+```
+
+## docs/agent/routes.md
+
+```text
+# 按任务只读需要的资料
+
+从根 `AGENTS.md` 到本页，再选择下面一行。先读当前参考页；只有行为边界不清时才展开规范。源码和测试路径都以**主仓根**为基准，插件路径带 `packages/`，进入独立仓后去掉此前缀。若任务已经明确属于某插件，从根 AGENTS 直接进入该包 AGENTS → routes，不必绕读本页。表中测试是定位线索，不要求每次全量执行。
+
+| 任务 | 首读页面 | 精确实现/声明 | 精确测试 |
+| --- | --- | --- | --- |
+| Target/Profile/Rule、Hook、ctx.build、Command/JSON | [Core API](../reference/core.md)；必要时[执行语义](../spec/execution.md) | `src/core/types.ts`、`src/core/graph.ts`、`src/core/registry.ts`、`src/core/lifecycle.ts`、`src/core/context.ts`、`src/core/commands.ts`、`src/cli.ts` | `tests/acceptance/p1.test.mjs`、`tests/acceptance/transient.test.mjs`、`tests/acceptance/command-result.test.mjs`、`tests/acceptance/json-result.test.mjs`；`tests/graph/graph.test.mjs` |
+| GCC/C++/ARM、参数层/库/ABI/生成头 | [C API](../reference/c.md) | `src/modules/c/index.ts`、`src/modules/c/options.ts`、`src/modules/c/toolchain.ts` | `tests/acceptance/p2-c.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| Kbuild、已准备内核、共享符号 | [Linux API](../reference/linux.md) | `src/modules/linux/index.ts`、`src/modules/linux/runner.ts` | `tests/acceptance/p2-linux.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| JS 模块安装/隔离/Installer | [安装规范](../spec/install.md)、[依赖教程](../guide/dependencies.md) | `src/core/modules.ts`、`src/cli.ts` | `tests/acceptance/install-readiness.test.mjs`、`tests/acceptance/install-paths.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| SPM 源码清单/锁/Lua Hook | [SPM API](../reference/spm.md) | `src/modules/spm/index.ts`、`native/spm-bridge.lua` | `tests/acceptance/p3-spm.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| DTC 数据/模板/主动生成/Rule | [DTC API](../reference/dtc.md)，标签行为查[规范](../spec/dtc.md) | `src/modules/dtc/{types,index,data,data-worker,template,generator}.ts` | `tests/unit/dtc-data-template.test.mjs`、`tests/acceptance/p4.test.mjs`、`tests/acceptance/p4-review.test.mjs` |
+| Firmware 升级/差分/产品数据/协议 | `packages/jmake-firmware/AGENTS.md` → `docs/agent/routes.md` | 在独立仓按其路由定位；不要拿旧 x-firmware 签名代替当前 API | 同包路由指向协议、文件安全和 LZ4/bsdiff 测试 |
+| pyOCD 地址/探针/读回安全 | `packages/jmake-pyocd/AGENTS.md` → `docs/agent/routes.md` | 同包 JS API 与 Python worker | 同包离线 worker/JS 测试；实机 E 单列 |
+| Console Raw/PTY/退出恢复 | `packages/jmake-console/AGENTS.md` → `docs/agent/routes.md` | 同包前台 CLI 与终端 worker | 同包 PTY 字节/恢复测试；真人键盘 E 单列 |
+| CTest Native、BuildProvider/receipt、其他场景 | `packages/jmake-ctest/AGENTS.md` → `docs/agent/routes.md` | 同包 Jmake adapter、Native job、artifacts；以该路由为准 | 同包 Native/BuildProvider 精确测试；不要默认读 95 篇历史页 |
+| 安装发行版/编辑器/分发验收 | [发行教程](../guide/release.md)、[编辑器](../guide/editor.md) | `scripts/`、`integrations/vs-xtpl-js/`；按实际子任务再查 | `tests/release/installed.test.mjs`、`tests/release/review.test.mjs`（可能写原证据，文档任务禁用） |
+| 文档/链接/示例/预览 | [文档整改说明](../quality/README.md) | `docs/edoc.config.js`、`docs/quality/`；各包 docs 配置 | `python3 docs/quality/check.py`，隔离读者任务和浏览器检查 |
+
+使用插件 HTML 时，下面的入口只跳到已组合的内容；源码路径仍按上表进入各自独立仓。新版主预览组合四包，独立插件预览不会自动读取主仓历史。
+
+{% reference project="jmake-ctest" id="jmake-ctest:use:index" label="CTest 场景入口" /%}
+{% reference project="jmake-firmware" id="jmake-firmware:use:index" label="Firmware 使用手册" /%}
+{% reference project="jmake-pyocd" id="jmake-pyocd:use:index" label="pyOCD 使用手册" /%}
+{% reference project="jmake-console" id="jmake-console:use:index" label="Console 使用手册" /%}
+
+默认跳过 `docs/plan`、`docs/development/history`、所有 `evidence/release`、缓存、工作树、生成物。需要查批准原因、某次故障或签收原文时，再读对应的单页记录。检索也应限定到路由指出的目录，避免把 node_modules、dist 和生成 HTML 的副本计入阅读。
+
+```
+
+## docs/reference/spm.md
+
+```text
+# SPM：源码依赖清单与维护 API
+
+`@jmake/spm` 通过内置 `installers.spm` 接入 `jmake install`。工程配置为 `install.spm`，不必再把内置模块列入 modules。SPM 管的是源码 checkout；`install.modules` 管 JS 工具模块，两种锁和目录互不替代。精确声明集中在 `src/modules/spm/index.ts` 的 `Manifest`、`Options` 和 `syncDependencies`，锁及保护语义见[SPM 规范](../spec/spm.md)。
+
+## 清单字段
+
+`Manifest` 支持 `version?: 1`、`package?: string`、`installDir?: string`、`dependencies?` 和 `devDependencies?`。两类依赖都是名称到来源的映射。来源可为 `Git来源#ref` 字符串，或 `{source?, git?, url?, ref?, path?}` 对象；`source` 同样带 #ref，git/url 与 ref 分列。installDir 默认 `deps`，对象 path 可选择工程内安装位置。相对 Git 来源按声明清单目录解释，而不是统一按顶层工程。
+
+首次安装及必要初始化全部成功后才发布 `xspm-lock.json` v1；初始化状态位于 `.xspm/state/packages.json` v1。子仓递归读自己的 `xspm.json`，不采用其锁或 devDependencies。`package` 选本地工作分支，省略则 detached checkout。完整可运行的本地来源配置见[依赖教程](../guide/dependencies.md)。
+
+## 维护函数
+
+```ts
+syncDependencies(config: Manifest, ctx: Context, options?: Options): Promise<any>
+```
+
+通过 `await use('@jmake/spm')` 取得该函数，在工程 Task 内显式调用；没有默认的 `jmake spm` 命令。`Options.action` 为 `sync`（默认）、`list`、`status`、`clean`、`prune` 或 `reinit`；可选 `selector?: string`、`update?: boolean`、`noDev?: boolean`、`force?: boolean`、`xmake?: string`。
+
+list/status 只读，status 返回各包结果和总体 status，Task 自行决定退出码。selector 可选择包名、安装路径或适用的逻辑依赖名，具体动作按实现校验。clean/prune 只处理 SPM 已受管包，先预检脏工作区与受保护子树；Core `jmake clean` 只清理构建产物。force 不授权丢弃额外或分叉提交。
+
+普通安装按成功锁恢复，显式 `jmake install --update` 或 options.update 才刷新允许的 ref。无 Lua Hook 的包不需要 Xmake。只有实际存在 `xspm.lua` 时才使用发行内桥接，cwd 为消费工程，ctx 保留 name/rootdir/projectdir/commit/source/ref/path。首次同步子先父后初始化，reinit 按维护遍历顺序；失败不标 initialized，可修复重试。
+
+## 失败处理和回归
+
+缺来源/ref、越界路径、递归环、同名普通/开发包、Git 根或 origin 不匹配、脏目录、锁不匹配都会诊断；先处理具体原因，不删除成功锁伪装升级。首次父 Hook 失败时可能保留成功子包状态，重试不应重复已成功初始化；总锁仍待本次全部成功才发布。
+
+精确回归为 `tests/acceptance/p3-spm.test.mjs`、`p3-review.test.mjs`；后者的真实受控 registry/Git 不是私服鉴权通过证明。原阶段记录与证据保留，真实私服鉴权仍列 E。
+
+```
+
+## src/modules/spm/index.ts:7
+
+```text
+import type {Context} from '../../core/types.js';
+export interface Manifest {version?:1;package?:string;installDir?:string;dependencies?:Record<string,string|{source?:string;git?:string;url?:string;ref?:string;path?:string}>;devDependencies?:Manifest['dependencies']}
+export interface Options {update?:boolean;selector?:string;noDev?:boolean;force?:boolean;action?:'sync'|'list'|'status'|'clean'|'prune'|'reinit';xmake?:string}
+interface Entry {name:string;source:string;ref:string;commit:string;dev?:boolean;initialized?:boolean}
+interface Document {version:1;packages:Record<string,Entry>}
+interface Node {name:string;source:string;ref:string;origin:string;repo:string;key:string;logical:string;dev:boolean}
+const exists=async(p:string)=>{try{await fs.access(p);return true}catch{return false}};
+const object=(v:any)=>v&&typeof v==='object'&&!Array.isArray(v);
+
+```
+
+## src/modules/spm/index.ts:116
+
+```text
+export async function syncDependencies(config:Manifest,ctx:Context,options:Options={}){
+ if(options.action==='list'||options.action==='status')return execute(config,ctx,options);
+ return withProjectLock(ctx.paths.projectDir,()=>execute(config,ctx,options),ctx.signal);
+}
+export const installers={spm:(config:Manifest,ctx:Context)=>syncDependencies(config,ctx)};
+
+```
+
+## tests/acceptance/p3-review.test.mjs:35
+
+```text
+});
+
+test('P3 review maintenance clean coordinates with an install initialization holding the project lock',async t=>{
+ const f=await fixture(t,'maintenance-lock');const origin=await source(f,'origin',{source:'one','xspm.lua':`function on_install(ctx)\n if os.isfile(path.join(ctx.projectdir,"hold")) then\n local f=io.open(path.join(ctx.projectdir,"hook-started"),"w");f:write("started");f:close()\n while os.isfile(path.join(ctx.projectdir,"hold")) do os.sleep(20) end\n end\nend\n`});
+ await spmConfig(f,{dependencies:{sample:origin+'#main'}});ok(await f.run(['install']));await f.put('origin/source','two');await commit(f,'origin','second');await f.put('hold','');
+ const install=f.start(['install','--update']);const deadline=Date.now()+6000;while(!f.exists('hook-started')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
+ assert.ok(f.exists('hook-started'),'initialization did not reach pause');await f.put('options.json',JSON.stringify({action:'clean'}));const clean=f.start(['maintain','--json']);
+ await new Promise(resolve=>setTimeout(resolve,150));const during={cleanExited:clean.child.exitCode,exists:f.exists('deps/sample')};await f.put('observed-lock.json',JSON.stringify(during));
+
+```
+
+# DTC debug data precedes metadata names
+
+## AGENTS.md
+
+```text
+# Jmake 任务导航
+
+当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
+先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+不要求通读产品合同、阶段历史或所有插件文档。
+
+- 用户安装或配置问题：README → docs/guide/ 对应教程。
+- Target、Rule、Hook、Command、结果：docs/reference/core.md。
+- C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
+- 独立工具：进入 packages/jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
+- 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
+
+当前 TypeScript 声明及实现是签名的事实依据；reference 是唯一当前签名说明。
+Guide 给操作路径，Spec 给行为，Development/Plan 保留实施和批准历史。
+不要把历史“待实现”当现状，也不要将真实未测 E 写成 PASS。
+已批准的 CTest I023 空 Case 2→4 差异须明确标注，不能声称全部保持旧行为。
+
+只修改当前任务授权范围。文档整改不改 src/native/dist/assets/runtime/package 行为。
+父目录旧 Jmake、旧 xmake/cautest/dtc 仓只读，不进行远程 push、系统安装或设备操作。
+release/candidate-002、release/final 和 release 根签收件封存；不重建覆盖。
+
+测试先定位最小相关文件；`node --test tests/unit/registry.test.mjs` 是 Core 注册单测。
+完整测试可能改写 evidence；文档任务使用 docs/quality/ 下的隔离检查。
+文档验证：`python3 docs/quality/check.py`；预览构建见 docs/quality/README.md。
+不要为文档任务运行 npm run test:release 或重建发行件。
+
+默认不读：docs/plan、docs/development/history、evidence、release、node_modules、
+dist、.cache、.worktrees 和生成 HTML；路由或故障证据需要时才展开。
+每个包的旧迁移资料和历史审阅也按需读取，不能替代当前 API。
+
+```
+
+## docs/agent/routes.md
+
+```text
+# 按任务只读需要的资料
+
+从根 `AGENTS.md` 到本页，再选择下面一行。先读当前参考页；只有行为边界不清时才展开规范。源码和测试路径都以**主仓根**为基准，插件路径带 `packages/`，进入独立仓后去掉此前缀。若任务已经明确属于某插件，从根 AGENTS 直接进入该包 AGENTS → routes，不必绕读本页。表中测试是定位线索，不要求每次全量执行。
+
+| 任务 | 首读页面 | 精确实现/声明 | 精确测试 |
+| --- | --- | --- | --- |
+| Target/Profile/Rule、Hook、ctx.build、Command/JSON | [Core API](../reference/core.md)；必要时[执行语义](../spec/execution.md) | `src/core/types.ts`、`src/core/graph.ts`、`src/core/registry.ts`、`src/core/lifecycle.ts`、`src/core/context.ts`、`src/core/commands.ts`、`src/cli.ts` | `tests/acceptance/p1.test.mjs`、`tests/acceptance/transient.test.mjs`、`tests/acceptance/command-result.test.mjs`、`tests/acceptance/json-result.test.mjs`；`tests/graph/graph.test.mjs` |
+| GCC/C++/ARM、参数层/库/ABI/生成头 | [C API](../reference/c.md) | `src/modules/c/index.ts`、`src/modules/c/options.ts`、`src/modules/c/toolchain.ts` | `tests/acceptance/p2-c.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| Kbuild、已准备内核、共享符号 | [Linux API](../reference/linux.md) | `src/modules/linux/index.ts`、`src/modules/linux/runner.ts` | `tests/acceptance/p2-linux.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| JS 模块安装/隔离/Installer | [安装规范](../spec/install.md)、[依赖教程](../guide/dependencies.md) | `src/core/modules.ts`、`src/cli.ts` | `tests/acceptance/install-readiness.test.mjs`、`tests/acceptance/install-paths.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| SPM 源码清单/锁/Lua Hook | [SPM API](../reference/spm.md) | `src/modules/spm/index.ts`、`native/spm-bridge.lua` | `tests/acceptance/p3-spm.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| DTC 数据/模板/主动生成/Rule | [DTC API](../reference/dtc.md)，标签行为查[规范](../spec/dtc.md) | `src/modules/dtc/{types,index,data,data-worker,template,generator}.ts` | `tests/unit/dtc-data-template.test.mjs`、`tests/acceptance/p4.test.mjs`、`tests/acceptance/p4-review.test.mjs` |
+| Firmware 升级/差分/产品数据/协议 | `packages/jmake-firmware/AGENTS.md` → `docs/agent/routes.md` | 在独立仓按其路由定位；不要拿旧 x-firmware 签名代替当前 API | 同包路由指向协议、文件安全和 LZ4/bsdiff 测试 |
+| pyOCD 地址/探针/读回安全 | `packages/jmake-pyocd/AGENTS.md` → `docs/agent/routes.md` | 同包 JS API 与 Python worker | 同包离线 worker/JS 测试；实机 E 单列 |
+| Console Raw/PTY/退出恢复 | `packages/jmake-console/AGENTS.md` → `docs/agent/routes.md` | 同包前台 CLI 与终端 worker | 同包 PTY 字节/恢复测试；真人键盘 E 单列 |
+| CTest Native、BuildProvider/receipt、其他场景 | `packages/jmake-ctest/AGENTS.md` → `docs/agent/routes.md` | 同包 Jmake adapter、Native job、artifacts；以该路由为准 | 同包 Native/BuildProvider 精确测试；不要默认读 95 篇历史页 |
+| 安装发行版/编辑器/分发验收 | [发行教程](../guide/release.md)、[编辑器](../guide/editor.md) | `scripts/`、`integrations/vs-xtpl-js/`；按实际子任务再查 | `tests/release/installed.test.mjs`、`tests/release/review.test.mjs`（可能写原证据，文档任务禁用） |
+| 文档/链接/示例/预览 | [文档整改说明](../quality/README.md) | `docs/edoc.config.js`、`docs/quality/`；各包 docs 配置 | `python3 docs/quality/check.py`，隔离读者任务和浏览器检查 |
+
+使用插件 HTML 时，下面的入口只跳到已组合的内容；源码路径仍按上表进入各自独立仓。新版主预览组合四包，独立插件预览不会自动读取主仓历史。
+
+{% reference project="jmake-ctest" id="jmake-ctest:use:index" label="CTest 场景入口" /%}
+{% reference project="jmake-firmware" id="jmake-firmware:use:index" label="Firmware 使用手册" /%}
+{% reference project="jmake-pyocd" id="jmake-pyocd:use:index" label="pyOCD 使用手册" /%}
+{% reference project="jmake-console" id="jmake-console:use:index" label="Console 使用手册" /%}
+
+默认跳过 `docs/plan`、`docs/development/history`、所有 `evidence/release`、缓存、工作树、生成物。需要查批准原因、某次故障或签收原文时，再读对应的单页记录。检索也应限定到路由指出的目录，避免把 node_modules、dist 和生成 HTML 的副本计入阅读。
+
+```
+
+## docs/reference/dtc.md
+
+```text
+# DTC：数据、模板与文件规则
+
+精确声明在 `src/modules/dtc/types.ts`、`index.ts`、`data.ts` 和 `template.ts`。本页集中维护当前签名；[DTC 规范](../spec/dtc.md)维护同步数据与四标签的行为，使用步骤见[生成与测试](../guide/tools.md)。
+
+内置 `@jmake/dtc` 已提供 `jmake dtc`、数据 API 和公开文件 Rule 工厂。数据脚本在独立 Worker 中执行，注入同步 dtc_include/get/get_root/update/update_root/replace/remove；普通 ESM import 不自动合并 default，显式 include 才合并。新执行域不依赖旧 QuickJS/Xmake，也不执行 DTC Action、Lua 或 EJS。
+
+## 工程接入
+
+工程顶层导出 dtc 普通对象，字段沿用产品手册的 data、tpl、debugDataOut、debugMatchOut。tpl 项使用 files、out、可选 escape 与 input_template；不存在的可选 wrapper 回退为未包装内容。额外动态文件读取由 config.inputs 显式列输入。
+
+`jmake dtc --query chip.clock --json` 只读数据，`jmake dtc --plan --json` 返回规则描述，都不写生成物或调用 Hook。`jmake dtc` 使用 ctx.managed 运行文件图，不触发 Project/Target 构建 Hook。
+
+`await use('@jmake/dtc')` 返回以下公共函数：
+
+| 函数 | 结果 |
+| --- | --- |
+| evaluate(config 或 data路径, {projectDir, signal, metadata?}) | 最终可序列化数据树，默认补充对象 name |
+| evaluateDetailed(...) | {tree, files}，包括实际 import/include 文件 |
+| query(config, dottedPath, options) | 字段值；`.`/`root` 读取整树 |
+| compile(source, options) / render(source, context, options) | 四标签 JS 模板；直接render默认escape=true |
+| dtcRules(config, options) | 通用Rule数组，数据/模板/可选wrapper/运行实现均为真实输入 |
+| dtcTarget(config 或 ctx工厂) | 方便的TargetSpec，支持按实例选择不同配置 |
+
+多个 Profile 要共享同一生成器时，在配置中调用一次 dtcRules 并通过 rule 注册一次，不在各实例重复声明生产者；各 Target 只引用同组 outputs。主动 Command 与 Rule 使用相同输出组、受管确认和所有权，历史清理由 Core 处理。
+
+## 配置字段与精确入口
+
+`DTCConfig` 必填 `data: string`；可选 `tpl: TemplateTask[]`、`inputs: string[]`、`debugDataOut`、`debugMatchOut`、`metadata: boolean`、`escape: boolean`。`TemplateTask` 必填 `files: string[]`、`out: string`，可选 `escape: boolean`、`input_template: string`。路径按 options.projectDir 或工程根解释。
+
+`DataOptions` 提供 `projectDir?`、`signal?`、`metadata?`、`escape?`。`evaluate/evaluateDetailed/query` 接受 `DTCConfig | string`（字符串为数据入口）；query 第二参数是 dottedPath。`compile(source, {escape?,filename?,nodePath?})` 返回渲染函数，`render(source, context?, options?)` 直接返回文本。`dtcRules(config, options?)` 返回 `Promise<Rule[]>`；`dtcTarget(config | async ctx => config)` 返回 `TargetSpec`。这些是接口说明，完整数据/模板文件与执行命令在教程中，不把孤立签名当成可运行配置。
+
+## 求值和输出边界
+
+每个请求新建 Worker，避免 ESM 传递缓存或全局API跨请求污染。同步 require(esm) 支撑嵌套 include，按真实发起脚本解释相对路径；执行链带 top-level await 时明确失败。最终数据中的函数、特殊实例、循环、undefined 等给出字段路径，不通过 JSON 静默丢弃。
+
+模板保留 `{{ expr }}`、`{* expr *}`、`{% JS code %}`、`{# comment #}`；跨标签控制块、独占行、CRLF、Unicode、转义 opener 和 wrapper `{{.}}` 都有实测。节点严格 enable===true，按原排序和匹配聚合；root/parent/template/output 系统上下文优先，不向调试树写循环 parent。debugDataOut 截取补充 name 前的原树；debugMatchOut 保留扁平 {templatePath, matchedObjects} 数组。生成读取模板/wrapper 时按旧 Xmake 文本读取的可观察行为将 CRLF 归一 LF；直接 render 字符串保留传入换行。
+
+生成先完成全部读取与渲染，再写同目录临时文件并替换。相同字节不更新输出 mtime，配合 restat 剪除下游；这是本次生成内容比较，不是默认文件内容 hash 增量。最终文件与两份 debug 文件全部列为同组受管 outputs。运行时若出现未规划的新模块依赖，提示补充 inputs，不能隐式扩充正在执行的图。
+
+## 回归与历史证据
+
+`tests/unit/dtc-data-template.test.mjs` 和 `tests/acceptance/p4.test.mjs` 首批共11组自测通过：同步/活动引用/隔离/类型/循环/TLA/不可传递字段、四标签及定位、Command无Hook、首次并行C/H、深层依赖与模板成员增删、输出不变restat、metadata/wrapper、失败不放行/恢复、双Profile共享与历史clean、特殊路径SystemVerilog产物。
+
+首批日志在 evidence/g3-dtc/。后续旧xdtc等义Lua/JS逐字节对照、DTC01–12与中断/共享生产者已由[独立P4审阅](../development/p4-review.md)完整复验，六项接缝缺陷均已按原反例关闭；最终97项包括19个DTC独立fixture、2个Core接缝、14个保旧fixture和62个既有回归。
+
+```
+
+## src/modules/dtc/types.ts:1
+
+```text
+export interface TemplateTask {files:string[];out:string;escape?:boolean;input_template?:string}
+export interface DTCConfig {data:string;tpl?:TemplateTask[];inputs?:string[];debugDataOut?:string;debugMatchOut?:string;metadata?:boolean;escape?:boolean}
+export interface DataOptions {projectDir?:string;signal?:AbortSignal;metadata?:boolean;escape?:boolean}
+export interface DataResult {tree:Record<string,any>;files:string[]}
+
+```
+
+## src/modules/dtc/generator.ts:25
+
+```text
+export async function prepareGeneration(config:DTCConfig,options:DataOptions={}):Promise<Generation>{
+ if(!config||typeof config!=='object'||!Array.isArray(config.tpl)||!config.tpl.length)throw Error('dtc.tpl 必须是非空模板任务数组');
+ const projectDir=path.resolve(options.projectDir??process.cwd()),data=await evaluateDetailed(config,{...options,projectDir,metadata:false}),nodes:ReturnType<typeof entries>=[],inputs=new Set([...data.files,...(config.inputs??[]).map(p=>path.resolve(projectDir,p))]),files:Generation['files']=[],matches:any[]=[];
+ const rawTree=structuredClone(data.tree);
+ if((options.metadata??config.metadata)!==false)applyObjectMetadata(data.tree);
+ nodes.push(...entries(data.tree));
+ const outputs=new Set<string>();const add=(p:string,content:string)=>{const full=path.resolve(projectDir,p);if(outputs.has(full))throw Error(`DTC 重复输出 ${full}`);outputs.add(full);files.push({path:full,content})};
+ for(const [index,task] of config.tpl.entries()){
+
+```
+
+## tests/acceptance/p4-review.test.mjs:53
+
+```text
+});
+
+test('DTC04/05 legacy generator wrapper metadata and both debug files retain observable semantics',async t=>{
+ const dtc={data:'data.mjs',tpl:[{files:['tpl/*.tpl'],out:'build/out.txt',input_template:'wrapper.txt'}],debugDataOut:'build/debug-data.json',debugMatchOut:'build/debug-match.json'};
+ const f=await fixture(t,'generator-legacy',{'data.mjs':`export default {z:{enable:true,match:'*.tpl',name:'explicit',items:[1,2]},a:{enable:true,match:'*.tpl',items:[3]},disabled:{enable:1,match:'*'}};`,'old-data.lua':`return {z={enable=true,match="*.tpl",name="explicit",items={1,2}},a={enable=true,match="*.tpl",items={3}},disabled={enable=1,match="*"}}`,
+ 'wrapper.txt':'BEGIN\r\n{{.}}\r\nEND\r\n','tpl/module.tpl':'{{ name }}|{{ parent.name }}|{{ root.name }}|{{ template.name }}|{% for _,v in ipairs(items) do %}{* v *}{% end %}\r\n','jmake.js':`export const dtc=${JSON.stringify(dtc)};`});
+ ok(await f.run(['clone','--no-local','/home/mem/work/project/common/tools/xmake/xdtc',path.join(f.root,'legacy')],{program:'git'}));ok(await f.run(['-C',path.join(f.root,'legacy'),'rev-parse','HEAD'],{program:'git'}));await f.put('old-generate.lua',`local xdtc=import("xdtc",{rootdir=${JSON.stringify(path.join(f.root,'legacy/modules'))},anonymous=true})\nxdtc.run({base_dir=os.curdir(),data="old-data.lua",tpl={{files={"tpl/*.tpl"},out="build/out.txt",input_template="wrapper.txt"}},debugDataOut="old-debug/data.json",debugMatchOut="old-debug/match.json"})\n`);ok(await f.run(['lua',path.join(f.root,'old-generate.lua')],{program:'xmake',env:{XMAKE_GLOBALDIR:path.join(f.root,'xmake-global')}}));
+ const oldOut=await f.text('build/out.txt'),oldData=JSON.parse(await f.text('old-debug/data.json')),oldMatch=JSON.parse(await f.text('old-debug/match.json'));await f.put('observed/legacy-output.txt',oldOut);await f.put('observed/legacy-data.json',JSON.stringify(oldData,null,2));await f.put('observed/legacy-match.json',JSON.stringify(oldMatch,null,2));
+
+```
+
+# Firmware wire layout and golden CRC
+
+## AGENTS.md
+
+```text
+# Jmake 任务导航
+
+当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
+先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+不要求通读产品合同、阶段历史或所有插件文档。
+
+- 用户安装或配置问题：README → docs/guide/ 对应教程。
+- Target、Rule、Hook、Command、结果：docs/reference/core.md。
+- C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
+- 独立工具：进入 packages/jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
+- 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
+
+当前 TypeScript 声明及实现是签名的事实依据；reference 是唯一当前签名说明。
+Guide 给操作路径，Spec 给行为，Development/Plan 保留实施和批准历史。
+不要把历史“待实现”当现状，也不要将真实未测 E 写成 PASS。
+已批准的 CTest I023 空 Case 2→4 差异须明确标注，不能声称全部保持旧行为。
+
+只修改当前任务授权范围。文档整改不改 src/native/dist/assets/runtime/package 行为。
+父目录旧 Jmake、旧 xmake/cautest/dtc 仓只读，不进行远程 push、系统安装或设备操作。
+release/candidate-002、release/final 和 release 根签收件封存；不重建覆盖。
+
+测试先定位最小相关文件；`node --test tests/unit/registry.test.mjs` 是 Core 注册单测。
+完整测试可能改写 evidence；文档任务使用 docs/quality/ 下的隔离检查。
+文档验证：`python3 docs/quality/check.py`；预览构建见 docs/quality/README.md。
+不要为文档任务运行 npm run test:release 或重建发行件。
+
+默认不读：docs/plan、docs/development/history、evidence、release、node_modules、
+dist、.cache、.worktrees 和生成 HTML；路由或故障证据需要时才展开。
+每个包的旧迁移资料和历史审阅也按需读取，不能替代当前 API。
+
+```
+
+## packages/jmake-firmware/AGENTS.md
+
+```text
+# jmake-firmware 维护入口
+
+首次使用先读 [README](README.md)；已知维护任务直接查 [任务路由](docs/agent/routes.md)，定位当前文档、源码与准确测试。用户说明在 `docs/usage/`，开发历史和既有证据不能当当前配置规范。
+
+只加载本次任务相关实现与测试；文档改动先检查组织、技术合同与链接，再定点验证，不默认重跑全库或生成发行。不要把真实硬件、PTY/模型、UML 和编译检查混为同一验证范围。
+
+新版 edoc 预览写 `docs/preview/`，文档质量记录写 `docs/quality/`；既有 `evidence/` 和封存发行件保持原样。跨工程按路由中的真实路径查询，联合预览由主工程组合，不依赖父目录 Node 模块解析。
+
+```
+
+## packages/jmake-firmware/docs/agent/routes.md
+
+```text
+{% section id="jmake-firmware:agent:routes" title="维护任务路由" %}
+
+# 固件任务路由
+
+先确认操作层次：普通命令、受管文件/Rule 或纯字节 API。当前合同在 usage；协议 goldens 和测试事实在 tests，历史证据不替代当前 API。
+
+| 任务 | 文档 | 源码 | 准确测试 |
+| --- | --- | --- | --- |
+| 命令、文件 API、Rule/原地转换/锁 | [API](../usage/api.md) | `src/index.js`、`src/worker.js`、`src/files.js` | `tests/flow.test.mjs` |
+| 头字段、CRC、产品编码 | [线格式](../usage/format.md) | `src/format.js`、`src/images.js` | `tests/protocol.test.mjs`（FW1/FW2） |
+| LZ4 距离与差分 | [线格式](../usage/format.md) | `src/lz4.js`、`src/bsdiff.js` | `tests/protocol.test.mjs`（FW2/FW3）、`tests/reference/` |
+| 失败保旧、SIGKILL、所有权 | [恢复](../usage/recovery.md) | `src/files.js`、`src/index.js` | `tests/flow.test.mjs`（FW4） |
+| 包/头/许可与已安装 worker | [README](../../README.md) | `native/include`、`licenses` | `tests/pack.test.mjs` |
+
+定点验证按任务选择 `node --test tests/flow.test.mjs` 或 `tests/protocol.test.mjs`；它们需要真实 Core/Boot/工具链，先读测试环境，不为文档改动执行。文档只跑 `python3 docs/quality/check.py`、`edoc validate`、`edoc build --workers 2`。不改旧源、不重生 golden 或封存发行件。
+
+完整工作区的 Core 当前参考为 `../../docs/reference/core.md`，公开类型源码为 `../../src/core/types.ts`；联合预览从 Jmake 的 API 入口查阅。独立包不要求父工程目录存在。
+
+{% /section %}
+
+```
+
+## packages/jmake-firmware/src/format.js:11
+
+```text
+export function layout(kind) {const desc=layouts[kind];assert.ok(desc,'unknown firmware kind');return {magic:desc.magic,fixedSize:12+desc.fields.length*4+(desc.platform?20:0)}}
+function cstring(value,field) {assert.equal(typeof value,'string',`${field} must be a string`);assert.ok(!value.includes('\0'),`${field} cannot contain NUL`);return Buffer.from(value+'\0')}
+export function encodeHeader(kind,info) {
+ const desc=layouts[kind];assert.ok(desc&&info,'unknown firmware kind or missing info');const parts=desc.fields.map(field=>u32(info[field]));
+ if(desc.platform) {const identifier=cstring(info.identifier,'identifier');assert.ok(identifier.length<=16,'identifier exceeds 15 bytes');const padded=Buffer.alloc(16);identifier.copy(padded);const platform=cstring(info.platform,'platform');parts.push(padded,u32(platform.length),platform)}
+ const body=Buffer.concat(parts);return Buffer.concat([u32(desc.magic),u32(crc32(body)),u32(12+body.length),body]);
+}
+export function decodeHeader(data,offset=0) {
+
+```
+
+## packages/jmake-firmware/src/images.js:14
+
+```text
+ const header=decodeHeader(data,offset);assert.ok(header.size===data.length&&header.addr%1024===0&&header.addr+data.length<=0x100000000,'invalid run size or address');const reset=readU32(data,4);assert.ok(reset%2===1&&reset-1>=header.addr&&reset-1<header.addr+header.size,'reset vector is outside run image');return {offset,header};
+}
+export function fillRunImage(data,info,options={}) {
+ data=asBytes(data);const {offset}=locateRun(data,options,false),capacity=options.headerCapacity;assert.ok(Number.isInteger(capacity)&&capacity>=45&&offset+capacity<=data.length,'explicit valid headerCapacity required');const header=encodeHeader('run',{...info,...platformInfo({},info),size:data.length});assert.ok(header.length<=capacity,'run header exceeds reserved capacity');const output=Buffer.from(data);output.fill(0,offset,offset+capacity);header.copy(output,offset);locateRun(output,{headerOffset:offset});return output;
+}
+export function makeUpgradeImage(data,options={}) {
+ data=asBytes(data);const {header:run}=locateRun(data,options),mode=options.compression??'raw';assert.ok(['raw','none','lz4'].includes(mode),'compression must be raw/none/lz4');const limit=mode==='lz4'?maxDistance(options.maxDistance):0,payload=mode==='lz4'?compressLz4(data,limit):data;
+ const header={addr:run.addr,size:data.length,crc:crc32(data),version:run.version,dat_size:payload.length,dat_crc:crc32(payload),dat_type:mode==='lz4'?1:0,type_arg:limit,...platformInfo(run,options.info)};
+
+```
+
+## packages/jmake-firmware/tests/protocol.test.mjs:13
+
+```text
+before(async()=>{await fs.mkdir(scratch,{recursive:true});success(await exec('cc',['-O2','-I','tests/reference','tests/reference/driver.c','tests/reference/bsdiff.c','tests/reference/bspatch.c','-o',reference]))});
+
+test('FW1 header layouts, CRC streaming, product encoding and fixed v0.2.0 C golden vectors',async()=>{
+ assert.equal(f.crc32(Buffer.from('123456789')),0xcbf43926);assert.equal(f.crc32(Buffer.alloc(0)),0);assert.equal(f.crcFinish(f.crcUpdate(Buffer.from('56789'),f.crcUpdate(Buffer.from('1234')))),0xcbf43926);
+ const samples={run:{version:7,addr:0x08004000,size:98304},upgrade:{addr:0x08004000,size:98304,crc:0x11223344,version:7,dat_size:65432,dat_crc:0xdeadbeef,dat_type:1,type_arg:16384},diff:{src_addr:0x08004000,src_size:80000,src_crc:0x10203040,src_version:6,dst_addr:0x08004000,dst_size:98304,dst_crc:0x11223344,dst_version:7,dat_size:50123,dat_crc:0xdeadbeef},encrypt:{src_size:50195,dat_size:23456,dat_crc:0xaabbccdd,dat_crypto:0}};
+ for(const [kind,fields] of Object.entries(samples)) {
+  const info=kind==='encrypt'?fields:{...fields,identifier:'sample',platform:'KY3133_B00;TEST'},bytes=f.encodeHeader(kind,info);assert.deepEqual(bytes,await golden('header-'+kind+'.bin'));assert.equal(f.decodeHeader(bytes).kind,kind);assert.equal(f.decodeHeader(Buffer.concat([Buffer.from('prefix'),bytes,Buffer.from('suffix')]),6).kind,kind);await fs.writeFile(path.join(scratch,'lua-'+kind+'.bin'),bytes);
+  assert.throws(()=>f.decodeHeader(bytes.subarray(0,-1)));const corrupt=Buffer.from(bytes);corrupt[12]^=1;assert.throws(()=>f.decodeHeader(corrupt),/CRC/);
+
+```
+
+# pyOCD current operation and PASS receipt
+
+## AGENTS.md
+
+```text
+# Jmake 任务导航
+
+当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
+先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+不要求通读产品合同、阶段历史或所有插件文档。
+
+- 用户安装或配置问题：README → docs/guide/ 对应教程。
+- Target、Rule、Hook、Command、结果：docs/reference/core.md。
+- C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
+- 独立工具：进入 packages/jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
+- 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
+
+当前 TypeScript 声明及实现是签名的事实依据；reference 是唯一当前签名说明。
+Guide 给操作路径，Spec 给行为，Development/Plan 保留实施和批准历史。
+不要把历史“待实现”当现状，也不要将真实未测 E 写成 PASS。
+已批准的 CTest I023 空 Case 2→4 差异须明确标注，不能声称全部保持旧行为。
+
+只修改当前任务授权范围。文档整改不改 src/native/dist/assets/runtime/package 行为。
+父目录旧 Jmake、旧 xmake/cautest/dtc 仓只读，不进行远程 push、系统安装或设备操作。
+release/candidate-002、release/final 和 release 根签收件封存；不重建覆盖。
+
+测试先定位最小相关文件；`node --test tests/unit/registry.test.mjs` 是 Core 注册单测。
+完整测试可能改写 evidence；文档任务使用 docs/quality/ 下的隔离检查。
+文档验证：`python3 docs/quality/check.py`；预览构建见 docs/quality/README.md。
+不要为文档任务运行 npm run test:release 或重建发行件。
+
+默认不读：docs/plan、docs/development/history、evidence、release、node_modules、
+dist、.cache、.worktrees 和生成 HTML；路由或故障证据需要时才展开。
+每个包的旧迁移资料和历史审阅也按需读取，不能替代当前 API。
+
+```
+
+## packages/jmake-pyocd/AGENTS.md
+
+```text
+# jmake-pyocd 维护入口
+
+首次使用先读 [README](README.md)；已知维护任务直接查 [任务路由](docs/agent/routes.md)，定位当前文档、源码与准确测试。用户说明在 `docs/usage/`，开发历史和既有证据不能当当前配置规范。
+
+只加载本次任务相关实现与测试；文档改动先检查组织、技术合同与链接，再定点验证，不默认重跑全库或生成发行。不要把真实硬件、PTY/模型、UML 和编译检查混为同一验证范围。
+
+新版 edoc 预览写 `docs/preview/`，文档质量记录写 `docs/quality/`；既有 `evidence/` 和封存发行件保持原样。跨工程按路由中的真实路径查询，联合预览由主工程组合，不依赖父目录 Node 模块解析。
+
+```
+
+## packages/jmake-pyocd/docs/agent/routes.md
+
+```text
+{% section id="jmake-pyocd:agent:routes" title="维护任务路由" %}
+
+# pyOCD 任务路由
+
+先把离线镜像检查与真实探针操作分清。普通 import/help 和 `--check` 不连接探针；下面测试的 FakeConnector 只证明控制流。
+
+| 任务 | 文档 | 源码 | 准确测试 |
+| --- | --- | --- | --- |
+| ESM API、配置/命令覆盖、请求身份 | [配置与结果](../usage/reference.md) | `dist/index.js`（本包公开入口为直接 JS，非待手改生成物） | `tests/api.test.mjs` |
+| ELF/BIN 段和范围检查 | [README](../../README.md)、[参考](../usage/reference.md) | `runtime/worker.py` | `tests/test_worker.py` 的 elf/bin boundary 用例、`tests/api.test.mjs` 的 PY1 |
+| flash 重试、独立 verify/readback、缓存 | [参考](../usage/reference.md) | `runtime/worker.py` | `tests/test_worker.py` 的 flash/verify/readback 测试 |
+| 探针选择、锁、取消、J-Link 保护 | [参考](../usage/reference.md) | `runtime/worker.py` | `tests/test_worker.py` 的 probe/lock/cancel/jlink 测试 |
+| 项目私有 Python 环境 | [README](../../README.md) | `dist/index.js` 的 prepareRuntime、`runtime/requirements.lock` | `tests/api.test.mjs` 的 install.modules/Command 测试 |
+
+定点离线验证可用 `node --test tests/api.test.mjs`；worker 状态机为 `python3 -m unittest discover -s tests -v`。它们不会证明实机通过。文档检查用 `python3 docs/quality/check.py`、`edoc validate`、`edoc build --workers 2`；不要为文档任务运行安装 pyOCD 或设备命令。
+
+完整工作区的 Core 当前参考为 `../../docs/reference/core.md`，公开类型源码为 `../../src/core/types.ts`；联合预览从 Jmake 的 API 入口查阅。独立包不要求父工程目录存在。
+
+{% /section %}
+
+```
+
+## packages/jmake-pyocd/dist/index.js:68
+
+```text
+  const result=await (context.exec?context.exec(python,['-B',fileURLToPath(new URL('../runtime/worker.py',import.meta.url)),'--config',request,operation],{cwd:projectDir,stdio:'pipe',signal:context.signal,allowFailure:true}):standaloneExec(python,['-B',fileURLToPath(new URL('../runtime/worker.py',import.meta.url)),'--config',request,operation],{cwd:projectDir,signal:context.signal}));
+  const lines=result.stdout.trim().split('\n'),marker=lines.findLast(line=>line.startsWith('JMAKE_RESULT '));if(!marker)throw Error('Python worker 未返回本次操作结果：'+result.stderr.trim());
+  const answer=JSON.parse(marker.slice(13));if(answer.request_id!==requestId||answer.operation!==operation)throw Error('Python worker 返回了错误的请求身份或操作');if(result.code!==0||answer.status!=='PASS')throw new PyOcdError(operation,answer,result.code||1);
+  for(const line of lines)if(line&&!line.startsWith('JMAKE_RESULT '))context.log?.(line);return {...answer,operation,requestId};
+ }catch(error){
+  if(error instanceof PyOcdError)throw error;
+  let report;
+  try{const current=JSON.parse(await fs.readFile(path.join(worker.report_dir,operation+'-'+requestId,'result.json'),'utf8'));if(current.request_id===requestId&&current.operation===operation)report={...current,physical_status:current.status,status:context.signal?.aborted?'CANCELLED':current.status==='PASS'?'UNKNOWN':current.status,error:String(error)}}catch{}
+
+```
+
+## packages/jmake-pyocd/tests/api.test.mjs:30
+
+```text
+});
+
+test('PY3 worker凭据同时校验请求ID、operation和所有操作的PASS状态',async t=>{
+ const dir=await fixture(t);
+ const fake=answer=>({projectDir:dir,async exec(_p,args){const request=JSON.parse(await fs.readFile(args[args.indexOf('--config')+1],'utf8'));return {code:0,stderr:'',stdout:'JMAKE_RESULT '+JSON.stringify({request_id:request.request_id,operation:args.at(-1),status:'PASS',...answer})}}});
+ await assert.rejects(flash(config,fake({operation:'reset'})),/请求身份或操作/);
+ await assert.rejects(probes({},fake({status:'FAIL'})),error=>error.result.status==='FAIL');
+ await assert.rejects(flash(config,fake({request_id:'historical'})),/请求身份或操作/);
+
+```
+
+# Console port lock and process recovery
+
+## AGENTS.md
+
+```text
+# Jmake 任务导航
+
+当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
+先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+不要求通读产品合同、阶段历史或所有插件文档。
+
+- 用户安装或配置问题：README → docs/guide/ 对应教程。
+- Target、Rule、Hook、Command、结果：docs/reference/core.md。
+- C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
+- 独立工具：进入 packages/jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
+- 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
+
+当前 TypeScript 声明及实现是签名的事实依据；reference 是唯一当前签名说明。
+Guide 给操作路径，Spec 给行为，Development/Plan 保留实施和批准历史。
+不要把历史“待实现”当现状，也不要将真实未测 E 写成 PASS。
+已批准的 CTest I023 空 Case 2→4 差异须明确标注，不能声称全部保持旧行为。
+
+只修改当前任务授权范围。文档整改不改 src/native/dist/assets/runtime/package 行为。
+父目录旧 Jmake、旧 xmake/cautest/dtc 仓只读，不进行远程 push、系统安装或设备操作。
+release/candidate-002、release/final 和 release 根签收件封存；不重建覆盖。
+
+测试先定位最小相关文件；`node --test tests/unit/registry.test.mjs` 是 Core 注册单测。
+完整测试可能改写 evidence；文档任务使用 docs/quality/ 下的隔离检查。
+文档验证：`python3 docs/quality/check.py`；预览构建见 docs/quality/README.md。
+不要为文档任务运行 npm run test:release 或重建发行件。
+
+默认不读：docs/plan、docs/development/history、evidence、release、node_modules、
+dist、.cache、.worktrees 和生成 HTML；路由或故障证据需要时才展开。
+每个包的旧迁移资料和历史审阅也按需读取，不能替代当前 API。
+
+```
+
+## packages/jmake-console/AGENTS.md
+
+```text
+# jmake-console 维护入口
+
+首次使用先读 [README](README.md)；已知维护任务直接查 [任务路由](docs/agent/routes.md)，定位当前文档、源码与准确测试。用户说明在 `docs/usage/`，开发历史和既有证据不能当当前配置规范。
+
+只加载本次任务相关实现与测试；文档改动先检查组织、技术合同与链接，再定点验证，不默认重跑全库或生成发行。不要把真实硬件、PTY/模型、UML 和编译检查混为同一验证范围。
+
+新版 edoc 预览写 `docs/preview/`，文档质量记录写 `docs/quality/`；既有 `evidence/` 和封存发行件保持原样。跨工程按路由中的真实路径查询，联合预览由主工程组合，不依赖父目录 Node 模块解析。
+
+```
+
+## packages/jmake-console/docs/agent/routes.md
+
+```text
+{% section id="jmake-console:agent:routes" title="维护任务路由" %}
+
+# 串口终端任务路由
+
+本包是人机 raw 终端，不能当 CTP 机器协议 transport。先看配置/字节合同，再看前台进程和恢复；真实 UART/USB/控制线验收与 PTY 软件测试分开记录。
+
+| 任务 | 文档 | 源码 | 准确测试 |
+| --- | --- | --- | --- |
+| 命令/API、settings/.env、参数、stdio | [会话](../usage/session.md) | `src/index.js` | `tests/test_console.py` 的 test_07、test_08、test_09、test_10、test_16 |
+| 字节透传、本地 Ctrl+C、波特率 | [会话](../usage/session.md) | `native/terminal.py` | `tests/test_console.py` 的 test_01、test_07、test_16 |
+| foreground PGID、独立 monitor/helper、fd锁 | [恢复](../usage/recovery.md) | `native/terminal.py`、`src/index.js` | `tests/test_console.py` 的 test_02、test_03、test_05、test_11、test_12、test_14 |
+| termios、keepConfiguration、DTR/RTS | [恢复](../usage/recovery.md)、[会话](../usage/session.md) | `native/terminal.py` | `tests/test_console.py` 的 test_04、test_06 |
+| 发行包安装/惰性帮助 | [README](../../README.md) | `src/index.js` | `tests/test_console.py` 的 test_13、test_15 |
+
+完整 PTY 回归命令为 `python3 -m unittest discover -s tests -v`，各用例拥有自己的 PTY 和控制终端，不打开真实串口。仅文档改动运行 `python3 docs/quality/check.py`、`edoc validate`、`edoc build --workers 2`，不用重跑 PTY 全库或发行。
+
+完整工作区的 Core 当前参考为 `../../docs/reference/core.md`，公开类型源码为 `../../src/core/types.ts`；联合预览从 Jmake 的 API 入口查阅。独立包不要求父工程目录存在。
+
+{% /section %}
+
+```
+
+## packages/jmake-console/src/index.js:7
+
+```text
+import fs from 'node:fs/promises';
+const backend=fileURLToPath(new URL('../native/terminal.py',import.meta.url));
+export const defaultBaud=115200;
+export class ConsoleError extends Error {constructor(message,stage='session',details={}){super(message);this.name='ConsoleError';this.stage=stage;Object.assign(this,details)}}
+const fd=(stream,fallback)=>{const descriptor=stream===undefined?fallback:typeof stream==='number'?stream:stream?.fd;if(!Number.isInteger(descriptor)||descriptor<0)throw new ConsoleError('stdio requires real nonnegative file descriptors or fd-backed streams','preflight');return descriptor};
+async function portLock(port) {
+ const info=await fs.stat(port,{bigint:true});if(!info.isCharacterDevice())throw new ConsoleError('port must be a character device','preflight');
+ const directory=`/tmp/jmake-console-${process.getuid()}`;await fs.mkdir(directory,{mode:0o700}).catch(error=>{if(error.code!=='EEXIST')throw error});const owner=await fs.lstat(directory);
+
+```
+
+## packages/jmake-console/native/terminal.py:96
+
+```text
+        if actual.st_ino != lock_info.st_ino or actual.st_dev != lock_info.st_dev:
+            raise ValueError("inherited console lock does not match device")
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor, canonical, str(filename)
+
+
+```
+
+## packages/jmake-console/tests/test_console.py:244
+
+```text
+            self.assertEqual(ioctl.call_args_list[1].args[1], termios.TIOCMBIS)
+
+    def test_05_port_lock_rejects_second_session_then_releases(self):
+        first = self.session().ready()
+        second = self.session(serial=(first.serial_master, first.serial_slave))
+        self.assertNotEqual(second.wait(), 0)
+        self.assertIn(b"already in use", second.stderr)
+        self.assertEqual(termios.tcgetattr(second.local_slave), second.old_local)
+
+```
+
+# CTest current-request and after failure receipt gate
+
+## AGENTS.md
+
+```text
+# Jmake 任务导航
+
+当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
+先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+不要求通读产品合同、阶段历史或所有插件文档。
+
+- 用户安装或配置问题：README → docs/guide/ 对应教程。
+- Target、Rule、Hook、Command、结果：docs/reference/core.md。
+- C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
+- 独立工具：进入 packages/jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
+- 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
+
+当前 TypeScript 声明及实现是签名的事实依据；reference 是唯一当前签名说明。
+Guide 给操作路径，Spec 给行为，Development/Plan 保留实施和批准历史。
+不要把历史“待实现”当现状，也不要将真实未测 E 写成 PASS。
+已批准的 CTest I023 空 Case 2→4 差异须明确标注，不能声称全部保持旧行为。
+
+只修改当前任务授权范围。文档整改不改 src/native/dist/assets/runtime/package 行为。
+父目录旧 Jmake、旧 xmake/cautest/dtc 仓只读，不进行远程 push、系统安装或设备操作。
+release/candidate-002、release/final 和 release 根签收件封存；不重建覆盖。
+
+测试先定位最小相关文件；`node --test tests/unit/registry.test.mjs` 是 Core 注册单测。
+完整测试可能改写 evidence；文档任务使用 docs/quality/ 下的隔离检查。
+文档验证：`python3 docs/quality/check.py`；预览构建见 docs/quality/README.md。
+不要为文档任务运行 npm run test:release 或重建发行件。
+
+默认不读：docs/plan、docs/development/history、evidence、release、node_modules、
+dist、.cache、.worktrees 和生成 HTML；路由或故障证据需要时才展开。
+每个包的旧迁移资料和历史审阅也按需读取，不能替代当前 API。
+
+```
+
+## packages/jmake-ctest/AGENTS.md
+
+```text
+# jmake-ctest 维护入口
+
+首次使用先读 [README](README.md)；已知维护任务直接查 [任务路由](docs/agent/routes.md)，定位当前文档、源码与准确测试。用户说明在 `docs/usage/`，开发历史和既有证据不能当当前配置规范。
+
+只加载本次任务相关实现与测试；文档改动先检查组织、技术合同与链接，再定点验证，不默认重跑全库或生成发行。不要把真实硬件、PTY/模型、UML 和编译检查混为同一验证范围。
+
+新版 edoc 预览写 `docs/preview/`，文档质量记录写 `docs/quality/`；既有 `evidence/` 和封存发行件保持原样。跨工程按路由中的真实路径查询，联合预览由主工程组合，不依赖父目录 Node 模块解析。
+
+```
+
+## packages/jmake-ctest/docs/agent/routes.md
+
+```text
+{% section id="jmake-ctest:agent:routes" title="维护任务路由" %}
+
+# 按任务定位文档、源码和测试
+
+先读当前用户文档，再看对应源码和回归；路径均相对本仓根。源码/测试路径用代码列出，便于编辑器定位，不把源码伪装成 edoc 页面。公共入口是 `src/index.ts`；运行时类型与包内声明一一生成。
+
+| 任务 | 先读文档 | 源码 | 准确回归 |
+| --- | --- | --- | --- |
+| 安装、延迟 jobs、list/plan/参数/退出码 | [README](../../README.md)、[命令](../usage/commands.md) | `src/jmake/command.ts`、`src/runtime/cli.ts` | `test/jmake-command.test.js`、`test/jmake-delivery.test.js` |
+| 当前请求/角色/after/取消/旧 ELF 门禁 | [构建交接](../usage/build-provider.md) | `src/jmake/provider.ts`、`src/jmake/bridge.ts`、`src/jmake/scope.ts`、`src/jmake/types.ts` | `test/jmake-provider.test.js`、`test/jmake-command.test.js` |
+| 源码 Native、自有 Target、增量 | [Native](../usage/scenarios/native-c.md) | `src/jmake/targets.ts`、`src/jmake/build-worker.ts`、`src/jobs/native.ts` | `test/native.test.js`、`test/build-incremental.test.js`、`test/jmake-command.test.js` |
+| C 宏、参数、Fixture | [C API](../usage/reference/c-test-api.md) | `assets/cautest-c/include/cautest/cautest.h`、`assets/cautest-c/core/cautest.c` | `test/c-runtime/test_cautest.c`、`scripts/test-c-runtime.sh` |
+| CTP3、身份、超时与重连 | [CTP3](../usage/reference/ctp3.md) | `src/protocol`、`src/protocol/session.ts`、`assets/cautest-c/protocol/ctp3.c` | `test/protocol.test.js`、`test/session.test.js`、`test/c-runtime/test_ctp3.c` |
+| Kernel/Driver/UML、符号与 ABI | [Kernel](../usage/scenarios/kernel-uml.md)、[Driver](../usage/scenarios/linux-driver-abi.md)、[角色](../usage/reference/kernel-driver-artifacts.md) | `src/kernel`、`src/jobs/driver.ts`、`src/uml` | `test/kernel-artifact.test.js`、`test/driver.test.js`、`test/jmake-uml.test.js` |
+| MCU 应用 Runtime、Board、SPI 模型 | [MCU 模拟](../usage/scenarios/mcu-simulated.md)、[实机边界](../usage/scenarios/mcu-real.md) | `src/jmake/mcu-runtime.ts`、`src/jobs/mcu.ts`、`src/integration/mcu-provider.ts`、`assets/cautest-c/target/mcu` | `test/mcu.test.js`、`test/mcu-failure-matrix.test.js`、`test/mcu-board-lifecycle.test.js`、`test/jmake-parity.test.js` |
+| System、组合、资源与 cleanup | [System](../usage/scenarios/system-script.md)、[Workflow](../usage/writing/workflow.md) | `src/system`、`src/workflow`、`src/integration/resource-lock.ts` | `test/system-steps.test.js`、`test/workflow.test.js`、`test/resource-lock.test.js`、`test/run-collector.test.js` |
+| JSON/JUnit/HTML、首因、GCOV | [结果](../usage/reference/results.md)、[GCOV](../usage/reference/coverage.md) | `src/reporters`、`src/result`、`src/jobs/native-coverage.ts` | `test/reporters.test.js`、`test/schema.test.js`、`test/jmake-command.test.js` |
+| Job/集合/环境/Profile | [选择规则](../usage/reference/selection.md)、[配置 API](../usage/reference/config.md) | `src/config/select.ts`、`src/config` | `test/selection.test.js`、`test/config.test.js`、`test/factory.test.js` |
+
+## 选择验证范围
+
+已有依赖与 dist 时，命令/门禁定点验证可用 `node --test --test-concurrency=2 test/jmake-provider.test.js test/jmake-command.test.js`。C Runtime 用 `npm run test:c`。UML 用 `npm run test:uml`，需真实匹配 kernel-src/kernel、busybox-src/busybox；`JMAKE_ROOT`、`JMAKE_GUEST_AREA` 明确指定实际环境。真实设备验收需独立授权，MCU 模型和 ARM 编译不能替代实机。
+
+仅改文档运行 `node --test test/docs.test.js` 与 `edoc validate`、`edoc build --workers 2`；不要为链接改动重跑全库或封存发行。新版预览为 `docs/preview/index.html`，质量任务记录在 `docs/quality/`。旧接口迁移与断言出处只查 `docs/development/`，不把它们当当前配置。
+
+完整工作区的 Core 当前参考为 `../../docs/reference/core.md`，公开类型源码为 `../../src/core/types.ts`；联合预览从 Jmake 的 API 入口查阅。独立包不要求父工程目录存在。
+
+{% /section %}
+
+```
+
+## packages/jmake-ctest/src/jmake/provider.ts:30
+
+```text
+async function atomic(file:string,value:unknown){await mkdir(path.dirname(file),{recursive:true});const temp=file+'.'+randomUUID()+'.tmp';await writeFile(temp,JSON.stringify(value,null,2)+'\n');await rename(temp,file);}
+/** Sign only the passed public Context's successful current request and confirmed role. */
+export async function receiptFor(result:JmakeBuildResult,ref:ArtifactRef,core:JmakeContext):Promise<ArtifactReceipt> {
+ const normalized=normalizeArtifact(ref),instance=instanceFor(result,normalized,core);
+ if(path.resolve(result.projectDir)!==path.resolve(core.paths.projectDir)||path.resolve(result.buildRoot)!==path.resolve(core.paths.buildRoot))fail('Current Jmake request context does not match the command Context',result);
+ const selected=instance.artifacts[normalized.role];if(typeof selected!=='string')fail('Current request is missing artifact role '+normalized.role,result);
+ const outputs=[];for(const [role,file] of Object.entries(instance.artifacts)) {
+  if(!path.isAbsolute(file)||!file.startsWith(path.resolve(result.buildRoot)+path.sep)||path.normalize(file)!==file)fail('Artifact role is outside the current managed build root: '+file,result);
+
+```
+
+## packages/jmake-ctest/test/jmake-provider.test.js:5
+
+```text
+test('provider normalizes explicit profile/role and never invents a protocol identity',()=>{assert.deepEqual(normalizeArtifact({target:'tests:debug',role:'exe'}).ref,{target:'tests',profile:'debug'});assert.equal(normalizeArtifact({target:'tests:',profile:null}).profile,null);assert.throws(()=>normalizeArtifact({target:'tests:debug',profile:'other'}),/Conflicting/);assert.throws(()=>normalizeArtifact({target:'tests',role:'exe',output:'other'}),/Conflicting/);});
+test('successful/no-op current request signs exact role and shares only its same run/profile/context',async t=>{const {p,result,core,builds}=await fixture(t),provider=new JmakeBuildProvider(core);const receipt=await provider.build({target:'tests:debug',role:'exe'},step(p));assert.equal(receipt.requestId,result.requestId);assert.equal(receipt.instanceKey,'tests:debug');assert.equal(receipt.protocolBuildId,'producer-build');assert.equal(receipt.outputs[0].size,(await stat(p+'/build/test')).size);await provider.build({target:'tests:debug',output:'exe'},step(p));assert.equal(builds(),1);await assert.rejects(provider.build({target:'tests:debug',role:'exe'},{...step(p),job:{id:'different',env:{OTHER:'value'}}}),/Conflicting/);});
+for(const [name,mutate] of [ ['request failure',r=>r.status='failed'],['cancelled',r=>r.status='cancelled'],['after failure',r=>r.instances[0].lifecycle='failed'],['files failure',r=>r.instances[0].files='failed'],['missing role',r=>r.instances[0].artifacts={}],['blocked producer',r=>r.edges[0].status='blocked'],['missing producer',r=>r.edges=[]],['wrong project',r=>r.projectDir='/other'],['wrong profile',r=>r.instances[0].profile='release'] ])test('provider rejects '+name+' even with a historical file',async t=>{const {p,result,core}=await fixture(t);mutate(result);const job=nativeArtifactJob({id:'unit.blocked',artifact:{target:'tests:debug',role:'exe'},provider:new JmakeBuildProvider(core)});const value=await executeWorkflow(job,{project:{configDir:p,resultDir:p+'/results',cacheDir:p+'/cache',workDir:p+'/work',generatedDir:p+'/generated'}});assert.equal(value.status,'ERROR');assert.equal(value.steps[0].status,'ERROR');assert.equal(value.steps[1].status,'SKIPPED');assert.equal(value.groups.length,0);});
+test('provider refuses a symlink role and preserves structured failed branch results',async t=>{const {p,result,core}=await fixture(t);await writeFile(p+'/external','external');await rm(p+'/build/test');await symlink(p+'/external',p+'/build/test');await assert.rejects(receiptFor(result,{target:'tests:debug',role:'exe'},core),/alias/);core.build=async()=>{throw Object.assign(new Error('build failed'),{result:{...result,status:'failed',instances:[{...result.instances[0],files:'success',lifecycle:'success'}]}});};const job=nativeArtifactJob({id:'unit.failed',artifact:{target:'tests:debug',role:'exe'},provider:new JmakeBuildProvider(core)}),value=await executeWorkflow(job,{project:{configDir:p,resultDir:p+'/results'}});assert.equal(value.status,'ERROR');assert.match(JSON.stringify(value.errors),/request-current/);});
+test('aborted caller never signs and producer metadata cannot substitute request identity',async t=>{const {p,result,core}=await fixture(t);const c=new AbortController();c.abort();await assert.rejects(new JmakeBuildProvider(core).build({target:'tests:debug',role:'exe'},step(p,c.signal)));delete result.instances[0].metadata.ctest.protocolBuildId;const receipt=await receiptFor(result,{target:'tests:debug',role:'exe'},core);assert.equal(receipt.protocolBuildId,undefined);assert.equal(receipt.requestId,'request-current');});
+
+```
