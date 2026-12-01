@@ -124,3 +124,58 @@ test('special project/source/header names preserve depfiles and perform a true n
  await write(dir,"inc '$/header '$.h",'#define SPECIAL 8\n');await build(dir);assert.ok(await mtime(db[0].output)>old);
  await write(evidence,'special-depfile.txt',await fs.readFile(db[0].output+'.d','utf8'));
 });
+
+test('public/interface dependency visibility and profile dependency replacement preserve C++ linkage',async()=>{
+ const dir=await fixture('interface',`export default async({use,target})=>{const c=await use('@jmake/c');
+ target('old',c.staticLibrary({default:false,files:['old.c']}));
+ target('leaf',c.staticLibrary({default:false,files:['leaf.cpp'],public:{includes:['include'],defines:{LEAF_API:1}}}));
+ target('facade',c.staticLibrary({default:false,files:['facade.c'],interface:{deps:['leaf']}}));
+ target('app',c.binary({files:['main.c'],deps:['old'],profiles:{chosen:{deps:c.replace(['facade'])}},defaultProfile:'chosen'}));};`);
+ await write(dir,'old.c','int unused(void){return 0;}');await write(dir,'include/leaf.h','#ifdef __cplusplus\nextern "C" {\n#endif\nint leaf(void);\n#ifdef __cplusplus\n}\n#endif\n');
+ await write(dir,'leaf.cpp','#include <vector>\n#include "leaf.h"\nint leaf(void){return std::vector<int>{39}[0];}');await write(dir,'facade.c','#ifdef LEAF_API\n#error interface only dependency leaked into facade\n#endif\nint facade(void){return 3;}');
+ await write(dir,'main.c','#include "leaf.h"\n#ifndef LEAF_API\n#error interface dependency missing\n#endif\nint facade(void);int main(void){return leaf()+facade()==42?0:1;}');
+ const result=await build(dir,['app']),app=state(result,'app','chosen');success(await execute(app.artifacts.primary,[],dir));assert.ok(!result.instances.some(instance=>instance.name==='old'));
+ const entries=await show(dir,['app']),facade=entries.find(instance=>instance.name==='facade').metadata.c,application=entries.find(instance=>instance.name==='app').metadata.c;
+ assert.ok(facade.requiresCxx);assert.match(application.commands.find(command=>command.stage==='link').expandedArguments[0],/g\+\+/);assert.doesNotMatch(facade.commands[0].expandedArguments.join(' '),/LEAF_API/);assert.ok(application.commands[0].expandedArguments.includes('-DLEAF_API=1'));
+});
+
+test('GNU assembly and preprocessed assembly record real include dependencies',async()=>{
+ const dir=await fixture('assembly',`export default async({use,target})=>{const c=await use('@jmake/c');target('app',c.binary({files:['main.c','asm/plain.s','asm/preprocessed.S'],includes:['asm'],headers:['asm/value.h']}));};`);
+ await write(dir,'main.c','int plain(void);int preprocessed(void);int main(void){return plain()+preprocessed()==42?0:1;}');
+ await write(dir,'asm/value.inc','.equ VALUE, 40\n');await write(dir,'asm/value.h','#define PREPROCESSED 2\n');
+ await write(dir,'asm/plain.s','.include "value.inc"\n.text\n.globl plain\nplain:\n mov $VALUE, %eax\n ret\n.section .note.GNU-stack,"",@progbits\n');
+ await write(dir,'asm/preprocessed.S','#include "value.h"\n.text\n.globl preprocessed\npreprocessed:\n mov $PREPROCESSED, %eax\n ret\n.section .note.GNU-stack,"",@progbits\n');
+ const result=await build(dir),app=state(result,'app');success(await execute(app.artifacts.primary,[],dir));const db=await database(app),plain=db.find(entry=>entry.file.endsWith('plain.s')),old=await mtime(plain.output);
+ assert.match(await fs.readFile(plain.output+'.d','utf8'),/value.inc/);await write(dir,'asm/value.inc','.equ VALUE, 41\n');await build(dir);assert.ok(await mtime(plain.output)>old);
+});
+
+test('same-name and external sources stay distinct; compile versus link flag changes affect relevant edges',async()=>{
+ const external=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-c-external-')),externalFile=await write(external,'same.c','int external(void){return 2;}');
+ const dir=await fixture('names-flags',`import fs from 'node:fs';export default async({use,target})=>{const c=await use('@jmake/c');target('app',c.binary({files:['x/same.c','y/same.c',${JSON.stringify(externalFile)},'main.c'],cflags:[fs.existsSync(new URL('./compile-change',import.meta.url))?'-DVALUE=41':'-DVALUE=40'],ldflags:fs.existsSync(new URL('./link-change',import.meta.url))?['-Wl,--build-id=none']:[]}));};`);
+ await write(dir,'x/same.c','int x(void){return VALUE;}');await write(dir,'y/same.c','int y(void){return 0;}');await write(dir,'main.c','int x(void);int y(void);int external(void);int main(void){return x()+y()+external()==42?0:1;}');
+ const planned=await show(dir);assert.equal(planned[0].resolved,true);await assert.rejects(fs.access(path.join(dir,'build')));
+ const result=await build(dir),app=state(result,'app');success(await execute(app.artifacts.primary,[],dir));const db=await database(app);assert.equal(new Set(db.map(entry=>entry.output)).size,4);
+ const times=await Promise.all(db.map(entry=>mtime(entry.output))),oldELF=await mtime(app.artifacts.primary);await write(dir,'link-change','');await build(dir);assert.deepEqual(await Promise.all(db.map(entry=>mtime(entry.output))),times);assert.ok(await mtime(app.artifacts.primary)>oldELF);
+ await write(dir,'compile-change','');await build(dir);assert.ok(await mtime(db[0].output)>times[0]);assert.equal((await execute(app.artifacts.primary,[],dir)).code,1);
+});
+
+test('obvious ABI bitness conflict is rejected independently of explicit tags',async()=>{
+ const dir=await fixture('abi-bits',`export default async({use,target})=>{const c=await use('@jmake/c');target('lib',c.staticLibrary({default:false,files:['lib.c'],cflags:['-m32']}));target('app',c.binary({files:['main.c'],deps:['lib'],cflags:['-m64']}));};`);
+ await write(dir,'lib.c','int lib(void){return 0;}');await write(dir,'main.c','int main(void){return 0;}');
+ const failed=await run(dir,['build','app','--json','-j4']);assert.equal(failed.code,1);assert.match(failed.stderr,/Incompatible ABI bits: 64 versus 32/);await assert.rejects(fs.access(path.join(dir,'build/lib/base/liblib.a')));
+});
+
+test('GCC native aggregate-option size failure remains explicit after automatic response generation',async()=>{
+ const defines=Array.from({length:12000},(_,i)=>`KEY_${i}=${i}`);
+ const dir=await fixture('large-rsp',`export default async({use,target})=>{const c=await use('@jmake/c');target('app',c.binary({files:['main.c'],defines:${JSON.stringify(defines)}}));};`);
+ await write(dir,'main.c','int main(void){return KEY_11999==11999?0:1;}');
+ const result=await run(dir,['build','app','--json','-j4']);assert.equal(result.code,1);assert.match(result.stderr,/Argument list too long/);const request=JSON.parse(result.stdout);assert.equal(request.status,'failed');assert.deepEqual(request.instances[0].artifacts,{});
+ const db=JSON.parse(await fs.readFile(path.join(dir,'build/app/base/compile_commands.json'),'utf8'));assert.equal(db[0].arguments.length,2);assert.match(db[0].arguments[1],/^@/);assert.ok((await fs.stat(db[0].arguments[1].slice(1))).size>150000);
+});
+
+test('GCC native single-argument size failure is reported without successful artifact roles',async()=>{
+ const literal='x'.repeat(150000);
+ const dir=await fixture('gcc-arg-limit',`export default async({use,target})=>{const c=await use('@jmake/c');target('app',c.binary({files:['main.c'],responseFile:true,defines:[${JSON.stringify('LARGE="'+literal+'"')}]}));};`);
+ await write(dir,'main.c','int main(void){return sizeof(LARGE)==150001?0:1;}');
+ const result=await run(dir,['build','app','--json','-j4']);assert.equal(result.code,1);assert.match(result.stderr,/Argument list too long/);const request=JSON.parse(result.stdout);assert.equal(request.status,'failed');assert.deepEqual(request.instances[0].artifacts,{});
+});

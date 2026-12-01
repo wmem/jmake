@@ -10,8 +10,10 @@ if(mode==='write') {
   await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,content);
  }
 } else if(mode==='archive') {
- const [ar,output,...objects]=args,temp=output+'.new';
- await fs.rm(temp,{force:true});
- const code=await new Promise<number>((resolve,reject)=>{const child=spawn(ar,['rcs',temp,...objects],{stdio:'inherit'});child.once('error',reject);child.once('close',code=>resolve(code??1))});
- if(code!==0)process.exitCode=code;else await fs.rename(temp,output);
+ const [ar,output,...objects]=args;
+ // The graph records output pending before this process starts. A fresh archive
+ // cannot retain removed source members, and has no unowned temporary output.
+ await fs.rm(output,{force:true});
+ const code=await new Promise<number>((resolve,reject)=>{const child=spawn(ar,['rcs',output,...objects],{stdio:'inherit'});child.once('error',reject);child.once('close',code=>resolve(code??1))});
+ process.exitCode=code;
 } else throw new Error(`Unknown C helper mode ${mode}`);

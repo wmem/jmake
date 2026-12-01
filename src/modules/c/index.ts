@@ -3,7 +3,7 @@ import {glob} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import type {Context,Ref,Resolved,Rule,TargetSpec} from '../../core/types.js';
-import {merge,list,checkDefines,type Layer} from './options.js';
+import {merge,checkDefines,type Layer} from './options.js';
 import {gcc,tools,type GccOptions} from './toolchain.js';
 export {gcc,replace};
 export type {GccOptions};
@@ -12,11 +12,11 @@ export interface COptions extends Record<string,any> {files?:string[]|((ctx:Cont
 type Kind='binary'|'static'|'shared';
 interface CMetadata {kind:Kind;compileInterface:Record<string,any>;linkInterface:Record<string,any>;linkClosure:string[];linkRequirements:Record<string,any>;abi:Record<string,string>;requiresCxx:boolean;[key:string]:any}
 const helper=fileURLToPath(new URL('./helper.js',import.meta.url));
+const isCxx=(file:string)=>/\.(cc|cp|cpp|CPP|cxx|c\+\+|C)$/.test(file);
 const hash=(text:string)=>createHash('sha256').update(text).digest('hex').slice(0,16);
 const compileFields=['includes','defines','headers','inputs','orderOnly','cflags','cxxflags','asflags'];
 const linkFields=['ldflags','links','linkdirs','linkFiles','linkerScript'];
 const pick=(value:any,fields:string[])=>Object.fromEntries(fields.filter(field=>value?.[field]!==undefined).map(field=>[field,value[field]]));
-const rawRefs=(layer:any):Ref[]=>{const value=layer?.deps;if(value===undefined)return [];return list(value?.$replace??value,'deps')};
 const local=(ctx:Context,options:COptions)=>({defaults:(ctx.defaults?.c??ctx.defaults??{}) as any,base:options,profile:ctx.profile===null?{}:options.profiles?.[ctx.profile??'']??{}});
 function dependencies(ctx:Context,options:COptions):Ref[] {
  const {defaults,base,profile}=local(ctx,options);
@@ -68,7 +68,7 @@ async function resolve(ctx:Context,kind:Kind,options:COptions):Promise<Resolved>
  // File functions execute only in resolve after all preparation callbacks.
  for(const layer of layers)if(typeof layer.value?.files==='function')layer.value={...layer.value,files:await layer.value.files(ctx)};
  const merged=merge(layers),value=absoluteInterface(merged.value,root),files=await sources(ctx,value);
- const hasCxx=files.some(file=>/\.(cc|cpp|cxx|C)$/.test(file)),requiresCxx=hasCxx||[...used,...exported].some(item=>item.data.requiresCxx);
+ const hasCxx=value.language?value.language==='c++':files.some(isCxx),requiresCxx=hasCxx||[...used,...exported].some(item=>item.data.requiresCxx);
  const tc:GccOptions=value.toolchain??gcc();if(tc.kind&&tc.kind!=='gcc')throw new Error(`Unsupported toolchain ${tc.kind}`);
  const tool=await tools(tc,root,requiresCxx,kind==='static',value.env??{}),cwd=path.resolve(root,value.cwd??'.');
  const required=[...(tc.flags??[]),...(tc.sysroot?[`--sysroot=${path.resolve(root,tc.sysroot)}`]:[])];
@@ -81,11 +81,11 @@ async function resolve(ctx:Context,kind:Kind,options:COptions):Promise<Resolved>
  const headers=(value.headers??[]).map((file:string)=>path.resolve(root,file));
  const orderOnly=(value.orderOnly??[]).map((file:string)=>path.resolve(root,file));
  const compilation=(file:string,object:string):string[]=>{
-  const ext=path.extname(file),cxx=/^\.(cc|cpp|cxx|C)$/.test(ext),assembly=/^\.(s|S|asm)$/.test(ext);
-  if(!cxx&&!assembly&&!['.c'].includes(ext))throw new Error(`Unsupported C/C++ source type: ${file}`);
+  const ext=path.extname(file),cxx=value.language?value.language==='c++':isCxx(file),assembly=value.language?value.language.startsWith('assembler'):/^\.(s|S|asm)$/.test(ext);
+  if(!value.language&&!cxx&&!assembly&&ext!=='.c')throw new Error(`Unsupported C/C++ source type: ${file}`);
   const flags=assembly?[...(tc.asflags??[]),...value.asflags??[]]:cxx?[...(tc.cflags??[]),...(tc.cxxflags??[]),...value.cflags??[],...value.cxxflags??[]]:[...(tc.cflags??[]),...value.cflags??[]];
   checkDefines([...required,...macroFlags,...flags]);
-  return [cxx?tool.cxx!:tool.cc,...required,...(kind==='shared'?['-fPIC']:[]),...flags,...(value.includes??[]).flatMap((include:string)=>['-I',include]),...macroFlags,...(value.language?['-x',value.language]:[]),...(ext==='.s'||ext==='.asm'?['-x','assembler',`-Wa,--MD,${object}.d`]:['-MMD','-MF',object+'.d','-MQ',object]),'-c',file,'-o',object];
+  return [cxx?tool.cxx!:tool.cc,...required,...(kind==='shared'?['-fPIC']:[]),...flags,...(value.includes??[]).flatMap((include:string)=>['-I',include]),...macroFlags,...(value.language?['-x',value.language]:[]),...(value.language==='assembler'||(!value.language&&(ext==='.s'||ext==='.asm'))?['-x','assembler',`-Wa,--MD,${object}.d`]:['-MMD','-MF',object+'.d','-MQ',object]),'-c',file,'-o',object];
  };
  const prepareCommand=(expanded:string[],name:string)=>{
   const threshold=typeof value.responseFile==='number'?value.responseFile:8192;
@@ -97,7 +97,7 @@ async function resolve(ctx:Context,kind:Kind,options:COptions):Promise<Resolved>
  };
  for(const file of files) {
   const object=path.join(dir,'obj',encodeURIComponent(path.basename(file))+'-'+hash(file)+'.o'),expanded=compilation(file,object),prepared=prepareCommand(expanded,hash(file));objects.push(object);
-  rules.push({inputs:[file,...headers,...inputs,...(prepared.rsp?[prepared.rsp]:[])],orderOnly,outputs:[object],depfile:object+'.d',command:prepared.command,cwd,env:tool.env,description:`${/\.(cc|cpp|cxx|C)$/.test(file)?'CXX':'CC'} ${file}`});
+  rules.push({inputs:[file,...headers,...inputs,...(prepared.rsp?[prepared.rsp]:[])],orderOnly,outputs:[object],depfile:object+'.d',command:prepared.command,cwd,env:tool.env,description:`${value.language==='c++'||isCxx(file)?'CXX':'CC'} ${file}`});
   database.push({directory:cwd,file,output:object,arguments:prepared.command,...(prepared.rsp?{expandedArguments:expanded}:{})});
   commands.push({stage:'compile',file,arguments:prepared.command,expandedArguments:expanded});
  }
@@ -112,7 +112,7 @@ async function resolve(ctx:Context,kind:Kind,options:COptions):Promise<Resolved>
  const linkFlags=[...required,...linkValue.ldflags??[],...(linkValue.linkdirs??[]).flatMap((directory:string)=>['-L',directory]),...(linkValue.linkerScript?['-T',linkValue.linkerScript]:[])];
  if(kind==='static') {
   rules.push({inputs:[...objects,tool.ar!,helper],outputs:[output],command:[process.execPath,helper,'archive',tool.ar!,output,...objects],cwd,env:tool.env,description:`AR ${output}`});
-  commands.push({stage:'archive',arguments:[tool.ar,'rcs',output+'.new',...objects]});
+  commands.push({stage:'archive',arguments:[tool.ar,'rcs',output,...objects]});
  } else {
   const expanded=[requiresCxx?tool.cxx!:tool.cc,...(kind==='shared'?['-shared']:[]),...linkFlags,...objects,...linkFiles,...(linkValue.links??[]).map((name:string)=>name.startsWith('-')?name:`-l${name}`),'-o',output];
   const prepared=prepareCommand(expanded,'link');
