@@ -1,6 +1,6 @@
 # Jmake 开发状态
 
-2026-12-02：本地可验证的软件范围已完成并独立放行。唯一Main保持本会话；没有替代Main。Core0.1.0-dev.2、四内置、四独立Git工具、JS模板VSIX、源码/锁/测试/完整HTML手册和本地发行均已交付。最终文档封装的机器凭证为release/finalization.json；若该文件尚不存在，继续下述最后封装步骤，不重新开发已关闭任务。
+2026-12-02：本地可验证的软件范围已完成并独立放行。唯一Main保持本会话；没有替代Main。Core0.1.0-dev.2、四内置、四独立Git工具、JS模板VSIX、源码/锁/测试/完整HTML手册和本地发行均已交付。最终文档封装已完成：release/finalization.json为PASS；独立封存0c79fc4已放行，最终manifest SHA00401262a1cf43bdac2711ffc87729ac80b8937d9bc654c37558fcb7d8559703。所有可执行源码与独立版本已本地提交；E项保持明确未测。
 
 ## 当前版本和阶段门
 
@@ -17,7 +17,7 @@
 | G5 性能 cli | g5/performance，真实cmlib24目标83Case、60构建、同参数-j20 | 完成，Reviewer直接重算原argv/分布；no-op/单源慢项保留 |
 | G5 Editor cli | integrations/vs-xtpl-js，原VSIX84fb94c...5658 | 引擎9/9、42字节对照、解包及真实VSCode/Xvfb EH五项作者/独立通过；人工键盘主题未测 |
 | G5 Review review | candidate002 manifest4b24cad...e6491 / Core452b310、src等69df | 最终10/10、0skip/33.09s；CLI19+原7变体、同SHA EH五项通过；无开放A/严重B |
-| G5 Integration Main | 257/257源码最终回归、0skip/134.19s；candidate002自身完整组合1/1/11.53s | 软件完成；仅最后文档封装/字节等价封存 |
+| G5 Integration Main | 257/257源码最终回归、0skip/134.19s；candidate002自身完整组合1/1/11.53s | 完成；Main及独立封存均PASS |
 
 ## 最后封装与恢复
 
@@ -32,3 +32,5 @@ Root当前源码无需再次设计；恢复先读HANDOFF.md、DECISION-LOG.md、
 用户最新授权已取消CPU与仿真额外上限：nproc/affinity实测20逻辑CPU（10物理），可全用；Main按内存/磁盘/输出隔离协调，性能时独占-j20，普通测试并行预算不叠满。旧物理核/最多2仿真约束不再生效。
 
 只读Git archive准备真实6.8.12 ARCH=um kernel/modules/Module.symvers、静态BusyBox1.38/rootfs并运行Case/ABI；不冒充Ubuntu-138 flavour。pyOCD与官方VSCode1.96/Xvfb均在work私有环境准备。真实设备/私服鉴权与人工键盘主题E保留，不代签PASS。没有远程push、生产设备、宿主insmod、系统包安装或其它主机操作。具体路径/ARG_MAX/mtime/版本/兼容边界见KNOWN-LIMITATIONS.md。
+
+最终封存：Core源码/标签425ede2/v0.1.0-dev.2，最终归档只改变11文档、全部非文档字节/mode/type/link及package.json与已验002相同。独立新前缀五JSON与最终两HTML36页116链接通过；root发布副本/finalization双摘要一致。不因新增封存报告再重打已签归档。后续仅在用户新任务/具备实机或私服窗口时继续，不能把E自动转PASS。
