@@ -10,4 +10,10 @@
 
 已补接口only依赖仅向消费者传播、Profile deps replace排除旧分支、before准备后glob展开、同名及工程外源稳定对象映射、真实工具mtime变化和linkerScript只影响相应动作。p2-expanded.log共10PASS、0skip。c-preintegration是首次取Owner独立提交遇依赖冲突、未完成构建时对旧dist运行的记录，不作为修复后证据；后来合并Main完整目标后才生成c-abi-fixed。
 
-当前P2-C独立范围未发现未关闭A/B；P2-K不是本批任务范围。最终阶段结论等同目标完整回归后记录。
+## 最终独立结果
+
+合并Main的14509ed C修复与2b4d518取消修复后，本地测试HEAD ee7dc16，`npm run build` exit0。`node --test --test-concurrency=1 tests/acceptance/p2-review.test.mjs` exit0，10 PASS、0 skip，证据final-c。C1原反例关闭，当前P2-C范围无未关闭A/B，可按批准合同放行。
+
+Main随后追加Linux样本独立复跑：先读p2-linux公共API，再在此工作树运行实现者的 `tests/acceptance/p2-linux.test.mjs`，7 PASS、0 skip，证据linux-rerun。实际UML prepared release 6.8.12与host headers 7.0.0-44-generic，包含真实ko/ABI/modinfo/readelf/nm、双Profile、增量、MODPOST符号缺失与提供、SIGINT/私有scratch恢复。7项为实现者设计样本的独立重跑，不归为本Reviewer设计；不执行insmod、不触设备，不签收真实内核客体业务或P6整体兼容。Main已接受的Core clean保留私有M缓存边界按既有记录复核，没有擅加目录所有权新要求。
+
+Core安装取消修复也触及共享锁，故独立重跑G1 SIGINT与恢复中再次中断2项，全过，证据p1-cancel-regression。真实硬件/私服不属于C仿真通过证明；后续产品按各自阶段另验。
