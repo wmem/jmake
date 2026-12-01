@@ -49,7 +49,7 @@ export async function configure(optimization='-O0') {
 }
 export async function build(engine,logDir,jobs=20) {
  await fs.rm(logDir,{recursive:true,force:true});await fs.mkdir(logDir,{recursive:true});
- const result=await execute(engine==='jmake'?process.execPath:'xmake',engine==='jmake'?[frozen,'build','-j',String(jobs)]:['build','-j',String(jobs),'-v'],{env:environment(logDir),log:path.join(logDir,'process.json')});
+ const result=await execute(engine==='jmake'?process.execPath:'xmake',engine==='jmake'?[frozen,'build','-j',String(jobs)]:['build','-j',String(jobs)],{env:environment(logDir),log:path.join(logDir,'process.json')});
  const actions=await readActions(logDir);
  await writeJSON(path.join(logDir,'actions.json'),actions);
  const progress=[...(result.stdout+'\n'+result.stderr).matchAll(/^\[(\d+)\/(\d+)\] (.*)$/gm)].map(match=>({index:Number(match[1]),total:Number(match[2]),description:match[3]}));
