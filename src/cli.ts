@@ -44,7 +44,7 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
  const json=argv.slice(0,argv.indexOf('--')<0?undefined:argv.indexOf('--')).some(arg=>arg==='--json'||arg==='--json=true');
  const print=(value:unknown)=>{originalWrite(`${typeof value==='string'?value:JSON.stringify(value)}\n`)};
  if(json)process.stdout.write=process.stderr.write.bind(process.stderr) as typeof process.stdout.write;
- const controller=new AbortController();let interrupted=false;
+ const controller=new AbortController();let interrupted=false,failureCode=1;
  const cancel=()=>{interrupted=true;controller.abort(new Error('Cancelled by SIGINT'))};
  const terminate=()=>{interrupted=true;controller.abort(new Error('Cancelled by SIGTERM'))};
  process.on('SIGINT',cancel);process.on('SIGTERM',terminate);
@@ -116,16 +116,24 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
   if(command==='help') {if(tail.length!==1)throw new Error('help accepts one command name');command=tail[0];tail=['--help']}
   const selected=commands.get(command);
   if(!selected)throw new Error(`Unknown command ${command} in ${project.filename}. Use help or install --list to inspect available modules.`);
+  const declaredErrorCode=selected.spec.errorExitCode??1;
+  if(!Number.isInteger(declaredErrorCode)||declaredErrorCode<1||declaredErrorCode>255)throw new Error('Invalid command errorExitCode');
+  failureCode=declaredErrorCode;
   if(wantsHelp(tail)) {print(commandHelp(command,selected.spec,{json:{type:'boolean',description:'Write a JSON result'},...selected.spec.options}));return 0}
   const parsed=parseOptions(tail,{json:{type:'boolean'},...selected.spec.options});
   const context=lifecycle.context(selected.source.startsWith('Task')?'task':'command',undefined,parsed.options,parsed.args);
   const result=await selected.spec.run(context,selected.spec.configKey===undefined?undefined:project.exports[selected.spec.configKey]);
-  if(json)originalWrite(JSON.stringify(result===undefined?{status:'success'}:result)+'\n');
-  return interrupted?130:0;
+  let code=0,data=result,explicitResult=false;
+  if(result!==null&&typeof result==='object'&&'kind' in result&&result.kind==='jmake.command-result'){
+   if(!('code' in result)||!Number.isInteger(result.code)||Number(result.code)<0||Number(result.code)>255||!('data' in result))throw new Error('Invalid CommandResult code/data');
+   code=Number(result.code);data=result.data;explicitResult=true;
+  }
+  if(json)originalWrite(JSON.stringify(data===undefined?(explicitResult?null:{status:'success'}):data)+'\n');
+  return interrupted?130:code;
  } catch(error) {
   if(error instanceof BuildError) {if(json)print(error.result);process.stderr.write(`${error.message}\n`)}
   else {if(json)print({status:interrupted?'cancelled':'failed',error:error instanceof Error?error.message:String(error)});process.stderr.write(`${error instanceof Error?error.message:String(error)}\n`)}
-  return interrupted?130:1;
+  return interrupted?130:failureCode;
  } finally {
   process.removeListener('SIGINT',cancel);process.removeListener('SIGTERM',terminate);
   process.stdout.write=originalWrite as typeof process.stdout.write;

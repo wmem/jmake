@@ -18,6 +18,7 @@ export function collectCommands(modules:Array<{name:string;module:any}>,tasks:Ma
   for(const [command,value] of Object.entries(module.commands)) {
    const spec=value as CommandSpec;
    if(!/^[A-Za-z][A-Za-z0-9_-]*$/.test(command)||!spec||typeof spec.run!=='function') {errors.push(`${name}: invalid command ${command}`);continue}
+   if(spec.errorExitCode!==undefined&&(!Number.isInteger(spec.errorExitCode)||spec.errorExitCode<1||spec.errorExitCode>255))errors.push(`${name}:${command}: invalid errorExitCode`);
    if(spec.configKey!==undefined) {
     if(typeof spec.configKey!=='string'||!spec.configKey||reservedDomains.has(spec.configKey)) errors.push(`${name}:${command}: reserved or invalid configKey ${String(spec.configKey)}`);
     else {const prior=domains.get(spec.configKey);if(prior&&prior!==name) errors.push(`Configuration domain ${spec.configKey} is claimed by ${prior} and ${name}`);domains.set(spec.configKey,name)}
@@ -39,11 +40,12 @@ export function collectCommands(modules:Array<{name:string;module:any}>,tasks:Ma
 
 export function parseOptions(argv:string[],schema:Record<string,OptionSpec>={}):{options:Record<string,any>;args:string[]} {
  const options:Record<string,any>={}, args:string[]=[];
- const aliases=new Map<string,string>();
+ const aliases=new Map<string,string>(),seen=new Set<string>();
  for(const [name,spec] of Object.entries(schema)) {
   if(!spec||!['string','number','boolean'].includes(spec.type)) throw new Error(`Invalid option specification --${name}`);
   if(spec.alias) {if(aliases.has(spec.alias)) throw new Error(`Duplicate option alias -${spec.alias}`);aliases.set(spec.alias,name)}
-  if(spec.default!==undefined) options[name]=spec.default;
+  if(spec.repeatable!==undefined&&typeof spec.repeatable!=='boolean')throw new Error(`Invalid repeatable option --${name}`);
+  if(spec.default!==undefined)options[name]=spec.repeatable?(Array.isArray(spec.default)?[...spec.default]:[spec.default]):spec.default;
  }
  const convert=(name:string,value:string|boolean) => {
   const spec=schema[name];
@@ -62,7 +64,9 @@ export function parseOptions(argv:string[],schema:Record<string,OptionSpec>={}):
   if(!name||!Object.hasOwn(schema,name)) throw new Error(`Unknown option ${token}`);
   if(schema[name].type==='boolean'&&value===undefined) value=true;
   if(value===undefined) {value=argv[++i];if(value===undefined||value==='--'||value.startsWith('--')) throw new Error(`--${name} requires a value`)}
-  options[name]=convert(name,value);
+  const converted=convert(name,value);
+  if(schema[name].repeatable){if(!seen.has(name))options[name]=[];(options[name]??=[]).push(converted)}else options[name]=converted;
+  seen.add(name);
  }
  for(const [name,spec] of Object.entries(schema)) if(spec.required&&options[name]===undefined) throw new Error(`Missing required option --${name}`);
  if(options.jobs!==undefined&&(!Number.isInteger(options.jobs)||options.jobs<1)) throw new Error('--jobs must be a positive integer');

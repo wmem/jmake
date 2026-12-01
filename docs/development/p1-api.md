@@ -21,3 +21,11 @@ BuildResult={requestId,status,projectDir,buildRoot,instances,edges}；status 为
 ctx.buildTransient(targets, refs?, options?) 为保留插件已有自构建步骤提供通用入口。targets 是非空命名 TargetSpec 映射，和已声明目标同域冲突；默认只选临时目标。它从当前已配置声明派生独立 Registry，不再执行 default，不永久修改工程声明，并运行同一 Project/Target before→resolve→统一图→after 完整请求。Hook/Installer 禁止递归，Task/Command 可显式使用；同工程锁可重入。
 
 成功实例结果附带当前已解析 metadata，插件也可把动态业务ID作为受管JSON角色读取。临时目标不注入根 ctx.target 查询域；以当前 BuildResult 的实例、角色和metadata交接。失败总体、after失败或取消均不能签发测试receipt，即使独立实例曾物理成功。ctx.managed 继续没有构建Hook，不能拿它伪装完整构建请求。
+
+## Command 结果与重复参数
+
+OptionSpec.repeatable=true 按出现顺序累积经过原type转换的数组；第一次显式值替换默认数组，后续追加，不修改描述符。Command/Task 可返回 {kind:'jmake.command-result', code, data}，code 为0–255整数；JSON只输出data，CLI采用该退出码。普通返回值语义不变，用户取消仍130。已选命令的errorExitCode（1–255，默认1）控制参数或未捕获配置错误，业务运行结果应使用显式结构码；工程定位和命令注册冲突仍属Core错误。
+
+## 持久共享生产者
+
+输出所有权同时记录逻辑producer和实际recipe。相同recipe可跨入口共享；全局rule声明具有稳定输出组身份，命令和普通输入集合演进不会因此被误拒。延迟实例Rules默认按command/cwd/显式env/普通输入和depfile识别；不同Profile不能因分两次请求便覆盖其它owner仍引用的不同producer。Rule.producerKey 可由规则库声明稳定逻辑身份；必须区分真实变体，不能拿它掩盖不同生成配置。相同owner或所有旧owner都参与的明确替换允许演进，失败冲突不登记新owner。旧记录缺身份时不能任意接管别人的历史产物。

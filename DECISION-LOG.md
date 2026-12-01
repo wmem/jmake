@@ -51,3 +51,15 @@ Rule新增可选preserveOnFailure，默认false保持F02。Graph Worker实现原
 ## I013 · 2026-12-02 · CTest 自构建接入 · 实施选择
 
 保留旧Native/Kernel/BusyBox/rootfs等构建算法，采用显式ctx.buildTransient(targets,refs?,options?)提供临时Target完整请求，避免重复default或要求额外配置入口；只在显式Step调用。Main统一实现，和原ctx.build同生命周期/结果/重入限制，临时声明不污染原Registry。当前成功实例metadata随结果交接，动态协议ID可放受管ctest-info角色。两组正式CLI实测覆盖正常/no-op/静态依赖/请求身份、默认一次、隔离、冲突/空映射、Hook递归与after失败无角色。未把ctx.managed成功充作完整请求。
+
+## I014 · 2026-12-02 · DTC 可观察兼容 · 合同修复
+
+独立真实Lua/JS差分发现生成CRLF读取、debugData截取时点和debugMatch结构偏差。恢复旧行为：生成读取template/wrapper归一CRLF到LF，直接render字符串保留换行；debugData在补name前快照，debugMatch为扁平templatePath/matchedObjects。DataOptions.metadata形成effective config贯通规划/运行及身份，避免只在规划生效。
+
+## I015 · 2026-12-02 · 共享文件生产者 · 合同修复
+
+顺序请求不同Profile曾能双写同一路径。Core持久记录逻辑producer和recipe并在写前、只读validate时校验其它owner引用；同recipe跨Command/Rule允许，全局单次声明稳定身份允许正常命令/输入演进。DTC按规范化配置区分变体，不hash数据文件内容。冲突不写owner；同owner或当前请求覆盖全部旧owner可明确更换。Rule.producerKey是通用规则库身份字段，不为DTC另造私有状态。
+
+## I016 · 2026-12-02 · CTest CLI 保持行为 · 实施选择
+
+公开Command增加repeatable选项、显式CommandResult结构退出码和选中的命令errorExitCode。保留CTest筛选多值、FAIL/ERROR/config/no-selection区别，不改Core五命令，也不靠process.exit或解析日志。普通handler返回和取消130不变，四项正式入口/类型转换测试已过。
