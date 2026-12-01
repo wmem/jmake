@@ -12,9 +12,9 @@ type Graph=PreparedGraph & {edges:Edge[]; ownerFile:string; root:string};
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,24);
 const exists=async(p:string)=>{try {await access(p);return true;}catch{return false;}};
 const inside=(root:string,p:string)=>p.startsWith(root+path.sep);
-const ninja=(s:string)=>s.replaceAll('$','$$').replaceAll(' ','$ ').replaceAll(':','$:');
+const ninja=(s:string)=>s.replaceAll('$',()=> '$$').replaceAll(' ','$ ').replaceAll(':','$:');
 const shell=(s:string)=>"'"+s.replaceAll("'","'\\''")+"'";
-const commandLine=(args:string[])=>args.map(shell).join(' ').replaceAll('$','$$');
+const commandLine=(args:string[])=>args.map(shell).join(' ').replaceAll('$',()=> '$$');
 function legal(s:string) {if(/[\0\r\n]/.test(s)) throw Error(`Unsupported NUL/newline in path or argument: ${JSON.stringify(s)}`);return s;}
 async function atomic(file:string,data:string|Buffer) {const temp=file+'.'+randomUUID()+'.tmp';await writeFile(temp,data,{mode:0o600});await rename(temp,file);}
 async function noAliases(p:string) {
@@ -84,17 +84,28 @@ async function inspectGraph(plan:Plan) {
   const seen=new Set<string>(),active=new Set<string>();
   const visitInstance=(key:string)=>{if(active.has(key)) throw Error(`Instance dependency cycle: ${key}`);if(seen.has(key)) return;const instance=instanceMap.get(key);if(!instance) throw Error(`Unknown instance dependency ${key}`);active.add(key);for(const dependency of instance.dependencies) visitInstance(dependency);active.delete(key);seen.add(key);};
   for(const instance of plan.instances) visitInstance(instance.key);
+  for(const instance of plan.instances) {
+   const reachable=new Set<string>(),walked=new Set<string>();
+   const visit=(output:string)=>{const edge=producer.get(output);if(!edge||walked.has(edge.id)) return;walked.add(edge.id);for(const file of edge.outputs) reachable.add(file);for(const input of [...edge.inputs,...edge.orderOnly]) visit(input);};
+   for(const output of instance.outputs) visit(pathOf(project,output));
+   for(const [role,artifact] of Object.entries(instance.artifacts)) if(!reachable.has(pathOf(project,artifact))) throw Error(`Artifact ${instance.key}.${role} is not a reachable managed output: ${artifact}`);
+  }
   return {project,root,state,producer,edges,goals,pools};
 }
 /** Perform the same planning checks without writing or invoking lifecycle callbacks. */
-export async function validateGraph(plan:Plan):Promise<void> {await inspectGraph(plan);}
+export async function validateGraph(plan:Plan):Promise<void> {
+ const project=await realpath(plan.projectDir),pending=path.join(pathOf(project,plan.buildRoot),'.jmake','pending');
+ await noAliases(pending);if(await exists(pending)&&(await readdir(pending)).length) throw Error('Interrupted outputs are pending recovery; run build or clean before querying this graph');
+ await inspectGraph(plan);
+}
 /** Recover before before/resolve scans; callers may already hold the reentrant lock. */
-export async function recoverGraph(projectDir:string,buildRoot:string):Promise<void> {
+export async function recoverGraph(projectDir:string,buildRoot:string,signal?:AbortSignal):Promise<void> {
  return withProjectLock(projectDir,async()=>{
   await waitForLockedCommandIdle();
   const project=await realpath(projectDir),root=pathOf(project,buildRoot),state=path.join(root,'.jmake');await noAliases(root);await noAliases(state);
+  if(signal?.aborted) throw abortError();
   if(await exists(state)) await recover(state,root);
- });
+ },signal);
 }
 export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<PreparedGraph> {
  return withProjectLock(plan.projectDir,async()=>{
@@ -127,7 +138,7 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
    if(!await exists(edge.spec)) await atomic(edge.spec,fields.join('\0')+'\0');
    const name='edge_'+edge.id;
    lines.push(`rule ${name}`,`  command = ${commandLine([runnerPath,'--edge',state,edge.spec,edge.id])}`);
-   if(edge.rule.description) lines.push(`  description = ${legal(edge.rule.description).replaceAll('$','$$')}`);
+   if(edge.rule.description) lines.push(`  description = ${legal(edge.rule.description).replaceAll('$',()=> '$$')}`);
    if(edge.depfile) lines.push(`  depfile = ${ninja(edge.depfile)}`,'  deps = gcc');
    if(edge.rule.restat) lines.push('  restat = 1');
    const pool=edge.rule.pool;if(pool) {const poolName=typeof pool==='string'?pool:pool.name;if(poolName!=='console'&&!pools.has(poolName)) throw Error(`Unknown pool ${poolName}`);lines.push('  pool = '+poolName);}
@@ -139,14 +150,6 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
  },options.signal);
 }
 
-async function defaultJobs():Promise<number> {
- try {
-  const status=await readFile('/proc/self/status','utf8');const allowed=status.match(/^Cpus_allowed_list:\s*(.+)$/m)?.[1];if(!allowed) throw Error('missing affinity');
-  const ids=allowed.trim().split(',').flatMap(range=>{const [a,b]=range.split('-').map(Number);return Array.from({length:(b??a)-a+1},(_,i)=>a+i);});
-  const physical=new Set<string>();for(const id of ids) {const base='/sys/devices/system/cpu/cpu'+id+'/topology/';physical.add((await readFile(base+'physical_package_id','utf8')).trim()+':'+(await readFile(base+'core_id','utf8')).trim());}
-  return Math.max(1,Math.min(availableParallelism(),physical.size));
- } catch {process.stderr.write('jmake: cannot determine physical cores in affinity; using one job\n');return 1;}
-}
 export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):Promise<GraphResult> {
  return withProjectLock<GraphResult>(prepared.plan.projectDir,async()=>{
   const graph=prepared as Graph,plan=graph.plan,state=graph.stateDir;
@@ -164,7 +167,7 @@ export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):P
   const online=path.join(request,'online.ninja');await atomic(online,lines.join('\n')+'\n');
   let jobs=options.jobs;
   if(jobs!==undefined&&(!Number.isInteger(jobs)||jobs<1)) throw Error('jobs must be a positive integer');
-  if(jobs===undefined) jobs=await defaultJobs();
+  if(jobs===undefined) jobs=availableParallelism();
   const goals=plan.instances.length?[...markers.values()]:plan.outputs.map(p=>pathOf(plan.projectDir,p));
   if(!goals.length) return {status:'success',code:0,edges:[],instances};
   const argv=['ninja','-C',plan.projectDir,'-f',online,'-k0','-j',String(jobs),...(options.verbose?['-v']:[]),...(options.explain?['-d','explain']:[]),...goals];

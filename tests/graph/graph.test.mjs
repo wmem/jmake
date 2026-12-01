@@ -82,7 +82,8 @@ test('killing Node, Ninja, or runner drains descendants before the next lock hol
   const runner=await parentOf(writer);let ninja=await parentOf(runner);
   // Ninja launches /bin/sh -c, which may exec the runner or remain as its parent.
   while(!(await readFile('/proc/'+ninja+'/cmdline','utf8')).startsWith('ninja\0')) ninja=await parentOf(ninja);
-  process.kill(victim==='node'?child.pid:victim==='ninja'?ninja:runner,'SIGKILL');await closed;
+  const killStart=Date.now();process.kill(victim==='node'?child.pid:victim==='ninja'?ninja:runner,'SIGKILL');await closed;
+  assert(Date.now()-killStart<3000,'guardian must promptly close inherited Ninja pipes');
   await until(async()=>!await has('/proc/'+writer));
   const result=await run(p,[{outputs:['build/a','build/b'],command:['sh','-ec','cp source build/a; cp source build/b']}],[instance(p,'pair:',['build/a','build/b'])]);
   assert.equal(result.status,'success',victim);assert.equal(await readFile(path.join(p,'build/a'),'utf8'),'value');
@@ -110,4 +111,48 @@ test('managed graph from online after waits for the current Ninja before pending
  const events=[];const result=await run(p,rules,instances,{onInstanceReady:async key=>{
   if(key==='fast:') {assert.equal(await readFile(path.join(p,'build/slow'),'utf8'),'torn\n');const managed=await run(p,[copy('build/managed')],[instance(p,'managed',['build/managed'])]);assert.equal(managed.status,'success');assert.equal(await readFile(path.join(p,'build/slow'),'utf8'),'value');}events.push(key);
  }});assert.equal(result.status,'success');assert.deepEqual(events,['fast:','slow:']);
+});
+
+test('long input lists affect command identity without shell argument expansion',async t=>{
+ const p=await fixture(t);await mkdir(path.join(p,'many'));const inputs=Array.from({length:1024},(_,i)=>'many/old-'+i);await Promise.all(inputs.map(async input=>{await writeFile(path.join(p,input),'old');await utimes(path.join(p,input),1,1);}));
+ const instances=[instance(p,'long:',['build/long'])];await run(p,[copy('build/long',['source',...inputs])],instances);const before=await time(path.join(p,'build/long'));await delay(10);const result=await run(p,[copy('build/long',['source',...inputs.slice(1)])],instances);assert.equal(result.status,'success');assert(await time(path.join(p,'build/long'))>before);
+});
+
+test('named pool serializes otherwise independent actions',async t=>{
+ const p=await fixture(t);const rules=['a','b'].map(name=>({outputs:['build/'+name],pool:{name:'exclusive',depth:1},command:['sh','-ec',`echo start-${name} >> events; sleep .04; cp source build/${name}; echo end-${name} >> events`]}));
+ const result=await run(p,rules,[instance(p,'pool:',['build/a','build/b'])]);assert.equal(result.status,'success');const events=(await readFile(path.join(p,'events'),'utf8')).trim().split('\n');assert.deepEqual(events,events[0]==='start-a'?['start-a','end-a','start-b','end-b']:['start-b','end-b','start-a','end-a']);
+});
+
+test('GCC depfile tracks special-path headers and works from a different Ninja cwd',async t=>{
+ const p=await fixture(t);await writeFile(path.join(p,'source #$.c'),'#include "header $.h"\nint value(void){return VALUE;}\n');await writeFile(path.join(p,'header $.h'),'#define VALUE 1\n');
+ const output=path.join(p,'build/object $.o'),depfile=path.join(p,'build/object $.d');const rule={inputs:['source #$.c'],outputs:[output],depfile,command:['gcc','-MMD','-MF',depfile,'-c','source #$.c','-o',output]};const instances=[instance(p,'cc:',[output])];
+ const first=await run(p,[rule],instances);assert.equal(first.status,'success');const initial=await time(output);await delay(20);await writeFile(path.join(p,'header $.h'),'#define VALUE 2\n');const second=await run(p,[rule],instances);assert.equal(second.status,'success');assert(await time(output)>initial);
+});
+
+test('artifact roles must identify outputs reachable from that instance in this graph',async t=>{
+ const {validateGraph}=await import('../../dist/core/graph.js');const p=await fixture(t),a=instance(p,'a:',['build/a']);a.artifacts={primary:'source'};
+ await assert.rejects(validateGraph(plan(p,[copy('build/a')],[a])),/not a reachable managed output/);
+ a.artifacts={primary:'build/other'};await assert.rejects(validateGraph(plan(p,[copy('build/a'),copy('build/other')],[a,instance(p,'other:',['build/other'])])),/not a reachable managed output/);
+ a.artifacts={primary:'build/a'};await validateGraph(plan(p,[copy('build/a')],[a]));
+});
+
+test('read-only pending diagnosis preserves torn group until explicit recovery before scan',async t=>{
+ const {validateGraph,recoverGraph}=await import('../../dist/core/graph.js');const p=await fixture(t),rule={outputs:['build/a','build/b'],command:['sh','-ec','echo torn > build/a; exit 9']},instances=[instance(p,'pair:',['build/a','build/b'])];
+ const result=await run(p,[rule],instances);assert.equal(result.status,'failed');await assert.rejects(validateGraph(plan(p,[rule],instances)),/pending recovery/);assert(await has(path.join(p,'build/a')));await recoverGraph(p,'build');assert.equal(await has(path.join(p,'build/a')),false);
+});
+
+test('confirmation before Ninja bookkeeping survives cancellation and retains independent success',async t=>{
+ const p=await fixture(t),pair={inputs:['source'],outputs:['build/a','build/b'],command:['sh','-ec','cp source build/a; cp source build/b']},instances=[instance(p,'pair:',['build/a','build/b']),instance(p,'good:',['build/good'])],rules=[pair,copy('build/good')];
+ await run(p,rules,instances);const stable=await time(path.join(p,'build/good'));await rm(path.join(p,'build/b'));
+ const graph=await prepareGraph(plan(p,rules,instances));const source=await readFile(graph.ninjaFile,'utf8');const edge=graph.edges.find(e=>e.outputs.includes(path.join(p,'build/a')));await writeFile(graph.ninjaFile,source.split('\n').map(line=>line.startsWith('  command =')&&line.includes(edge.id)?line+' && touch '+path.join(p,'published')+' && sleep 30':line).join('\n'));
+ const controller=new AbortController(),running=runGraph(graph,{jobs:2,signal:controller.signal});await until(()=>has(path.join(p,'published')));assert(await has(path.join(graph.stateDir,'confirmed',edge.id)));assert.equal(await has(path.join(graph.stateDir,'pending',edge.id)),false);const pairTime=await time(path.join(p,'build/a'));controller.abort();assert.equal((await running).status,'cancelled');
+ assert.equal((await run(p,rules,instances)).status,'success');assert.equal(await time(path.join(p,'build/a')),pairTime);assert.equal(await time(path.join(p,'build/good')),stable);
+});
+
+test('recovery interrupted partway through an output group converges on retry',async t=>{
+ const {recoverGraph}=await import('../../dist/core/graph.js');const p=await fixture(t);await run(p,[copy('build/stable')],[instance(p,'stable:',['build/stable'])]);const stable=await time(path.join(p,'build/stable'));
+ const outputs=Array.from({length:1024},(_,i)=>path.join(p,'build/torn-'+i));await Promise.all(outputs.map(output=>writeFile(output,'torn')));const id='0123456789abcdef01234567',marker=path.join(p,'build/.jmake/pending',id);await writeFile(marker,[String(outputs.length),...outputs,''].join('\0'));
+ const code=`import {recoverGraph} from ${JSON.stringify(new URL('../../dist/core/graph.js',import.meta.url).href)};await recoverGraph(process.argv[1],'build');`;
+ const child=spawn(process.execPath,['--input-type=module','-e',code,p],{stdio:'ignore'}),closed=new Promise(resolve=>child.on('close',resolve));
+ for(let i=0;i<1000&&await has(outputs[0]);i++) await delay(1);assert.equal(await has(outputs[0]),false);assert(await has(marker));child.kill('SIGKILL');await closed;await recoverGraph(p,'build');assert.equal(await has(marker),false);assert.equal(await has(outputs.at(-1)),false);assert.equal(await time(path.join(p,'build/stable')),stable);
 });
