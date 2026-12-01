@@ -10,4 +10,4 @@
 | 进程中断 | 依次SIGKILL主Node/Ninja/runner/writer，返回后writer消失，下一before扫描先见完整旧组，独立边mtime保持 |
 | 确定性窗口 | 隔离LD_PRELOAD在backup半组、ready提交前、恢复第二文件前、确认后暂停；不改产品。前两阶段writer尚未启动；恢复再中断仍收敛；确认后保留新组，后续失败不让旧backup覆盖已确认新代 |
 
-当前未发现preserve范围未关闭A/B；仍需在最终Main目标复跑，并与FW4真实最终包场景联验。旧内部spec/裸导出图等实现者21项可作为补充独立重跑，不能冒称本Reviewer独立设计。此测试证明通用受管输出与失败结果边界，不代签固件包协议或硬件。
+实现者补充的21项已在本工作树独立重跑全部通过（preserve-implementation-rerun.log），包括旧内部spec默认discard、混合历史不存在、旧导出Ninja未来mtime重试与只撤本组receipt。该21项不归为本Reviewer设计，和14项独立正式CLI fixture分列。当前未发现preserve范围未关闭A/B；最终Main目标仍须结合新producer校验复跑，并与FW4真实最终包场景联验。此测试证明通用受管输出与失败结果边界，不代签固件包协议或硬件。

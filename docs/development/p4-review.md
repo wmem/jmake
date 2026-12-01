@@ -20,7 +20,7 @@
 | DTC01/02 | 同步include、数组覆盖/null、类型错误、路径操作、循环、ESM/显式include、不可传递字段、作用域隔离 |
 | DTC03/04 | 四标签/escape/raw/跨块/独占行/CRLF/opener/echo，真实旧Lua与等义JS直接render向量；生成器wrapper/debug差分尚有D1–D3 |
 | DTC05 | 严格enable===true、排序、metadata显式name/系统上下文、debug文件、重复输出 |
-| DTC06/07 | 深层import、旧mtime模板集合增删、首次并行C/H真实编译、no-op/restat；修正fixture后继续复验 |
+| DTC06/07 | 深层import、旧mtime模板集合增删、首次并行C/H真实编译、no-op/restat已通过；运行时新增module未在规划inputs中时发布前失败，补充显式inputs后成功 |
 | DTC08 | busy data Worker SIGINT；已在header发布、C尚未替换时SIGKILL实际生成进程：消费者不放行，下一before扫描前两文件均作废，重建正确且独立边mtime保持；动态inputs与模板错误文件/第2行/节点诊断也通过 |
 | DTC09 | query/plan无产物与Hook，主动Command无Hook，普通API evaluate/render |
 | DTC10 | 双Profile共用单Rule、共享/历史clean、D4不同生产者跨请求负例 |
@@ -28,4 +28,4 @@
 
 本页为进行中审阅，尚未签P4。
 
-另补同一逻辑producer的绝对/相对路径配置：Command先生成、Target再消费，内容和mtime保持，共享清理保护通过。D4负例也添加正向边界：被拒绝的不同owner不能污染所有权；同owner源内容更新、同owner配置演进仍须允许。以上已纳入独立17项入口，待Main producerKey修复后全量复验。
+另补同一逻辑producer的绝对/相对路径配置：Command先生成、Target再消费，内容和mtime保持，共享清理保护通过。D4负例也添加正向边界：被拒绝的不同owner不能污染所有权；同owner源内容更新、同owner配置演进仍须允许。以上已纳入独立18项入口，待Main producerKey修复后全量复验。

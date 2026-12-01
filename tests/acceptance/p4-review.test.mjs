@@ -119,3 +119,9 @@ test('DTC09/10/11 absolute and relative configurations identify the same shared 
  'jmake.js':`import {fileURLToPath} from 'node:url';export const dtc=${JSON.stringify(cfg)};export default async({use,target})=>{const {dtcTarget}=await use('@jmake/dtc');const absolute=p=>fileURLToPath(new URL(p,import.meta.url));target('gen',dtcTarget({data:absolute('./data.mjs'),tpl:[{files:[absolute('./tpl/*.tpl')],out:absolute('./build/shared')}]}));};`});
  ok(await f.run(['dtc']));const first=await f.mtime('build/shared');ok(await f.run(['build','gen','-j','4']));assert.equal(await f.text('build/shared'),'7');assert.equal(await f.mtime('build/shared'),first);ok(await f.run(['clean','gen']));assert.equal(f.exists('build/shared'),true);ok(await f.run(['clean','--all']));assert.equal(f.exists('build/shared'),false);
 });
+
+test('DTC06 runtime-only module dependencies require explicit inputs before publishing',async t=>{
+ const cfg={data:'root.mjs',inputs:['counter'],tpl:[{files:['tpl/*.tpl'],out:'build/out'}]};const f=await fixture(t,'runtime-dependency',{'counter':'0','a.mjs':`export default {current:{value:'A'}};`,'b.mjs':`export default {current:{value:'B'}};`,'root.mjs':`import {readFileSync,writeFileSync} from 'node:fs';const p=new URL('./counter',import.meta.url),n=Number(readFileSync(p,'utf8'));writeFileSync(p,String(n+1));dtc_include(n===0?'./a.mjs':'./b.mjs');export default {board:{enable:true,match:'*.tpl',value:dtc_get('current.value')}};`,'tpl/a.tpl':'{{ value }}','jmake.js':`export const dtc=${JSON.stringify(cfg)};`});
+ const r=await f.run(['dtc']);bad(r);assert.match(r.stderr,/未规划依赖|补充.*inputs/);assert.match(r.stderr,/b\.mjs/);assert.equal(f.exists('build/out'),false);
+ await f.put('counter','0');await f.put('jmake.js',`export const dtc=${JSON.stringify({...cfg,inputs:['counter','b.mjs']})};`);ok(await f.run(['dtc']));assert.equal(await f.text('build/out'),'B');
+});
