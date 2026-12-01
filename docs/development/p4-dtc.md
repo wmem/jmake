@@ -33,4 +33,4 @@
 
 `tests/unit/dtc-data-template.test.mjs` 和 `tests/acceptance/p4.test.mjs` 首批共11组自测通过：同步/活动引用/隔离/类型/循环/TLA/不可传递字段、四标签及定位、Command无Hook、首次并行C/H、深层依赖与模板成员增删、输出不变restat、metadata/wrapper、失败不放行/恢复、双Profile共享与历史clean、特殊路径SystemVerilog产物。
 
-日志在 evidence/g3-dtc/。仍需旧 xdtc 等义 Lua/JS 字节差分、独立审阅和 DTC01–DTC12 最终映射；本页不将首批自测等同 P4 签收。
+首批日志在 evidence/g3-dtc/。后续旧xdtc等义Lua/JS逐字节对照、DTC01–12与中断/共享生产者已由[独立P4审阅](p4-review.md)完整复验，六项接缝缺陷均已按原反例关闭；最终97项包括19个DTC独立fixture、2个Core接缝、14个保旧fixture和62个既有回归。

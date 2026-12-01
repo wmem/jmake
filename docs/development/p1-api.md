@@ -2,6 +2,8 @@
 
 本页冻结首批实现间的边界，公开 TypeScript 定义在 src/core/types.ts。路径相对工程根解释，执行 cwd 单独指定；基础 profile 为 null。所有数组顺序保留，不默认内容 hash。
 
+Root导出全部公开类型/BuildError、Registry、ModuleManager和withProjectLock。普通规则库/插件通过ConfigAPI和Context接入，无需导入Core私有文件。下面Registry/图函数同时记录实施集成边界；prepareGraph/runGraph/recoverGraph为内部执行模块函数，插件使用公开ctx.managed/build/buildTransient。完整类型随npm包dist/index.d.ts及其声明模块发行。
+
 ## 配置与规划
 
 Registry(projectDir, moduleExports, use) 提供 api，configure() 调用一次 default。select(refs?) 返回依赖拓扑 Instance[]，不扫描文件。resolve(instances) 在 before 完成后调用延迟 resolve，返回 Plan；查询使用相同方法但不运行 Hook。实例字段为 key/name/profile/spec/config/paths/dependencies/outputs/artifacts/metadata。ctx.target 只读取已解析依赖，前置阶段不提供未确定角色。
