@@ -64,6 +64,15 @@ static int emit_dependencies(const char *path,const char *cwd,const char *id) {
   if(c=='\\') {
    if(i+1>=length) {valid=0;break;}
    int next=(unsigned char)data[i+1];
+   if(next=='\\') {
+    long end=i;while(end<length&&data[end]=='\\')end++;
+    if(end<length&&(data[end]==' '||data[end]=='\t')) {
+     long count=end-i;
+     for(long slash=0;slash<count/2;slash++)token[used++]='\\';
+     if(count%2) {token[used++]=data[end];i=end;} else i=end-1;
+     continue;
+    }
+   }
    if(next=='\n') {i++;continue;}
    if(next=='\r'&&i+2<length&&data[i+2]=='\n') {i+=2;continue;}
    if(next==' '||next=='\t'||next=='#'||next==':') {token[used++]=(char)next;i++;continue;}
