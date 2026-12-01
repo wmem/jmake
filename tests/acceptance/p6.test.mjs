@@ -29,3 +29,22 @@ test('P6 real-tool scenario smoke verifies equivalent work and 83 original cases
   }
  }
 });
+
+test('P6 formal evidence retains five alternating rounds, exact work and both cold definitions',async()=>{
+ const report=JSON.parse(await fs.readFile(path.join(root,'evidence/g5-performance/results.json'),'utf8'));
+ assert.equal(report.measurements,true);assert.equal(report.jobs,20);assert.equal(report.rounds,5);
+ assert.match(report.scriptCommit,/^[a-f0-9]{40}$/);
+ for(const hash of Object.values(report.scriptHashes))assert.match(hash,/^[a-f0-9]{64}$/);
+ assert.equal(report.results.length,50);
+ for(const engine of ['jmake','xmake'])for(const scenario of ['cold','noop','single-source','public-header','flags']) {
+  const rows=report.results.filter(row=>row.engine===engine&&row.scenario===scenario);
+  assert.equal(rows.length,5);assert.equal(report.distributions[scenario][engine].rawMs.length,5);
+  for(const row of rows){assert.equal(row.order,((row.round%2===1)===(engine==='jmake'))?1:2);assert.equal(row.passed,83);assert.equal(row.targets,24);assert.ok(row.ms>0)}
+ }
+ for(const row of report.results.filter(row=>row.engine==='jmake')){assert.equal(row.readyActions,24);assert.ok(row.ninjaMs>0);assert.ok(row.outsideNinjaMs>0)}
+ const diagnostic=JSON.parse(await fs.readFile(path.join(root,'evidence/g5-performance/configured-cold.json'),'utf8'));
+ assert.equal(diagnostic.results.length,10);assert.equal(diagnostic.jobs,20);
+ for(const row of diagnostic.results){assert.equal(row.compile,141);assert.equal(row.link,24);assert.equal(row.passed,83)}
+ const pilot=JSON.parse(await fs.readFile(path.join(root,'evidence/g5-performance/verbose-pilot.json'),'utf8'));
+ assert.equal(pilot.measurements,false);assert.equal(pilot.excluded,true);
+});

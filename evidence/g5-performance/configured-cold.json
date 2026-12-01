@@ -1,0 +1,403 @@
+{
+  "status": "success",
+  "measurements": true,
+  "definition": "Only build/engine removed; Xmake .xmake configuration retained. Jmake persistence lives under build/jmake and is removed with outputs. Both project configurations established in excluded untimed setup.",
+  "jobs": 20,
+  "rounds": 5,
+  "scriptCommit": "5a7de298b4fd4edcf6f3c8b7973d8cd44c43103d",
+  "scriptSha256": "a8bdbf8d8042361a353e239e2ee0f13e38dd7bb26fbfaf870d5a1bfb0d278f9d",
+  "frozenCore": {
+    "sourceCommit": "ba50171f0d8a70b0cd0c8ed7ddefbe4e08714c6e",
+    "filename": "jmake-0.1.0-dev.1.tgz",
+    "sha256": "00b02e71afa2a71fdc6695a4426d76b19a17e98d1a889a73355b7e035cca241e",
+    "integrity": "sha512-Fp80tqphTkGDZ0AnoOKEPpQJG082m1gu0tjyRwzJaTlWTEcq8d95MtGm/uGQNPemcZJ+lSGd62P1DpsBotirDg==",
+    "files": [
+      "bin/jmake.mjs",
+      "dist/cli.d.ts",
+      "dist/cli.js",
+      "dist/core/commands.d.ts",
+      "dist/core/commands.js",
+      "dist/core/config.d.ts",
+      "dist/core/config.js",
+      "dist/core/context.d.ts",
+      "dist/core/context.js",
+      "dist/core/graph.d.ts",
+      "dist/core/graph.js",
+      "dist/core/lifecycle.d.ts",
+      "dist/core/lifecycle.js",
+      "dist/core/lock.d.ts",
+      "dist/core/lock.js",
+      "dist/core/modules.d.ts",
+      "dist/core/modules.js",
+      "dist/core/phases.d.ts",
+      "dist/core/phases.js",
+      "dist/core/registry.d.ts",
+      "dist/core/registry.js",
+      "dist/core/types.d.ts",
+      "dist/core/types.js",
+      "dist/index.d.ts",
+      "dist/index.js",
+      "dist/jmake-runner",
+      "dist/modules/c/helper.d.ts",
+      "dist/modules/c/helper.js",
+      "dist/modules/c/index.d.ts",
+      "dist/modules/c/index.js",
+      "dist/modules/c/options.d.ts",
+      "dist/modules/c/options.js",
+      "dist/modules/c/toolchain.d.ts",
+      "dist/modules/c/toolchain.js",
+      "dist/modules/dtc/data-worker.d.ts",
+      "dist/modules/dtc/data-worker.js",
+      "dist/modules/dtc/data.d.ts",
+      "dist/modules/dtc/data.js",
+      "dist/modules/dtc/generate.d.ts",
+      "dist/modules/dtc/generate.js",
+      "dist/modules/dtc/generator.d.ts",
+      "dist/modules/dtc/generator.js",
+      "dist/modules/dtc/index.d.ts",
+      "dist/modules/dtc/index.js",
+      "dist/modules/dtc/reference/get-path.d.ts",
+      "dist/modules/dtc/reference/get-path.js",
+      "dist/modules/dtc/reference/merge.d.ts",
+      "dist/modules/dtc/reference/merge.js",
+      "dist/modules/dtc/reference/object-kind.d.ts",
+      "dist/modules/dtc/reference/object-kind.js",
+      "dist/modules/dtc/reference/object-meta.d.ts",
+      "dist/modules/dtc/reference/object-meta.js",
+      "dist/modules/dtc/reference/remove-path.d.ts",
+      "dist/modules/dtc/reference/remove-path.js",
+      "dist/modules/dtc/reference/replace-path.d.ts",
+      "dist/modules/dtc/reference/replace-path.js",
+      "dist/modules/dtc/reference/update-path.d.ts",
+      "dist/modules/dtc/reference/update-path.js",
+      "dist/modules/dtc/reference/update-root.d.ts",
+      "dist/modules/dtc/reference/update-root.js",
+      "dist/modules/dtc/template.d.ts",
+      "dist/modules/dtc/template.js",
+      "dist/modules/dtc/types.d.ts",
+      "dist/modules/dtc/types.js",
+      "dist/modules/linux/index.d.ts",
+      "dist/modules/linux/index.js",
+      "dist/modules/linux/runner.d.ts",
+      "dist/modules/linux/runner.js",
+      "dist/modules/spm/index.d.ts",
+      "dist/modules/spm/index.js",
+      "docs/development/index.mdoc",
+      "docs/development/p1-acceptance.md",
+      "docs/development/p1-api.md",
+      "docs/development/p1-review.md",
+      "docs/development/p2-c.md",
+      "docs/development/p2-linux.md",
+      "docs/development/p2-review.md",
+      "docs/development/p3-preserve-review.md",
+      "docs/development/p3-review.md",
+      "docs/development/p3-spm.md",
+      "docs/development/p4-dtc.md",
+      "docs/development/p4-review.md",
+      "docs/edoc.config.js",
+      "docs/guide/dependencies.md",
+      "docs/guide/index.mdoc",
+      "docs/guide/requests.md",
+      "docs/guide/start.md",
+      "docs/guide/targets-rules.md",
+      "docs/guide/tools.md",
+      "docs/index.mdoc",
+      "docs/jmake-review.html",
+      "docs/plan/agent-orchestration.md",
+      "docs/plan/decisions.md",
+      "docs/plan/evidence.md",
+      "docs/plan/index.mdoc",
+      "docs/plan/kernel.md",
+      "docs/plan/p1.md",
+      "docs/plan/p3.md",
+      "docs/plan/research.md",
+      "docs/plan/stages.md",
+      "docs/spec/commands.md",
+      "docs/spec/core.md",
+      "docs/spec/ctest.md",
+      "docs/spec/dtc.md",
+      "docs/spec/execution.md",
+      "docs/spec/index.mdoc",
+      "docs/spec/install.md",
+      "docs/spec/spm.md",
+      "docs/spec/tools.md",
+      "native/licenses/dtc-MIT.txt",
+      "native/runner.c",
+      "native/spm-bridge.lua",
+      "package.json"
+    ],
+    "runtime": "/home/mem/work/project/common/tools/jmake/work/.worktrees/performance/evidence/g5-performance/scratch/runtime/node_modules/jmake/bin/jmake.mjs"
+  },
+  "results": [
+    {
+      "round": 1,
+      "engine": "jmake",
+      "order": 1,
+      "ms": 787.51103,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "ninjaMs": 400.136618,
+      "outsideNinjaMs": 387.374412,
+      "passed": 83,
+      "loadBefore": [
+        1.61,
+        1.65,
+        1.01
+      ],
+      "loadAfter": [
+        1.61,
+        1.65,
+        1.01
+      ]
+    },
+    {
+      "round": 1,
+      "engine": "xmake",
+      "order": 2,
+      "ms": 1424.391372,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "passed": 83,
+      "loadBefore": [
+        1.61,
+        1.65,
+        1.01
+      ],
+      "loadAfter": [
+        1.96,
+        1.72,
+        1.04
+      ]
+    },
+    {
+      "round": 2,
+      "engine": "xmake",
+      "order": 1,
+      "ms": 1416.207034,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "passed": 83,
+      "loadBefore": [
+        1.96,
+        1.72,
+        1.04
+      ],
+      "loadAfter": [
+        1.96,
+        1.72,
+        1.04
+      ]
+    },
+    {
+      "round": 2,
+      "engine": "jmake",
+      "order": 2,
+      "ms": 798.883265,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "ninjaMs": 401.192532,
+      "outsideNinjaMs": 397.690733,
+      "passed": 83,
+      "loadBefore": [
+        1.96,
+        1.72,
+        1.04
+      ],
+      "loadAfter": [
+        1.96,
+        1.72,
+        1.04
+      ]
+    },
+    {
+      "round": 3,
+      "engine": "jmake",
+      "order": 1,
+      "ms": 805.682068,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "ninjaMs": 403.19097,
+      "outsideNinjaMs": 402.49109799999997,
+      "passed": 83,
+      "loadBefore": [
+        1.96,
+        1.72,
+        1.04
+      ],
+      "loadAfter": [
+        1.96,
+        1.72,
+        1.04
+      ]
+    },
+    {
+      "round": 3,
+      "engine": "xmake",
+      "order": 2,
+      "ms": 1384.339247,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "passed": 83,
+      "loadBefore": [
+        1.89,
+        1.71,
+        1.04
+      ],
+      "loadAfter": [
+        1.89,
+        1.71,
+        1.04
+      ]
+    },
+    {
+      "round": 4,
+      "engine": "xmake",
+      "order": 1,
+      "ms": 1400.913025,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "passed": 83,
+      "loadBefore": [
+        1.89,
+        1.71,
+        1.04
+      ],
+      "loadAfter": [
+        1.89,
+        1.71,
+        1.04
+      ]
+    },
+    {
+      "round": 4,
+      "engine": "jmake",
+      "order": 2,
+      "ms": 786.293215,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "ninjaMs": 399.994625,
+      "outsideNinjaMs": 386.29859000000005,
+      "passed": 83,
+      "loadBefore": [
+        1.89,
+        1.71,
+        1.04
+      ],
+      "loadAfter": [
+        1.89,
+        1.71,
+        1.04
+      ]
+    },
+    {
+      "round": 5,
+      "engine": "jmake",
+      "order": 1,
+      "ms": 789.083946,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "ninjaMs": 403.229573,
+      "outsideNinjaMs": 385.85437299999995,
+      "passed": 83,
+      "loadBefore": [
+        1.89,
+        1.71,
+        1.04
+      ],
+      "loadAfter": [
+        1.82,
+        1.7,
+        1.04
+      ]
+    },
+    {
+      "round": 5,
+      "engine": "xmake",
+      "order": 2,
+      "ms": 1404.444538,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "passed": 83,
+      "loadBefore": [
+        1.82,
+        1.7,
+        1.04
+      ],
+      "loadAfter": [
+        1.82,
+        1.7,
+        1.04
+      ]
+    }
+  ],
+  "distributions": {
+    "jmake": {
+      "rawMs": [
+        787.51103,
+        798.883265,
+        805.682068,
+        786.293215,
+        789.083946
+      ],
+      "medianMs": 789.083946,
+      "minMs": 786.293215,
+      "p25Ms": 787.51103,
+      "p75Ms": 798.883265,
+      "maxMs": 805.682068
+    },
+    "xmake": {
+      "rawMs": [
+        1424.391372,
+        1416.207034,
+        1384.339247,
+        1400.913025,
+        1404.444538
+      ],
+      "medianMs": 1404.444538,
+      "minMs": 1384.339247,
+      "p25Ms": 1400.913025,
+      "p75Ms": 1416.207034,
+      "maxMs": 1424.391372
+    }
+  }
+}
