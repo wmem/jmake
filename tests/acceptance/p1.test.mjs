@@ -35,7 +35,7 @@ async function fixture(t, name, files = {}) {
   const start = (args, options = {}) => {
     const cwd = options.cwd ?? root;
     const argv = options.program ? [options.program, ...args] : [process.execPath, cli, ...args];
-    const command = {argv, cwd, started: new Date().toISOString()};
+    const command = {argv, cwd, env: {NO_COLOR:'1', ...options.env}, started: new Date().toISOString()};
     commands.push(command);
     const child = spawn(argv[0], argv.slice(1), {cwd, env: {...process.env, NO_COLOR: '1', ...options.env}, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     command.pid = child.pid;
@@ -348,9 +348,14 @@ test('P1 clean --all-profiles includes base and variants while preserving other 
 test('P1 GCC depfile tracks a header path containing spaces, quote and dollar', {concurrency: false}, async t => {
   const f=await fixture(t,'depfile-special-path',{'src/source file.c':`#include "../inc/header '$.h"\nint fixture(void){return VALUE;}\n`,"inc/header '$.h":'#define VALUE 1\n',
     'jmake.js':`export default({rule,target})=>{rule({inputs:['src/source file.c'],outputs:['build/a/base/out.o'],depfile:'build/a/base/out.d',command:['gcc','-MMD','-MF','build/a/base/out.d','-c','src/source file.c','-o','build/a/base/out.o']});target('a',{outputs:['build/a/base/out.o']});};`});
-  ok(await f.run(['--version'],{program:'gcc'}));ok(await f.run(['build','a','-j','2']));const original=await f.mtime('build/a/base/out.o');
-  ok(await f.run(['build','a','-j','2']));assert.equal(await f.mtime('build/a/base/out.o'),original,'no-op recompiled because depfile paths were parsed incorrectly');
-  await f.put("inc/header '$.h",'#define VALUE 2\n');ok(await f.run(['build','a','-j','2']));assert.notEqual(await f.mtime('build/a/base/out.o'),original,'discovered header update did not rebuild');
+  ok(await f.run(['--version'],{program:'gcc'}));ok(await f.run(['build','a','-j','2']));const original=await f.mtime('build/a/base/out.o'),bytes=await readFile(path.join(f.root,'build/a/base/out.o'));
+  ok(await f.run(['build','a','-j','2']));const noop=await f.mtime('build/a/base/out.o');
+  const [graph]=(await readdir(path.join(f.root,'build/.jmake'))).filter(file=>/^build-.*\.ninja$/.test(file));
+  ok(await f.run(['-f',path.join(f.root,'build/.jmake',graph),'-t','deps'],{program:'ninja'}));
+  await f.put("inc/header '$.h",'#define VALUE 2\n');ok(await f.run(['build','a','-j','2']));const changed=await f.mtime('build/a/base/out.o');
+  await f.put('depfile-observations.json',JSON.stringify({original,noop,changed},null,2));
+  assert.notEqual(changed,noop,'discovered header update did not rebuild');assert.notDeepEqual(await readFile(path.join(f.root,'build/a/base/out.o')),bytes,'header update did not affect object code');
+  assert.equal(noop,original,'no-op recompiled because depfile paths were parsed incorrectly');
 });
 
 test('P1 an interrupted after effect stays unknown and a new request is separately recorded', {concurrency: false}, async t => {
@@ -364,4 +369,61 @@ test('P1 an interrupted after effect stays unknown and a new request is separate
   await f.put('interrupted-journal.json',JSON.stringify(interrupted,null,2));await rm(path.join(f.root,'pause-after'));ok(await f.run(['build','a','-j','2']));
   assert.equal((await f.lines('events')).filter(e=>e==='effect').length,2);assert.equal((await f.lines('events')).filter(e=>e==='after.done').length,1);
   assert.equal(JSON.parse(await readFile(journalPath,'utf8')).instances['a:'].lifecycle,'unknown');assert.equal((await readdir(requestDir)).length,2);
+});
+
+// Deterministic fault windows use an isolated LD_PRELOAD shim, never product hooks.
+// It pauses only a fixture-specific pending confirmation or recovery unlink.
+const faultShim = String.raw`#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdlib.h>
+#include <string.h>
+#include <signal.h>
+#include <fcntl.h>
+#include <unistd.h>
+static int stage(const char *s){const char *v=getenv("JMAKE_FAULT_STAGE");return v&&!strcmp(v,s);}
+static void hit(void){const char *p=getenv("JMAKE_FAULT_MARKER");if(!p)return;int f=open(p,O_CREAT|O_TRUNC|O_WRONLY,0600);if(f>=0){write(f,"hit",3);close(f);}raise(SIGSTOP);}
+int rename(const char *a,const char *b){static int(*real)(const char*,const char*);if(!real)real=dlsym(RTLD_NEXT,"rename");int match=strstr(a,"/pending/")&&strstr(b,"/confirmed/");if(match&&stage("before-confirm"))hit();int r=real(a,b);if(!r&&match&&stage("after-confirm"))hit();return r;}
+static void after_unlink(const char *p,int result){const char *target=getenv("JMAKE_FAULT_TARGET");if(!result&&target&&!strcmp(p,target)&&stage("recovery-unlink"))hit();}
+int unlink(const char *p){static int(*real)(const char*);if(!real)real=dlsym(RTLD_NEXT,"unlink");int r=real(p);after_unlink(p,r);return r;}
+int unlinkat(int d,const char *p,int f){static int(*real)(int,const char*,int);if(!real)real=dlsym(RTLD_NEXT,"unlinkat");int r=real(d,p,f);after_unlink(p,r);return r;}
+`;
+async function waitForFault(f, active) {
+  const deadline=Date.now()+6000;while(!f.exists('fault-hit')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
+  if(!f.exists('fault-hit')){try{process.kill(-active.child.pid,'SIGKILL');}catch{}const result=await active.done;assert.fail('fault window was not reached: '+result.stderr);}
+}
+async function compileFaultShim(f) {await f.put('fault.c',faultShim);ok(await f.run(['-shared','-fPIC','fault.c','-ldl','-o','fault.so'],{program:'cc'}));}
+function faultEnv(f, stage) {return {LD_PRELOAD:path.join(f.root,'fault.so'),JMAKE_FAULT_STAGE:stage,JMAKE_FAULT_MARKER:path.join(f.root,'fault-hit'),JMAKE_FAULT_TARGET:path.join(f.root,'build/a/base/one')};}
+
+for(const window of ['before-confirm','after-confirm']) {
+  test(`P1 killing the request ${window} never releases an unacknowledged consumer`, {concurrency:false}, async t=>{
+    const f=await fixture(t,window,{'source':'complete\n','jmake.js':`export default({rule,target})=>{
+      rule(${copyRule('build/stable/base/out')});
+      rule({inputs:['source'],outputs:['build/a/base/one','build/a/base/two'],command:['sh','-ec','mkdir -p build/a/base; cp source build/a/base/one; cp source build/a/base/two']});
+      rule({inputs:['build/a/base/one','build/a/base/two'],outputs:['build/a/base/end'],command:['sh','-ec','echo consumer >> consumers; cp build/a/base/two build/a/base/end']});
+      target('a',{outputs:['build/a/base/end']});target('stable',{outputs:['build/stable/base/out']});};`});
+    await compileFaultShim(f);ok(await f.run(['build','stable','-j','2']));const stable=await f.mtime('build/stable/base/out');
+    const active=f.start(['build','a','stable','-j','2'],{env:faultEnv(f,window)});await waitForFault(f,active);
+    assert.equal(f.exists('build/a/base/end'),false);assert.equal(f.exists('consumers'),false);active.child.kill('SIGKILL');assert.equal((await active.done).signal,'SIGKILL');
+    ok(await f.run(['build','a','stable','-j','2']));assert.equal(await f.text('build/a/base/end'),'complete\n');assert.equal(await f.mtime('build/stable/base/out'),stable);assert.deepEqual(await f.lines('consumers'),['consumer']);
+  });
+}
+
+test('P1 recovery interrupted after deleting one pending output converges on another retry', {concurrency:false}, async t=>{
+  const f=await fixture(t,'recovery-twice',{'source':'complete\n','fail':'','jmake.js':`export default({rule,target})=>{
+    rule({inputs:['source'],outputs:['build/a/base/one','build/a/base/two'],command:['sh','-ec','mkdir -p build/a/base; echo torn > build/a/base/one; echo torn > build/a/base/two; if test -e fail; then exit 7; fi; cp source build/a/base/one; cp source build/a/base/two']});target('a',{outputs:['build/a/base/one','build/a/base/two']});};`});
+  await compileFaultShim(f);bad(await f.run(['build','a','-j','2']));await rm(path.join(f.root,'fail'));
+  const active=f.start(['build','a','-j','2'],{env:faultEnv(f,'recovery-unlink')});await waitForFault(f,active);
+  assert.equal(f.exists('build/a/base/one'),false);assert.equal(f.exists('build/a/base/two'),true);active.child.kill('SIGKILL');assert.equal((await active.done).signal,'SIGKILL');
+  ok(await f.run(['build','a','-j','2']));assert.equal(await f.text('build/a/base/one'),'complete\n');assert.equal(await f.text('build/a/base/two'),'complete\n');
+});
+
+test('P1 packed CLI resolves its native runner from an isolated installation directory', {concurrency:false}, async t=>{
+  const f=await fixture(t,'packed-cli',{'source':'packed\n','jmake.js':`export default({rule,target})=>{rule(${copyRule('build/a/base/out')});target('a',{outputs:['build/a/base/out']});};`});
+  await mkdir(path.join(f.root,'package-output'));await mkdir(path.join(f.root,'installed'));
+  const packed=await f.run(['pack','--ignore-scripts','--json','--pack-destination',path.join(f.root,'package-output')],{program:'npm',cwd:repo});ok(packed);
+  const [metadata]=JSON.parse(packed.stdout);assert.ok(metadata.filename);
+  ok(await f.run(['-xzf',path.join(f.root,'package-output',metadata.filename),'-C',path.join(f.root,'installed')],{program:'tar'}));
+  const installedCLI=path.join(f.root,'installed/package/bin/jmake.mjs');
+  ok(await f.run([installedCLI,'build','a','-j','2'],{program:process.execPath}));assert.equal(await f.text('build/a/base/out'),'packed\n');
+  ok(await f.run([installedCLI,'version','--json'],{program:process.execPath}));
 });

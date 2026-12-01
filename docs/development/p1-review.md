@@ -39,7 +39,7 @@ CLI Owner 已确认 `build --list/--show/--plan/--generate` 的拼写；四种�
 | R1 旁支实例读取 | A，已修复并独立复验 | p1-api 规定 ctx.target 只读取已解析依赖。67ab87d 的 consumer 无 deps 仍可读取先选中的 sibling；`evidence/g1-review/registry-boundary.mjs` 预期拒绝但实际成功，原始失败见 registry-boundary-output.txt。d5acfe1 为默认/外部 ContextFactory 统一加依赖闭包约束。同一复现现 exit0，Registry 4 项与 modules 2 项单测独立重跑均通过。此结论仅覆盖该边界修复。 |
 | R2 恢复晚于扫描 | A，已修复并独立复验 | c8a086a 正式 CLI 被 SIGKILL 后留下 pending 与 torn 输出；下一请求先执行 resolve，再在 prepareGraph 中恢复，因此 resolve 读到了未确认半成品。execution 明确要求“在新扫描前按上次 pending 的路径组作废未确认输出”。原始失败见 recovery-before-scan-c8a086a。b2595c6 将恢复移到请求锁内、扫描/准备 Hook 前；同一负例与独立全22项回归通过，见 independent-fixed.log。 |
 | R3 clean 范围 | A，已修复并独立复验 | guide/requests 明确无参 clean 选择默认目标、--all-profiles 仅扩大所选目标。b2595c6 的无参 clean 删除了 default:false 目标，--all-profiles 报未知参数；clean-scope-b2595c6.log 保存两项失败。838a82c 修复后两项通过，并验证所有目标 default:false 时空选择不删除，见 clean-scope-fixed.log。 |
-| R4 特殊 depfile 路径 | B，中严重度，未修复 | 正式 GCC depfile 的头名 `inc/header '$.h`、源名带空格。首轮成功，但 no-op 重新编译，object mtime 改变。depfile-after-b2595c6.log 与 fixture 保存命令/状态；与 P0 的 Ninja 1.11.1 已知路径解析问题一致。已观察影响是反复编译，尚未观察错误产物；P1 任务书要求记录特殊路径失败，不把它自行改为新产品语义或平台门槛。 |
+| R4 特殊 depfile 路径 | B，中严重度，修复中 | 正式 GCC depfile 的头名 `inc/header '$.h`、源名带空格。首轮成功，但 no-op 重新编译，object mtime 改变。depfile-after-b2595c6.log 与 fixture 保存初次失败；depfile-diagnosis 还记录 Ninja deps 实际解析结果和后续头文件更新确实改变 object。已观察影响是反复编译，尚未观察错误产物。Main 已机制实测依赖流保留路径的方案，决定实现修复后复验；不以记录限制代替修复。 |
 
 ## c8a086a 独立集成回归
 
@@ -49,8 +49,14 @@ CLI Owner 已确认 `build --list/--show/--plan/--generate` 的拼写；四种�
 
 另补两个正式入口场景通过：`--generate --output` 导出后从不同 cwd 直接 `ninja -f ... -j2`，确实生成产物且无任何 JS Hook；竞争 clean 等待正在写入的 build 完成，clean a 保留 b 共享引用，再 clean b 才删。命令/等待状态与产物见 independent-extra 及同名日志。
 
-尚无 P1 PASS。独立黑盒尚未覆盖恢复中二次中断与相对 depfile 特殊路径验证；主进程 SIGKILL 已由 R2 fixture 覆盖。当前实现采用文件就绪标记/轮询和请求 journal，没有原型的 ACK/IPC 通知，因此不要求复现不存在的协议字段；仍需验证本请求回调不重复及已开始副作用的 unknown 语义。实现者的故障注入自测可以作为实现证据，不能替代独立验收；既有 P1 合同覆盖缺口不能由基础 fixture 通过替代。
+当前实现采用文件就绪标记/轮询和请求 journal，没有原型的 ACK/IPC 通知，因此不要求复现不存在的协议字段；本请求回调次数与已开始副作用的 unknown 语义按实际状态机独立验证。
 
 ## b2595c6 / 838a82c 复验
 
 b2595c6 的独立 `npm run build` exit0，22 项正式 CLI 验收 22 PASS、0 skip，证据 independent-fixed。838a82c 的 clean 范围两项独立复验也通过。另对 after 写入副作用后 SIGKILL：原请求 journal 持久记录 unknown，新请求有独立记录，原 unknown 不回写；该项通过，证据 depfile-after-b2595c6。当前测试入口含26项，特殊 depfile 仍为明确失败，未对其 skip 或宣称全26项通过。
+
+## 确认与恢复窗口、发行定位
+
+另加三个确定性故障窗口，均通过，证据 fault-windows。fixture 现场编译隔离 LD_PRELOAD shim，在原生 runner 的 pending→confirmed rename 前及成功后、runner 返回 Ninja 前暂停；杀 CLI 后消费者均未运行，下次请求成功且独立边 mtime 保持。第三项在 Node 恢复 unlink 第一个 pending 输出后暂停，再杀 CLI，下一次重试完整收敛。仅修改测试工程的进程环境，不在产品实现添加故障钩子，shim 源码与显式环境记录在 fixture/命令证据内。
+
+发行定位通过一次真实 `npm pack --ignore-scripts`，解包到隔离安装目录，使用解包出的 CLI 从独立工程构建成功、JSON version 正常；证据 packed-cli。没有全局安装或系统写入。当前测试共30项；上述结果不能替代尚待修复的 R4，完整同目标回归将在修复后执行。
