@@ -14,6 +14,7 @@ const cli = path.join(repo, 'bin/jmake.mjs');
 const runDir = path.resolve(process.env.JMAKE_ACCEPTANCE_EVIDENCE ?? path.join(repo, 'evidence/g1-review/runs', new Date().toISOString().replaceAll(':', '-')));
 await mkdir(runDir, {recursive: true});
 await writeFile(path.join(runDir, 'environment.json'), JSON.stringify({date: new Date().toISOString(), repo, cli, node: process.version,
+  gitCommit: spawnSync('git', ['rev-parse','HEAD'], {cwd:repo,encoding:'utf8'}).stdout?.trim(),
   ninja: spawnSync('ninja', ['--version'], {encoding: 'utf8'}).stdout?.trim(), platform: process.platform,
   declaredModel: 'gpt-6.1-sol', declaredReasoning: 'high', serviceTier: 'unknown (spawn has no Fast field)',
   maximumFixtureConcurrency: 1, ninjaJobs: 2}, null, 2));

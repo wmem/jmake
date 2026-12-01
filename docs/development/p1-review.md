@@ -40,7 +40,7 @@ CLI Owner 已确认 `build --list/--show/--plan/--generate` 的拼写；四种�
 | R2 恢复晚于扫描 | A，已修复并独立复验 | c8a086a 正式 CLI 被 SIGKILL 后留下 pending 与 torn 输出；下一请求先执行 resolve，再在 prepareGraph 中恢复，因此 resolve 读到了未确认半成品。execution 明确要求“在新扫描前按上次 pending 的路径组作废未确认输出”。原始失败见 recovery-before-scan-c8a086a。b2595c6 将恢复移到请求锁内、扫描/准备 Hook 前；同一负例与独立全22项回归通过，见 independent-fixed.log。 |
 | R3 clean 范围 | A，已修复并独立复验 | guide/requests 明确无参 clean 选择默认目标、--all-profiles 仅扩大所选目标。b2595c6 的无参 clean 删除了 default:false 目标，--all-profiles 报未知参数；clean-scope-b2595c6.log 保存两项失败。838a82c 修复后两项通过，并验证所有目标 default:false 时空选择不删除，见 clean-scope-fixed.log。 |
 | R4 特殊 depfile 路径 | B，中严重度，已修复并独立复验 | 正式 GCC depfile 的头名 `inc/header '$.h`、源名带空格。首轮成功，但 no-op 重新编译，object mtime 改变。depfile-after-b2595c6.log 与 fixture 保存初次失败；depfile-diagnosis 记录 Ninja deps 实际解析结果和头文件更新后 object 字节变化。db44d32 使用原生 GCC Make 解析与 Ninja 依赖行流、原文件路径；独立同一反例通过，完整30项无skip通过，证据 independent-depfix。 |
-| R5 反斜杠后空格解码 | B，中严重度，待修复复验 | 对新 parser 扩展真实 GCC -MMD/-MP 样本，头名包含一个反斜杠和空格时，GCC 写出三个反斜杠后空格；逐字符 parser 解码成两个，导致 valid depfile 被拒绝。产物未放行，未观察坏结果；depfile-make-escapes 保留 GCC 原始 .d 和失败命令。Main 已提交按连续反斜杠计数的 a6fb25c，待独立原反例复验。 |
+| R5 反斜杠后空格解码 | B，中严重度，已修复并独立复验 | 对新 parser 扩展真实 GCC -MMD/-MP 样本，头名包含一个反斜杠和空格时，GCC 写出三个反斜杠后空格；逐字符 parser 解码成两个，导致 valid depfile 被拒绝。产物未放行，未观察坏结果；depfile-make-escapes 保留 GCC 原始 .d 和失败命令。a6fb25c 按连续反斜杠计数修复；同一独立反例通过，见 depfile-escape-fixed，完整39项通过。 |
 
 ## c8a086a 独立集成回归
 
@@ -65,3 +65,15 @@ b2595c6 的独立 `npm run build` exit0，22 项正式 CLI 验收 22 PASS、0 sk
 ## db44d32 独立集成回归
 
 `npm run build` exit0；完整30项正式验收30 PASS、0 skip，包括R4原反例、所有恢复窗口和真实打包。Command fixture 还独立验证唯一 handler 只调用一次、configKey 原样交付、带空格选项及 `--` 参数、JSON stdout；失败预期必须为CLI正常非零退出，不能由超时/外部信号假通过。新增第31项暴露 R5，仍需修复复验；不以此前30项通过签收尚待修复的 parser 边界。
+
+## G1 最终独立结论
+
+在独立工作树验证 db44d32 的 Core 加 a6fb25c 修复（本地对应 HEAD 93582f4），`npm run build` exit0，以下命令 exit0，共39 PASS、0 FAIL、0 skip：
+
+```sh
+node --test --test-concurrency=1 tests/acceptance/p1.test.mjs tests/acceptance/p1-native-deps.test.mjs
+```
+
+其中31项为独立正式 CLI fixture，8项为 Main 的真实 GCC 路径样本在独立环境重跑。原始最终日志 `evidence/g1-review/final-a6fb25c.log`；31项独立 fixture 的配置、命令、显式环境、PID、输出与纳秒 mtime 在同名目录。8项 Main fixture 的断言与 stdout 保留在总日志；不将其归为独立设计的用例。运行均使用临时工程和真实 Ninja，真实打包使用隔离解包目录，无系统安装、设备或远程推送。
+
+A类三项与B类两项均已修复并对原反例复验；当前未发现未关闭的G1阻断缺陷。G1/P1可按已批准合同放行。C类无新增必改建议，D类未以未批准新语义抬门；E类在本次Core/Linux仿真范围内无环境阻塞。此结论不签收P2/P3、真实硬件、内核业务集成或正式发布。模型/服务档位仍按上文如实记录，不由产品测试推定已验证Fast。
