@@ -285,3 +285,26 @@ test('P1 interrupted outputs are invalidated before the next resolve scans files
   await rm(path.join(f.root,'pause'));await f.put('check-recovery','');
   ok(await f.run(['build','a','-j','2']));assert.equal(await f.text('scan-state'),'false');assert.equal(await f.text('build/a/base/one'),'complete\n');
 });
+
+for (const victim of ['ninja','runner','writer']) {
+  test(`P1 killing ${victim} drains the writer and recovers through the formal CLI`, {concurrency: false}, async t => {
+    const f=await fixture(t,`kill-${victim}`,{'source':'complete\n','pause':'','jmake.js':`export default({rule,target})=>{
+      rule(${copyRule('build/stable/base/out')});
+      rule({inputs:['source'],outputs:['build/a/base/one','build/a/base/two'],command:['sh','-ec','mkdir -p build/a/base; echo $$ > writer.pid; echo torn > build/a/base/one; echo started > started; if test -e pause; then sleep 30; fi; cp source build/a/base/one; cp source build/a/base/two']});
+      target('a',{outputs:['build/a/base/one','build/a/base/two']});target('stable',{outputs:['build/stable/base/out']});};`});
+    ok(await f.run(['build','stable','-j','2']));const stable=await f.mtime('build/stable/base/out');
+    const active=f.start(['build','a','stable','-j','2']);const deadline=Date.now()+6000;
+    while(!f.exists('started')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
+    if(!f.exists('started')){try{process.kill(-active.child.pid,'SIGKILL');}catch{}const r=await active.done;assert.fail('writer did not start: '+r.stderr);}
+    const writer=Number((await f.text('writer.pid')).trim());let cursor=writer;const ancestry=[];
+    while(cursor>1&&cursor!==active.child.pid){
+      const cmdline=(await readFile(`/proc/${cursor}/cmdline`,'utf8')).replaceAll('\0',' ');
+      ancestry.push({pid:cursor,cmdline});const raw=await readFile(`/proc/${cursor}/stat`,'utf8');cursor=Number(raw.slice(raw.lastIndexOf(')')+1).trim().split(/\s+/)[1]);
+    }
+    const selected=victim==='writer'?ancestry[0]:ancestry.find(item=>victim==='ninja'?/(^|\/)ninja\s/.test(item.cmdline):/jmake-runner\s+--edge/.test(item.cmdline));
+    assert.ok(selected,`cannot identify ${victim}: ${JSON.stringify(ancestry)}`);await f.put('observed-processes.json',JSON.stringify({victim,selected,ancestry},null,2));
+    process.kill(selected.pid,'SIGKILL');bad(await active.done);assert.equal(existsSync(`/proc/${writer}`),false,'writer survived failed request');
+    await rm(path.join(f.root,'pause'));ok(await f.run(['build','a','stable','-j','2']));
+    assert.equal(await f.mtime('build/stable/base/out'),stable);assert.equal(await f.text('build/a/base/one'),'complete\n');assert.equal(await f.text('build/a/base/two'),'complete\n');
+  });
+}

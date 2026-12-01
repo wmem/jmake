@@ -43,4 +43,6 @@ CLI Owner 已确认 `build --list/--show/--plan/--generate` 的拼写；四种�
 
 独立工作树合并 c8a086a 后 `npm run build` exit0；16 项验收 14 PASS、2 FAIL、0 skip，原始日志为 `evidence/g1-review/independent-c8a086a.log`，每项配置/命令/状态在同名目录。失败为 `build a --list` 的过滤拼写（CLI Owner 接受此选择后正在支持，属于接口协调，不据此新增产品门槛），以及缺包声明变化未指出包名（commands 合同要求缺失模块与修复提示，Main 正在修复）。另增第17项恢复扫描顺序负例独立复现 R2。基础增量、多输出/depfile阻断、失败独立分支、Task请求结果、SIGINT恢复及历史清理正反例均真实执行通过。
 
-尚无 P1 PASS。独立黑盒尚未覆盖 ACK/IPC 断连、Ninja/runner 分别被杀、恢复中二次中断、并发 clean、裸 Ninja 导出执行与相对 depfile 特殊路径验证；主进程 SIGKILL 已由 R2 fixture 覆盖。实现者的故障注入自测可以作为实现证据，不能替代独立验收；这些既有 P1 合同覆盖缺口不能由基础 fixture 通过替代。
+另在相同集成目标通过正式 CLI 独立注入 Ninja、runner、writer SIGKILL，三项均 PASS，完整进程祖先链保留在 kill-components-c8a086a 各 fixture/observed-processes.json。故障请求非零，返回前 writer 已不存在，下一请求恢复完整多输出且独立成功边 mtime 保持。
+
+尚无 P1 PASS。独立黑盒尚未覆盖恢复中二次中断、并发 clean、裸 Ninja 导出执行与相对 depfile 特殊路径验证；主进程 SIGKILL 已由 R2 fixture 覆盖。当前实现采用文件就绪标记/轮询和请求 journal，没有原型的 ACK/IPC 通知，因此不要求复现不存在的协议字段；仍需验证本请求回调不重复及已开始副作用的 unknown 语义。实现者的故障注入自测可以作为实现证据，不能替代独立验收；既有 P1 合同覆盖缺口不能由基础 fixture 通过替代。
