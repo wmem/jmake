@@ -1,0 +1,207 @@
+import { access, lstat, mkdir, readFile, realpath, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { availableParallelism } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Plan, Rule, GraphOptions, PreparedGraph, GraphResult, EdgeResult } from './types.js';
+import { withProjectLock, runLockedCommand, runnerPath, abortError } from './lock.js';
+
+type Edge={id:string; rule:Rule; inputs:string[]; outputs:string[]; orderOnly:string[]; depfile:string; command:string[]; cwd:string; spec:string; dependencies:string[]};
+type Owned={version:1; projectDir:string; buildRoot:string; outputs:Record<string,string[]>};
+type Graph=PreparedGraph & {edges:Edge[]; ownerFile:string; root:string};
+const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,24);
+const exists=async(p:string)=>{try {await access(p);return true;}catch{return false;}};
+const inside=(root:string,p:string)=>p.startsWith(root+path.sep);
+const ninja=(s:string)=>s.replaceAll('$','$$').replaceAll(' ','$ ').replaceAll(':','$:');
+const shell=(s:string)=>"'"+s.replaceAll("'","'\\''")+"'";
+const commandLine=(args:string[])=>args.map(shell).join(' ').replaceAll('$','$$');
+function legal(s:string) {if(/[\0\r\n]/.test(s)) throw Error(`Unsupported NUL/newline in path or argument: ${JSON.stringify(s)}`);return s;}
+async function atomic(file:string,data:string|Buffer) {const temp=file+'.'+randomUUID()+'.tmp';await writeFile(temp,data,{mode:0o600});await rename(temp,file);}
+async function noAliases(p:string) {
+ let part=path.parse(p).root;
+ for(const name of p.slice(part.length).split(path.sep)) {part=path.join(part,name);try {if((await lstat(part)).isSymbolicLink()) throw Error(`Symbolic-link path is not managed: ${part}`);}catch(e:any){if(e.code==='ENOENT') return;throw e;}}
+}
+async function safeOutput(root:string,state:string,p:string) {
+ if(!inside(root,p)||p===state||inside(state,p)) throw Error(`Output outside managed build root: ${p}`);
+ await noAliases(p);const st=await lstat(p).catch(()=>undefined);if(st&&!st.isFile()) throw Error(`Output must be a regular file: ${p}`);
+}
+async function ownership(file:string,projectDir:string,buildRoot:string):Promise<Owned> {
+ try {const data=JSON.parse(await readFile(file,'utf8'));if(data.version!==1||data.projectDir!==projectDir||data.buildRoot!==buildRoot) throw Error('Ownership root mismatch');return data;}
+ catch(e:any) {if(e.code==='ENOENT') return {version:1,projectDir,buildRoot,outputs:{}};throw e;}
+}
+async function recover(state:string,root:string) {
+ const dir=path.join(state,'pending');await mkdir(dir,{recursive:true});
+ for(const id of await readdir(dir)) {
+  if(!/^[a-f0-9]{24}$/.test(id)) throw Error(`Invalid pending record ${id}`);
+  const fields=(await readFile(path.join(dir,id),'utf8')).split('\0');const n=Number(fields[0]);
+  if(!Number.isInteger(n)||n<1||n>fields.length-2) throw Error(`Invalid pending outputs ${id}`);
+  const outputs=fields.slice(1,n+1); const depfile=fields[n+1];if(depfile) outputs.push(depfile);
+  for(const output of outputs) {await safeOutput(root,state,output);await rm(output,{force:true});}
+  await rm(path.join(state,'confirmed',id),{force:true});await rm(path.join(dir,id));
+ }
+}
+function pathOf(project:string,p:string) {return legal(path.resolve(project,legal(p)));}
+async function toolIdentity(command:string,cwd:string,env:Record<string,string>) {
+ const search=command.includes('/')?[path.resolve(cwd,command)]:(env.PATH??process.env.PATH??'').split(path.delimiter).map(d=>path.resolve(cwd,d,command));
+ for(const candidate of search) {try {await access(candidate,1);return await realpath(candidate);}catch{}}
+ throw Error(`Executable not found: ${command} (cwd ${cwd})`);
+}
+export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<PreparedGraph> {
+ return withProjectLock(plan.projectDir,async()=>{
+  if(options.signal?.aborted) throw abortError();
+  const project=await realpath(plan.projectDir),root=pathOf(project,plan.buildRoot),state=path.join(root,'.jmake');
+  await noAliases(root);await mkdir(state,{recursive:true});await noAliases(state);
+  for(const dir of ['pending','confirmed','spec','requests']) await mkdir(path.join(state,dir),{recursive:true});
+  await recover(state,root);await rm(path.join(state,'cancel'),{force:true});
+  const producer=new Map<string,Edge>();const all:Edge[]=[];
+  for(const rule of plan.rules) {
+   if(!rule.outputs?.length||!rule.command?.length||rule.command.some(s=>typeof s!=='string'||s.includes('\0'))) throw Error('Rule requires outputs and a nonempty argv');
+   const outputs=rule.outputs.map(p=>pathOf(project,p));
+   if(new Set(outputs).size!==outputs.length) throw Error(`Duplicate output in rule: ${outputs[0]}`);
+   for(const output of outputs) await safeOutput(root,state,output);
+   const cwd=pathOf(project,rule.cwd??project);if(!(await stat(cwd)).isDirectory()) throw Error(`Invalid cwd ${cwd}`);
+   const tool=await toolIdentity(rule.command[0],cwd,rule.env??{});
+   const edge:Edge={id:digest([...outputs].sort()),rule,outputs,inputs:(rule.inputs??[]).map(p=>pathOf(project,p)),orderOnly:(rule.orderOnly??[]).map(p=>pathOf(project,p)),depfile:rule.depfile?pathOf(project,rule.depfile):'',command:[tool,...rule.command.slice(1)],cwd,spec:'',dependencies:[]};
+   if(edge.depfile) await safeOutput(root,state,edge.depfile);
+   for(const output of outputs) {if(producer.has(output)) throw Error(`Duplicate producer: ${output}`);producer.set(output,edge);}all.push(edge);
+  }
+  const selected=new Set<Edge>(),visiting=new Set<Edge>();
+  async function visitFile(file:string,consumer?:Edge) {
+   const source=producer.get(file);
+   if(source) {if(visiting.has(source)) throw Error(`File dependency cycle: ${file}`);if(selected.has(source)) return;
+    visiting.add(source);for(const p of [...source.inputs,...source.orderOnly]) await visitFile(p,source);visiting.delete(source);selected.add(source);
+   } else {await noAliases(file);const s=await stat(file).catch(()=>undefined);if(!s?.isFile()) throw Error(`Missing regular input: ${file}${consumer?' for '+consumer.outputs.join(', '):''}`);}
+  }
+  const goals=[...new Set([...plan.outputs,...plan.instances.flatMap(i=>i.outputs)].map(p=>pathOf(project,p)))];
+  for(const output of goals) await visitFile(output);
+  const edges=[...selected];
+  for(const edge of edges) edge.dependencies=[...new Set([...edge.inputs,...edge.orderOnly].map(p=>producer.get(p)?.id).filter((p):p is string=>!!p))];
+  const ownerFile=path.join(state,'ownership.json'),owners=await ownership(ownerFile,project,root);
+  // Replace each participating owner's current references; retain deleted targets for historical clean.
+  for(const instance of plan.instances) {
+   const files=new Set<string>();const walked=new Set<string>();
+   const own=(p:string)=>{const e=producer.get(p);if(!e||walked.has(e.id)) return;walked.add(e.id);for(const o of e.outputs) files.add(o);if(e.depfile) files.add(e.depfile);for(const input of [...e.inputs,...e.orderOnly]) own(input);};
+   for(const output of instance.outputs) own(pathOf(project,output));
+   for(const output of files) {const refs=owners.outputs[output]??=[];if(!refs.includes(instance.key)) refs.push(instance.key);}
+  }
+  if(!plan.instances.length) for(const edge of edges) for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]) {const refs=owners.outputs[output]??=[];if(!refs.includes('managed')) refs.push('managed');}
+  await atomic(ownerFile,JSON.stringify(owners,null,2)+'\n');
+  const lines=['# Generated by Jmake. File graph only; no JavaScript lifecycle.',`builddir = ${ninja(state)}`,''];
+  const pools=new Map<string,number>();
+  for(const edge of edges) {const pool=edge.rule.pool;if(typeof pool==='object') {if(!/^[\w.-]+$/.test(pool.name)||!Number.isInteger(pool.depth)||pool.depth<1) throw Error('Invalid pool');const old=pools.get(pool.name);if(old&&old!==pool.depth) throw Error(`Pool depth conflict: ${pool.name}`);pools.set(pool.name,pool.depth);}}
+  for(const [name,depth] of pools) lines.push(`pool ${name}`,`  depth = ${depth}`);
+  lines.push('build __jmake_always: phony');
+  for(const edge of edges) {
+   for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]) await mkdir(path.dirname(output),{recursive:true});
+   const env=Object.entries(edge.rule.env??{}).map(([k,v])=>{if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)||v.includes('\0')) throw Error(`Invalid environment ${k}`);return k+'='+v;});
+   const fields=[String(edge.outputs.length),...edge.outputs,edge.depfile,edge.cwd,String(env.length),...env,...edge.command];
+   // The ordinary input list belongs to this edge's command identity even when argv omits it.
+   const identity=digest({fields,inputs:edge.inputs});edge.spec=path.join(state,'spec',edge.id+'-'+identity);
+   if(!await exists(edge.spec)) await atomic(edge.spec,fields.join('\0')+'\0');
+   const name='edge_'+edge.id;
+   lines.push(`rule ${name}`,`  command = ${commandLine([runnerPath,'--edge',state,edge.spec,edge.id])}`);
+   if(edge.rule.description) lines.push(`  description = ${legal(edge.rule.description).replaceAll('$','$$')}`);
+   if(edge.depfile) lines.push(`  depfile = ${ninja(edge.depfile)}`,'  deps = gcc');
+   if(edge.rule.restat) lines.push('  restat = 1');
+   const pool=edge.rule.pool;if(pool) {const poolName=typeof pool==='string'?pool:pool.name;if(poolName!=='console'&&!pools.has(poolName)) throw Error(`Unknown pool ${poolName}`);lines.push('  pool = '+poolName);}
+   lines.push(`build ${edge.outputs.map(ninja).join(' ')}: ${name}${edge.inputs.length?' '+edge.inputs.map(ninja).join(' '):''} | ${ninja(edge.command[0])}${edge.rule.always?' __jmake_always':''}${edge.orderOnly.length?' || '+edge.orderOnly.map(ninja).join(' '):''}`,'');
+  }
+  if(goals.length) lines.push('default '+goals.map(ninja).join(' '));
+  const ninjaFile=path.join(state,'build-'+digest(lines)+'.ninja');await atomic(ninjaFile,lines.join('\n')+'\n');
+  return {plan,ninjaFile,stateDir:state,edges,ownerFile,root} as Graph;
+ },options.signal);
+}
+
+async function defaultJobs():Promise<number> {
+ try {
+  const status=await readFile('/proc/self/status','utf8');const allowed=status.match(/^Cpus_allowed_list:\s*(.+)$/m)?.[1];if(!allowed) throw Error('missing affinity');
+  const ids=allowed.trim().split(',').flatMap(range=>{const [a,b]=range.split('-').map(Number);return Array.from({length:(b??a)-a+1},(_,i)=>a+i);});
+  const physical=new Set<string>();for(const id of ids) {const base='/sys/devices/system/cpu/cpu'+id+'/topology/';physical.add((await readFile(base+'physical_package_id','utf8')).trim()+':'+(await readFile(base+'core_id','utf8')).trim());}
+  return Math.max(1,Math.min(availableParallelism(),physical.size));
+ } catch {process.stderr.write('jmake: cannot determine physical cores in affinity; using one job\n');return 1;}
+}
+export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):Promise<GraphResult> {
+ return withProjectLock<GraphResult>(prepared.plan.projectDir,async()=>{
+  const graph=prepared as Graph,plan=graph.plan,state=graph.stateDir;
+  await recover(state,graph.root);await rm(path.join(state,'cancel'),{force:true});
+  const request=path.join(state,'requests',randomUUID());await mkdir(request,{recursive:true});
+  const markers=new Map(plan.instances.map((instance,i)=>[instance.key,path.join(request,'files-'+i)]));
+  const instances:NonNullable<GraphResult['instances']>=Object.fromEntries(plan.instances.map(i=>[i.key,{files:'unknown',lifecycle:'not-started'}]));
+  const instanceKeys=new Set(plan.instances.map(i=>i.key));for(const i of plan.instances) for(const dep of i.dependencies) if(!instanceKeys.has(dep)) throw Error(`Unknown instance dependency ${dep}`);
+  const journal=path.join(request,'result.json');
+  const save=()=>atomic(journal,JSON.stringify({status:'running',instances},null,2));await save();
+  const lines=[`include ${ninja(graph.ninjaFile)}`,'rule jmake_instance_ready','  command = $stamp'];
+  for(const i of plan.instances) {const marker=markers.get(i.key)!;const outputs=i.outputs.map(p=>pathOf(plan.projectDir,p));
+   lines.push(`build ${ninja(marker)}: jmake_instance_ready${outputs.length?' '+outputs.map(ninja).join(' '):''}`,`  stamp = ${commandLine([runnerPath,'--stamp',marker,...outputs])}`);}
+  const online=path.join(request,'online.ninja');await atomic(online,lines.join('\n')+'\n');
+  let jobs=options.jobs;
+  if(jobs!==undefined&&(!Number.isInteger(jobs)||jobs<1)) throw Error('jobs must be a positive integer');
+  if(jobs===undefined) jobs=await defaultJobs();
+  const goals=plan.instances.length?[...markers.values()]:plan.outputs.map(p=>pathOf(plan.projectDir,p));
+  if(!goals.length) return {status:'success',code:0,edges:[],instances};
+  const argv=['ninja','-C',plan.projectDir,'-f',online,'-k0','-j',String(jobs),...(options.verbose?['-v']:[]),...(options.explain?['-d','explain']:[]),...goals];
+  let exited=false,exitCode=1;const running=runLockedCommand(argv,options.signal).then(code=>{exited=true;exitCode=code;});
+  const started=new Set<string>();let serial=Promise.resolve();let active=0;
+  const check=async()=>{
+   for(const i of plan.instances) {
+    const item=instances[i.key];if(await exists(markers.get(i.key)!)) item.files='success';
+    if(started.has(i.key)||options.signal?.aborted) continue;
+    if(i.dependencies.some(dep=>['failed','blocked'].includes(instances[dep].lifecycle))) {item.lifecycle='blocked';started.add(i.key);continue;}
+    if(item.files!=='success'||!i.dependencies.every(dep=>instances[dep].lifecycle==='success')) continue;
+    started.add(i.key);active++;
+    serial=serial.then(async()=>{
+     if(options.signal?.aborted) return;
+     item.lifecycle='unknown';await save();
+     try {await options.onInstanceReady?.(i.key);item.lifecycle=options.signal?.aborted?'unknown':'success';}
+     catch(error) {item.lifecycle=options.signal?.aborted?'unknown':'failed';item.error=error instanceof Error?error.message:String(error);}
+     await save();
+    }).finally(()=>{active--;});
+   }
+  };
+  while(!exited) {await check();await delay(10);}
+  await running;
+  // Successful independent instances are still completed after a failed Ninja branch.
+  for(;;) {await check();if(active) {await serial;continue;}break;}
+  const cancelled=!!options.signal?.aborted||exitCode===130;
+  const edges:EdgeResult[]=[];const byId=new Map<string,EdgeResult>();
+  for(const e of graph.edges) {
+   const pending=await exists(path.join(state,'pending',e.id));
+   const confirmed=await exists(path.join(state,'confirmed',e.id));
+   const good=confirmed&&!pending&&(await Promise.all(e.outputs.map(exists))).every(Boolean);
+   const result:EdgeResult={id:e.id,outputs:e.outputs,status:good?'success':pending?(cancelled?'unknown':'failed'):cancelled?'unknown':'blocked'};
+   if(pending&&!cancelled) result.error='Command failed or did not confirm every output';edges.push(result);byId.set(e.id,result);
+  }
+  const producer=new Map(graph.edges.flatMap(e=>e.outputs.map(p=>[p,e] as const)));
+  for(const i of plan.instances) {
+   const item=instances[i.key];if(item.files!=='success') {
+    const seen=new Set<string>();let failed=false,unknown=false;
+    const visit=(output:string)=>{const e=producer.get(output);if(!e||seen.has(e.id)) return;seen.add(e.id);const result=byId.get(e.id)!;failed ||= result.status==='failed';unknown ||= result.status==='unknown';for(const id of e.dependencies) {const dep=graph.edges.find(e=>e.id===id);if(dep) visit(dep.outputs[0]);}};
+    for(const output of i.outputs) visit(pathOf(plan.projectDir,output));item.files=cancelled||unknown?'unknown':failed?'failed':'blocked';
+   }
+   if(item.lifecycle==='not-started') item.lifecycle=cancelled?'not-started':'blocked';
+  }
+  const failed=exitCode!==0||edges.some(e=>e.status!=='success')||Object.values(instances).some(i=>i.lifecycle!=='success');
+  const result:GraphResult={status:cancelled?'cancelled':failed?'failed':'success',code:cancelled?130:failed?(exitCode||1):0,edges,instances};
+  await atomic(journal,JSON.stringify(result,null,2)+'\n');return result;
+ },options.signal).catch(error=>{
+  if(options.signal?.aborted||error?.name==='AbortError') return {status:'cancelled',code:130,edges:[],instances:Object.fromEntries(prepared.plan.instances.map(i=>[i.key,{files:'unknown',lifecycle:'not-started'}]))} as GraphResult;
+  throw error;
+ });
+}
+
+export async function cleanGraph(projectDir:string,buildRoot:string,keys?:string[],all=false):Promise<string[]> {
+ return withProjectLock(projectDir,async()=>{
+  const project=await realpath(projectDir),root=pathOf(project,buildRoot),state=path.join(root,'.jmake');await noAliases(root);
+  if(!await exists(state)) return [];await noAliases(state);await recover(state,root);
+  const file=path.join(state,'ownership.json'),owners=await ownership(file,project,root),removed:string[]=[];
+  const matches=(owner:string)=>all||!keys?.length||keys.some(key=>owner===key||(!key.includes(':')&&owner.startsWith(key+':')));
+  // Validate all planned deletions before touching a file, including historical targets.
+  const deletions=Object.entries(owners.outputs).filter(([,refs])=>refs.some(matches)&&refs.every(matches));
+  for(const [output] of deletions) await safeOutput(root,state,output);
+  for(const [output,refs] of Object.entries(owners.outputs)) {
+   const remaining=refs.filter(ref=>!matches(ref));if(remaining.length) owners.outputs[output]=remaining;
+   else if(refs.some(matches)) {if(await exists(output)) {await rm(output);removed.push(output);}delete owners.outputs[output];}
+  }
+  await atomic(file,JSON.stringify(owners,null,2)+'\n');return removed;
+ });
+}
