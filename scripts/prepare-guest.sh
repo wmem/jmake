@@ -5,7 +5,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 area="$root/.cache/guest"
 kernel_ref=/home/mem/work/src/linux/ubuntu/ubuntu-kernel-src-6.8.0-138
 busybox_ref=/home/mem/work/src/busybox/busybox-1.38.0
-jobs=${JMAKE_GUEST_JOBS:-14}
+jobs=${JMAKE_GUEST_JOBS:-$(nproc)}
 mkdir -p "$area/kernel-src" "$area/kernel" "$area/busybox-src" "$area/busybox" "$root/evidence/kernel-prep"
 python3 - "$kernel_ref" "$busybox_ref" "$area" <<'PY'
 import subprocess,sys, pathlib

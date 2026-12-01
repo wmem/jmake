@@ -1,6 +1,6 @@
 # Jmake 开发状态
 
-更新：2026-12-02。本会话为唯一 Main；正式开发已获授权，父目录/旧工具/真实源工程保持只读。当前 G0/G1、P2、P3 受控环境、P4 与通用失败保旧已通过独立阶段审阅；正在完成 P5 工具包独立审阅、CTest 迁移与 P6 性能/统一发行。
+更新：2026-12-02。本会话为唯一 Main；正式开发已获授权，父目录/旧工具/真实源工程保持只读。当前 G0/G1、P2、P3 受控环境、P4 与通用失败保旧已通过独立阶段审阅；P5 Firmware/Console/pyOCD软件范围独立83/83通过，正在完成CTest独立审阅、配套JS编辑器及P6统一发行；性能测量已完成。
 
 ## 环境与资源策略
 
@@ -14,14 +14,15 @@
 | --- | --- | --- | --- |
 | G0-BASE / G1-CORE | Main / master | 初始2f680a2；独立P1 39/39，docs/development/p1-acceptance.md | 保持集成与发行回归 |
 | G2-C / G2-LINUX | cli、graph 已交付 / Core | C独立10、Linux独立重跑7，p2-review.md；真实6.8.12 UML和7.0.0-44目标ko | P6统一消费 |
-| G3-MODULES/SPM | Main / master | 独立15与取消2 PASS；3b8a27e新增准备态隔离/安装路径保护5 PASS | 本批新增接缝独立复验；私服鉴权E |
+| G3-MODULES/SPM | Main / master | 独立15与取消2 PASS；3b8a27e新增准备态隔离/安装路径保护5 PASS | 本批新增接缝独立3/3复验；私服鉴权E |
 | G3-DTC/PRESERVE | Main、graph / Core | Reviewer03f102c已合5d2f15f；独立35+既有62=97 PASS、六A关闭 | 正式手册与发行消费 |
-| G4-FW | cli已交付 / packages/jmake-firmware | feature/firmware f202bdf；黄金件/真实Boot C互通，作者12项 | /root/review独立审阅中 |
-| G4-TTY | cli已交付 / packages/jmake-console | feature/console 3ea9b6e；作者PTY16+Git消费1 | /root/review独立审阅中；真实UART E |
-| G4-PY | Main / packages/jmake-pyocd | main78d63b6；Python23+Node4，实际pyOCD0.46.1隔离Installer和offline check | /root/review独立审阅中；真实探针E |
+| G4-FW | cli已交付 / packages/jmake-firmware | feature/firmware c0f079b；黄金件/真实Boot C互通，作者12项 | 独立软件范围已通过，设备/其它生产版本E |
+| G4-TTY | cli已交付 / packages/jmake-console | feature/console 3ea9b6e；作者PTY16+Git消费1 | 独立软件范围已通过；真实UART E |
+| G4-PY | Main / packages/jmake-pyocd | main55585a6；Python23+Node5，实际pyOCD0.46.1隔离Installer和offline check | 独立软件范围已通过；真实探针E |
 | G4-CTEST | /root/graph / packages/jmake-ctest feature/jmake | COPY基线106f3f2来自旧cautest b9cce34；095d8bf及后续；原功能映射与真实CT2/3证据 | 完成完整迁移回归/分发手册，再交独立Reviewer |
-| G5-PERF | /root/cli / .worktrees/performance g5/performance | 真实cmlib fc509b7 core组件快照18库实现+24原测试，固定Cautest runtime | 双工具argv/action冒烟→独占-j20五轮交替测量 |
-| G4/G5-REVIEW | /root/review / .worktrees/review g1/review | 既有P1/P2/P3/P4各批均已分类归档 | 当前FW/PY/TTY及安装新接缝；随后CTest/完整发行 |
+| G5-PERF | /root/cli / .worktrees/performance g5/performance | 真实cmlib fc509b7 core组件快照18库实现+24原测试，固定Cautest runtime | 完成主五轮+补五轮，60构建/24目标83Case；e977be3已合b2faf79，待完整发行独立审阅 |
+| G4/G5-REVIEW | /root/review / .worktrees/review g1/review | 既有P1/P2/P3/P4各批均已分类归档 | FW/PY/TTY及新接缝83/83已合069fb7c；现CTest，随后完整发行 |
+| G5-EDITOR | /root/cli / .worktrees/editor g5/editor | 只读旧vs-xtpl，JS独立扩展不覆盖Lua | 四标签TextMate/JS补全格式诊断与VSIX，GUI未测单列 |
 | G5-INTEGRATION | Main / master | 正式examples/CLI回归、手册与统一打包在实施 | 等各包门关闭后生成发行/源bundle/总矩阵/HTML/handoff |
 
 ## 真实客体与环境边界

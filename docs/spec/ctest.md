@@ -10,14 +10,14 @@ jmake.js 静态导出普通 ctest 对象。推荐保留旧 cautest 已有的 JS 
 export const ctest = {
     jobs(factory) {
         return [
-            factory.native({id: "math", artifact: {target: "math-tests:debug", role: "exe"}}),
+            factory.native({id: "math", artifact: {target: "math-tests:debug", role: "executable"}}),
             factory.system({id: "report", steps: [{program: "node", args: ["check-report.mjs"]}]})
         ]
     }
 }
 ```
 
-工厂参数里的 role 是生产目标实际导出的名称。拟定 `jmake ctest --list` 仅列两个 Job，`jmake ctest math` 先取 debug 实例的 exe，再运行；运行/列举选择器的最终语法待批准。`check-report.mjs` 仅在执行 report 时启动。未知 Job、重名、缺必填项应在占用资源前报错。
+工厂参数里的 role 是生产目标实际导出的名称。`jmake ctest --list` 仅列两个 Job，`jmake ctest math` 先取 debug 实例的 executable，再运行；完整选项见jmake-ctest包内docs/usage/commands.md。`check-report.mjs` 仅在执行 report 时启动。未知 Job、重名、缺必填项应在占用资源前报错。
 
 ## BuildProvider 和 receipt 的交接
 

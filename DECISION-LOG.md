@@ -75,3 +75,11 @@ Main复现Installer仍在运行时另一命令可消费临时ready文件。ready
 ## I019 · 2026-12-02 · P5工具独立审阅 · 合同修复
 
 Reviewer复现pyOCD同request_id但错误operation被flash接受（A），以及probes FAIL/exit0被接受（B中）。独立包55585a6同时校验ID/operation和所有操作PASS，Python probes成功明确标PASS，作者23+5及独立原反例通过。Firmware显式in-place在managed恢复前snapshot未确认candidate导致重试多转换一层（A）；插件在同一锁内先执行空输出managed请求完成恢复再读输入，不引入私有Core接口。跨owner原in-place fixture被正确拒绝，改为未受管输入正例并保留独立跨owner负例，禁止以方便API绕过共享生产者保护。FW修复等待独立原例复验。
+
+## I020 · 2026-12-02 · P6性能与配套编辑器 · 实施选择
+
+真实性能选取现有cmlib fc509b7的core子组件，18库实现/24原目标/83原Case，非完整固件。两工具同快照/实际参数/编译器/-j20，主五轮与只清输出补五轮共60构建均成功；no-op/单源Jmake略慢如实报告，verbose pilot排除且留证。冻结Core ba50171和脚本版本/argv/分布全部留存，不以更早P0微基准代签。阶段任务书另要求JS四标签编辑配套：旧vs-xtpl只读，work/integrations/vs-xtpl-js采用新扩展ID/语言/后缀，不接管旧Lua.xtpl，不新增第五个Jmake Git插件；按真实TextMate/TS语言服务/Prettier验证，GUI缺环境E单列。当前CPU/仿真无额外项目上限；guest准备脚本默认nproc，仍可由Main用JMAKE_GUEST_JOBS协调明确预算，历史首编14保持原证据。
+
+## I021 · 2026-12-02 · 阶段门闭环与主仓集成
+
+G4 Reviewer锁FW c0f079b / TTY 3ea9b6e / PY55585a6，以24自设计+59作者例独立重跑共83/83、0skip放行软件范围；两A一B中均原例关闭，报告95dcd48已合069fb7c。物理设备/其它在役版本E仍BLOCKED。Main新增可复制手册工程2/2，主仓完整回归212/212、0skip、exit0（新增P5/P6测试此前由各独立批次验证，最终发行另整体验证）。原生runner以-Werror实际编译exit0，P6证据清册3/3；edoc先因四个非正文证据链接违反规范失败，改代码路径后validate/outline/build均exit0并保留初始失败。

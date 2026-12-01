@@ -28,7 +28,7 @@
 
 Ninja 仪器 fork/等待真实 Ninja 并保留原始起止时间，记录每个 Jmake 请求的 Ninja 时长。整个 CLI 减 Ninja 得到“引擎外侧成本”，包含启动、配置、图生成、恢复和 JS 收尾，不能误称纯图算法时间。另单列 `--plan --json` 只读校验与 `--generate --output ... --json` 图生成请求成本；它们不编译，生成会写图状态，二者不混入用户 build 数字。Ninja 进度逐动作拆分 CC/LINK、C metadata 和实例就绪动作，编译器查询/特征探测单列。Xmake 的编译/链接数来自同一原生仪器。
 
-`evidence/g5-performance/scenario-smoke.json` 可直接读；完整原 argv、进程 stdout/stderr、逐目标结果与符号存入 `scenario-smoke.tar.gz`。正式结果在 [results.json](../../evidence/g5-performance/results.json)（毫秒原数组、中位数、四分位、最小/最大、动作数和负载）及 [runs.tar.gz](../../evidence/g5-performance/runs.tar.gz)。没有预设性能胜负阈值，异常按原结果分析。四独立包发行/消费测试由 Main 的 release 测试另行记录，未完成门不借性能冒烟签 PASS。
+`evidence/g5-performance/scenario-smoke.json` 可直接读；完整原 argv、进程 stdout/stderr、逐目标结果与符号存入 `scenario-smoke.tar.gz`。正式结果在 `evidence/g5-performance/results.json`（毫秒原数组、中位数、四分位、最小/最大、动作数和负载）及 `evidence/g5-performance/runs.tar.gz`。没有预设性能胜负阈值，异常按原结果分析。四独立包发行/消费测试由 Main 的 release 测试另行记录，未完成门不借性能冒烟签 PASS。
 
 ## 五轮实测结果
 
@@ -43,7 +43,7 @@ Ninja 仪器 fork/等待真实 Ninja 并保留原始起止时间，记录每个 
 | public-header | 514.2 [498.2, 529.1] | 924.7 [903.4, 1146.6] | 60 / 24 |
 | flags | 1427.8 [1399.0, 1430.5] | 2538.8 [2268.0, 2575.9] | 141 / 24 |
 
-Jmake 的 noop 中位数比 Xmake 多 47.8ms（14.4%），单源多 18.1ms（5.0%）；此工程的小增量没有全胜。公共头和参数变化下 Jmake 较快。输出及配置冷的差距包含 Xmake 自动配置，不能将该数值泛化为纯编译加速；保留配置、只清输出的补充五轮使其 cold 中位数从 2448.9 降为 1404.4ms。诊断脚本 `benchmark-configured.mjs` 提交 `5a7de29`，分别先做不计入统计的真实配置构建，保留 `.xmake` 后逐轮只删除该工具输出。Jmake 持久状态位于自己的输出根内，也随输出删除。两边共享主测后相同源树（仍含明确记录的无语义注释），实际工作仍为 141/24。完整数据在 [configured-cold.json](../../evidence/g5-performance/configured-cold.json) 和 [configured-cold.tar.gz](../../evidence/g5-performance/configured-cold.tar.gz)。
+Jmake 的 noop 中位数比 Xmake 多 47.8ms（14.4%），单源多 18.1ms（5.0%）；此工程的小增量没有全胜。公共头和参数变化下 Jmake 较快。输出及配置冷的差距包含 Xmake 自动配置，不能将该数值泛化为纯编译加速；保留配置、只清输出的补充五轮使其 cold 中位数从 2448.9 降为 1404.4ms。诊断脚本 `benchmark-configured.mjs` 提交 `5a7de29`，分别先做不计入统计的真实配置构建，保留 `.xmake` 后逐轮只删除该工具输出。Jmake 持久状态位于自己的输出根内，也随输出删除。两边共享主测后相同源树（仍含明确记录的无语义注释），实际工作仍为 141/24。完整数据在 `evidence/g5-performance/configured-cold.json` 和 `evidence/g5-performance/configured-cold.tar.gz`。
 
 | Jmake 场景 | Ninja 内 median ms | Ninja 外 median ms | Ninja 动作 / metadata / ready |
 | --- | --- | --- | --- |
