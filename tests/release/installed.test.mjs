@@ -30,8 +30,9 @@ test('独立前缀全局发行物：四内置、四Git包、真实CLI与当前CT
  }
  await fs.cp(path.join(prefix,'lib/node_modules/jmake/examples/generated'),project,{recursive:true});
  await fs.writeFile(path.join(project,'math_test.c'),'#include <cautest/cautest.h>\nCAUTEST_CASE(add){CAUTEST_EXPECT_EQ_INT(4,2+2);}\nCAUTEST_SUITE(math,CAUTEST_CASE_ENTRY(add));\n');
- await fs.writeFile(path.join(project,'image.bin'),Buffer.from([0,1,2,255]));
- const extra=`\nimport {appendFileSync} from 'node:fs';\nexport const install={modules:${JSON.stringify(modules)}};\nexport const firmware={jobs:{product:{operation:'product',output:'build/release/product.bin',values:{name:'release',version:'1'}}}};\nexport const pyocd={chip:'offline-only',image:{file:'image.bin',format:'bin',address:0},memory:{start:0,size:4}};\nexport const console={settings(){throw Error('help/install must not open serial or read local settings')}};\nexport const ctest={jobs:f=>[f.native({id:'math',tests:['math_test.c'],suites:['math']})]};\nexport const beforeBuild=()=>appendFileSync(new URL('./hooks',import.meta.url),'before\\n');\nexport const afterBuild=()=>appendFileSync(new URL('./hooks',import.meta.url),'after\\n');\n`;
+ await fs.cp(path.join(prefix,'lib/node_modules/jmake/examples/firmware-pipeline'),path.join(project,'arm'),{recursive:true});
+ const initialConfig=await fs.readFile(path.join(project,'jmake.js'),'utf8');await fs.writeFile(path.join(project,'jmake.js'),initialConfig.replace('export default async function','async function configureGenerated'));
+ const extra=`\nimport {appendFileSync} from 'node:fs';\nexport const install={modules:${JSON.stringify(modules)}};\nexport const firmware={jobs:{product:{operation:'product',output:'build/release/product.bin',values:{name:'release',version:'1'}}}};\nexport const pyocd={chip:'offline-only',image:'build/arm/base/arm.elf',memory:{start:0x08004000,size:0x10000}};\nexport const console={settings(){throw Error('help/install must not open serial or read local settings')}};\nexport const ctest={jobs:f=>[f.native({id:'math',tests:['math_test.c'],suites:['math']})]};\nimport configureFirmware from './arm/jmake.js';\nexport default async api=>{await configureGenerated(api);await configureFirmware(api)};\nexport const beforeBuild=()=>appendFileSync(new URL('./hooks',import.meta.url),'before\\n');\nexport const afterBuild=()=>appendFileSync(new URL('./hooks',import.meta.url),'after\\n');\n`;
  await fs.appendFile(path.join(project,'jmake.js'),extra);
  const command=(...args)=>JSON.parse(run(scratch,cli,['-P',project,...args,'--json'],{npm_config_cache:cache}));
  assert.equal(command('install','--list').modules.length,4);await assert.rejects(fs.access(path.join(project,'hooks')));
@@ -39,11 +40,19 @@ test('独立前缀全局发行物：四内置、四Git包、真实CLI与当前CT
  const locked=JSON.parse(await fs.readFile(path.join(project,'.jmake/modules/package-lock.json'),'utf8'));
  for(const pkg of manifest.artifacts.filter(p=>p.name!=='jmake'))assert.match(locked.packages['node_modules/'+pkg.name].resolved,new RegExp(pkg.commit));
  for(const name of ['firmware','pyocd','console','ctest'])run(scratch,cli,['-P',project,name,'--help']);
- command('dtc');assert.equal(command('pyocd','flash','--check').status,'PASS');
+ command('dtc');
  const firmware=command('firmware','product');assert.equal(firmware.graph.status,'success');assert.equal(firmware.values.name,'release');
  await assert.rejects(fs.access(path.join(project,'hooks')));
  const build=command('build','-j4');assert.equal(build.status,'success');const exe=build.instances.find(i=>i.name==='hello').artifacts.executable;
- assert.equal(run(project,exe,[]),'clock=48000000\n');const mtime=(await fs.stat(exe,{bigint:true})).mtimeNs;
+ assert.equal(run(project,exe,[]),'clock=48000000\n');
+ const arm=build.instances.find(i=>i.name==='arm').artifacts.executable,app=build.instances.find(i=>i.name==='app').artifacts.primary,upgrade=build.instances.find(i=>i.name==='upgrade').artifacts.primary;
+ assert.match(run(project,'arm-none-eabi-readelf',['-h',arm]),/Machine:\s+ARM/);
+ const inspected=command('firmware','inspect',upgrade);assert.ok(inspected.restoredCrcValid);assert.equal(inspected.header.type_arg,16384);
+ const hooksBeforeCheck=await fs.readFile(path.join(project,'hooks'),'utf8');
+ const elfCheck=command('pyocd','flash','--check'),binCheck=command('pyocd','flash','--check','--image',app,'--address',String(0x08004000));
+ assert.equal(elfCheck.status,'PASS');assert.equal(binCheck.status,'PASS');assert.notEqual(elfCheck.request_id,binCheck.request_id);assert.equal(await fs.readFile(path.join(project,'hooks'),'utf8'),hooksBeforeCheck);
+ await fs.writeFile(path.join(evidence,'cross-firmware.json'),JSON.stringify({arm,app,upgrade,inspected,elfCheck,binCheck},null,2)+'\n');
+ const mtime=(await fs.stat(exe,{bigint:true})).mtimeNs;
  command('build','-j4');assert.equal((await fs.stat(exe,{bigint:true})).mtimeNs,mtime);
  const generated=command('build','--generate','--output','build/exported.ninja');
  run(project,'ninja',['-f',path.join(project,'build/exported.ninja'),'-j4']);
@@ -54,7 +63,7 @@ test('独立前缀全局发行物：四内置、四Git包、真实CLI与当前CT
  const receipt=JSON.parse(await fs.readFile(receiptArtifact.path,'utf8'));assert.equal(receipt.requestStatus,'success');assert.equal(receipt.lifecycle,'success');assert.ok(receipt.requestId);
  await fs.access(path.join(summary.resultDir,'junit.xml'));await fs.access(path.join(summary.resultDir,'report.html'));
  await fs.writeFile(path.join(evidence,'ctest-run.json'),JSON.stringify(report,null,2)+'\n');await fs.writeFile(path.join(evidence,'build-receipt.json'),JSON.stringify(receipt,null,2)+'\n');
- command('clean','--all');await assert.rejects(fs.access(exe));await assert.rejects(fs.access(firmware.path));
+ command('clean','--all');await assert.rejects(fs.access(exe));await assert.rejects(fs.access(firmware.path));await assert.rejects(fs.access(arm));await assert.rejects(fs.access(upgrade));
  await assert.rejects(fs.access(path.join(project,'package.json')));
- await fs.writeFile(path.join(evidence,'result.json'),JSON.stringify({status:'PASS',manifest:manifest.artifacts.map(({name,version,commit,sha256})=>({name,version,commit,sha256})),scratch,checks:['global private prefix','source bundle exact Git commits','cold project npm cache','all four builtins and commands','DTC real C/H/SV and no-op','bare Ninja','firmware owned final','pyOCD offline no device','Console lazy help','CTest actual CTP and current successful receipt','JSON/JUnit/HTML','clean ownership'],generated},null,2)+'\n');
+ await fs.writeFile(path.join(evidence,'result.json'),JSON.stringify({status:'PASS',manifest:manifest.artifacts.map(({name,version,commit,sha256})=>({name,version,commit,sha256})),scratch,checks:['global private prefix','source bundle exact Git commits','cold project npm cache','all four builtins and commands','DTC real C/H/SV and no-op','bare Ninja','firmware owned final','actual CortexM4 ELF and BIN to APP and LZ4 upgrade','pyOCD actual ELF and BIN offline no device','Console lazy help','CTest actual CTP and current successful receipt','JSON/JUnit/HTML','clean ownership'],generated},null,2)+'\n');
 });

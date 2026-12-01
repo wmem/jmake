@@ -19,7 +19,7 @@
 | G4-FW | cli已交付 / packages/jmake-firmware | feature/firmware c0f079b；黄金件/真实Boot C互通，作者12项 | 独立软件范围已通过，设备/其它生产版本E |
 | G4-TTY | cli已交付 / packages/jmake-console | feature/console 3ea9b6e；作者PTY16+Git消费1 | 独立软件范围已通过；真实UART E |
 | G4-PY | Main / packages/jmake-pyocd | main55585a6；Python23+Node5，实际pyOCD0.46.1隔离Installer和offline check | 独立软件范围已通过；真实探针E |
-| G4-CTEST | /root/graph / packages/jmake-ctest feature/jmake | COPY基线106f3f2来自旧cautest b9cce34；095d8bf及后续；原功能映射与真实CT2/3证据 | 完成完整迁移回归/分发手册，再交独立Reviewer |
+| G4-CTEST | /root/graph / packages/jmake-ctest feature/jmake | COPY基线106f3f2来自旧cautest b9cce34；9e3dbb9及最终收束；原功能映射与真实CT2/3证据、作者220全回归 | Reviewer独立CT1–7进行中，产品最终ref由graph提交后冻结 |
 | G5-PERF | /root/cli / .worktrees/performance g5/performance | 真实cmlib fc509b7 core组件快照18库实现+24原测试，固定Cautest runtime | 完成主五轮+补五轮，60构建/24目标83Case；e977be3已合b2faf79，待完整发行独立审阅 |
 | G4/G5-REVIEW | /root/review / .worktrees/review g1/review | 既有P1/P2/P3/P4各批均已分类归档 | FW/PY/TTY及新接缝83/83已合069fb7c；现CTest，随后完整发行 |
 | G5-EDITOR | /root/cli / .worktrees/editor g5/editor | 只读旧vs-xtpl，JS独立扩展不覆盖Lua | 四标签TextMate/JS补全格式诊断与VSIX，GUI未测单列 |

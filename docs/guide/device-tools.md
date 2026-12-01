@@ -12,7 +12,7 @@ export const firmware = {jobs: {release: {
 }}}
 ```
 
-输入app.bin须已有合法运行头。执行jmake install，然后jmake firmware release --json；jmake firmware inspect build/release/upgrade.bin --json读取分层CRC与格式信息。需要先编译时，工程Task先await ctx.build，再从成功结果取角色调用普通API；主动firmware命令不隐式触发Hook。
+输入app.bin须已有合法运行头。完整可复制的examples/firmware-pipeline从真实Cortex-M4交叉编译、公开objcopy Rule到运行头/升级包串成同一图，不需要设备。执行jmake install，然后jmake firmware release --json；jmake firmware inspect build/release/upgrade.bin --json读取分层CRC与格式信息。需要先编译时，工程Task先await ctx.build，再从成功结果取角色调用普通API；主动firmware命令不隐式触发Hook。
 
 通过await use('jmake-firmware')取得fillRunHeader/makeUpgrade/makeDiff/writeProduct/compressFile/diffFile/addHeader/inspect，以及对应runHeaderRule/upgradeRule/diffRule/productRule。文件API接(config,ctx)，使用Core受管输出与同一工程锁，生成规则输出应在buildRoot内并列全产物；失败不返回本请求成功角色。Rule启用preserveOnFailure，普通错误还原旧字节/模式/mtime；进程被杀时由下一次受管恢复完成，不能声称死进程同步运行finally。
 

@@ -83,3 +83,7 @@ Reviewer复现pyOCD同request_id但错误operation被flash接受（A），以及
 ## I021 · 2026-12-02 · 阶段门闭环与主仓集成
 
 G4 Reviewer锁FW c0f079b / TTY 3ea9b6e / PY55585a6，以24自设计+59作者例独立重跑共83/83、0skip放行软件范围；两A一B中均原例关闭，报告95dcd48已合069fb7c。物理设备/其它在役版本E仍BLOCKED。Main新增可复制手册工程2/2，主仓完整回归212/212、0skip、exit0（新增P5/P6测试此前由各独立批次验证，最终发行另整体验证）。原生runner以-Werror实际编译exit0，P6证据清册3/3；edoc先因四个非正文证据链接违反规范失败，改代码路径后validate/outline/build均exit0并保留初始失败。
+
+## I022 · 2026-12-02 · P6交叉联调夹具 · 实施选择
+
+examples/firmware-pipeline使用真实arm-none-eabi GCC生成Cortex-M4 ELF，公开objcopy文件Rule输出BIN，Firmware Rule填offset1024/capacity128运行头再生成LZ4升级包，完整统一图实际exit0，产物CRC/还原验证通过。测试EXAMPLE平台不声称在役板兼容，不接设备。最终发行夹具将直接消费该ELF/BIN做pyOCD离线范围校验，和DTC C/H/SV、原生CTest及四包Git安装同工程联调。首次Main冒烟有一次fixture跨命令环境变量未保持导致声明变化被正确拒绝，统一环境后通过；不记产品缺陷。
