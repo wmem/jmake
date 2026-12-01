@@ -1,10 +1,10 @@
 {% section id="jmake:home" title="Jmake 产品方案、使用与实施手册" %}
 
-{% directory-order items=["guide/","spec/","plan/"] /%}
+{% directory-order items=["guide/","spec/","plan/","development/"] /%}
 
 Jmake 面向需要把源码、生成文件、库与最终交付物放在同一张依赖图里管理的工程。用一个 jmake.js 声明 Target、Profile 和文件 Rule，由 Ninja 调度；安装依赖、运行测试、打开串口各有主动入口。普通工程用内置标准库，工程专用流程可写 Task，独立 Git 插件享有与内置模块相同的接口。
 
-**阅读状态（2026-12-01）**　这是整体方案评审稿。已批准的 Core 合同继续生效，用户本轮确认了四个内置模块、四个新 Git 项目和统一命令扩展方向。[最终产品决策](plan/decisions.md)记录本轮明确的语义调整；[Agent 编排方案](plan/agent-orchestration.md)仍供最后审核。[本次研究](plan/research.md)与[既有 P0](plan/evidence.md)记录实际验证；手册中的正式 CLI、API 和各阶段验收仍待实现。
+**开发状态（2026-12-01）**　用户已批准正式开发，当前会话作为唯一 Main，在 work 内完成本地 Git 基线并启动实现与独立审阅。Core 已有正式 CLI、Ninja 和原生受管执行器，P1 正在关闭独立验证发现的缺陷；整体产品尚未签收。[实现接口与阶段记录](development/index.mdoc)区分实际结果和剩余工作。产品范围以[最终决策](plan/decisions.md)为准。
 
 | 阅读目的 | 路线 |
 | --- | --- |

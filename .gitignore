@@ -6,3 +6,4 @@ packages/
 evidence/**/scratch/
 *.tgz
 .cache/
+evidence/g1-review/runs/

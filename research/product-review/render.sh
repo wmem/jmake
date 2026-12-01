@@ -4,7 +4,7 @@ set -eu
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 mkdir -p "$d/docs"
-cp -R docs/guide docs/spec docs/plan docs/index.mdoc docs/edoc.config.js "$d/docs/"
+cp -R docs/guide docs/spec docs/plan docs/development docs/index.mdoc docs/edoc.config.js "$d/docs/"
 (
   cd "$d"
   export EDOC_WORKERS=2
