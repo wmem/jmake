@@ -44,6 +44,7 @@ export async function execute(program:string,args:string[]=[],options:ExecOption
   const cleanup=()=>{if(timer)clearTimeout(timer);options.signal?.removeEventListener('abort',abort)};
   child.on('error',error=>{cleanup();reject(new Error(`Cannot execute ${program} in ${options.cwd??process.cwd()}: ${error.message}`,{cause:error}))});
   child.on('close',(code,signal)=>{
+   if(options.signal?.aborted)kill('SIGKILL');
    cleanup();const result={code:code??(signal==='SIGINT'?130:1),stdout,stderr};
    if(options.signal?.aborted) {reject(options.signal.reason??new Error('Execution cancelled'));return}
    if(result.code!==0&&!options.allowFailure)reject(new Error(`${program} exited ${result.code} in ${options.cwd??process.cwd()}${stderr?`: ${stderr.trim()}`:''}`));else resolve(result);

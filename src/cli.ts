@@ -5,7 +5,7 @@ import {CORE_COMMANDS,collectCommands,commandHelp,coreOptions,parseOptions} from
 import {Registry} from './core/registry.js';
 import {ModuleManager} from './core/modules.js';
 import {Lifecycle} from './core/lifecycle.js';
-import {prepareGraph,cleanGraph} from './core/graph.js';
+import {prepareGraph,cleanGraph,validateGraph} from './core/graph.js';
 import {withProjectLock} from './core/lock.js';
 import {BuildError} from './core/types.js';
 
@@ -77,15 +77,16 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
    if(queries.length>1)throw new Error('--list, --show, --plan, and --generate are mutually exclusive');
    if(options.output&&!options.generate)throw new Error('--output requires --generate');
    if(options.list) {
-    if(refs.length)throw new Error('build --list does not accept target arguments');
-    const data=[...registry.targets].map(([name,spec])=>({name,default:spec.default!==false,defaultProfile:spec.defaultProfile??null,profiles:Object.keys(spec.profiles??{})}));
+    if(refs.length)await registry.select(refs);
+    const names=refs.length?new Set(refs.map(ref=>ref.split(':')[0])):undefined;
+    const data=[...registry.targets].filter(([name])=>!names||names.has(name)).map(([name,spec])=>({name,default:spec.default!==false,defaultProfile:spec.defaultProfile??null,profiles:Object.keys(spec.profiles??{})}));
     print(options.json?data:data.map(target=>`${target.name}${target.defaultProfile?`:${target.defaultProfile}`:''}`).join('\n'));return 0;
    }
    if(queries.length) {
     const instances=await registry.select(refs);
-    if(options.show) {print(options.json?instances:JSON.stringify(instances,null,2));return 0}
     const plan=await registry.resolve(instances);
-    if(options.plan) {print(options.json?plan:JSON.stringify(plan,null,2));return 0}
+    if(options.show) {print(options.json?instances:JSON.stringify(instances,null,2));return 0}
+    if(options.plan) {await validateGraph(plan);print(options.json?plan:JSON.stringify(plan,null,2));return 0}
     const ninjaFile=await withProjectLock(project.projectDir,async()=>{
      const graph=await prepareGraph(plan,{jobs:options.jobs,signal:controller.signal});
      if(!options.output)return graph.ninjaFile;
@@ -111,7 +112,7 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
   if(command==='help') {if(tail.length!==1)throw new Error('help accepts one command name');command=tail[0];tail=['--help']}
   const selected=commands.get(command);
   if(!selected)throw new Error(`Unknown command ${command} in ${project.filename}. Use help or install --list to inspect available modules.`);
-  if(wantsHelp(tail)) {print(commandHelp(command,selected.spec));return 0}
+  if(wantsHelp(tail)) {print(commandHelp(command,selected.spec,{json:{type:'boolean',description:'Write a JSON result'},...selected.spec.options}));return 0}
   const parsed=parseOptions(tail,{json:{type:'boolean'},...selected.spec.options});
   const context=lifecycle.context(selected.source.startsWith('Task')?'task':'command',undefined,parsed.options,parsed.args);
   const result=await selected.spec.run(context,selected.spec.configKey===undefined?undefined:project.exports[selected.spec.configKey]);

@@ -66,11 +66,12 @@ test('queries emit parseable JSON without Hook or file execution; P preserves pr
  for(const query of ['--list','--show','--plan','--generate']) {
   const result=successful(await run(dir,['build',query,'--json','-j2']));JSON.parse(result.stdout);assert.match(result.stderr,/configuration log/);
   await assert.rejects(fs.access(path.join(dir,'events')));await assert.rejects(fs.access(path.join(dir,'build/pair/base/out')));
+  if(query!=='--generate') {await assert.rejects(fs.access(path.join(dir,'build')));await assert.rejects(fs.access(path.join(dir,'.jmake-lock')))}
  }
  assert.match((await run(dir,['build','--plan','--show','--json','-j2'])).stderr,/mutually exclusive/);
  const where=JSON.parse(successful(await run(dir,['where','--json'])).stdout);
  // A Task declares --json only when it wishes to consume it; here it is passed as a command output mode.
- assert.equal(where.project,dir);assert.equal(where.cwd,root);
+ assert.equal(where.project,dir);assert.equal(where.cwd,path.resolve(root));
 });
 
 test('Task option parsing and -- passthrough share command parsing and help',async()=>{
@@ -103,4 +104,93 @@ test('prepared direct plugin command dispatch, config forwarding, and Task confl
  const result=successful(await run(dir,['report','--name=hello','--json','argument']));assert.deepEqual(JSON.parse(result.stdout),{name:'hello',config:{value:42},args:['argument']});
  await fs.writeFile(path.join(dir,'jmake.js'),`export const install={modules:{'plugin-one':'file:./plugin-one'}};export default ({task})=>task('report',()=>{throw new Error('handler ran')});`);
  const conflict=await run(dir,['report']);assert.notEqual(conflict.code,0);assert.match(conflict.stderr,/plugin-one/);assert.match(conflict.stderr,/Task/);assert.doesNotMatch(conflict.stderr,/handler ran/);
+});
+
+test('after failure preserves successful files, blocks dependent lifecycle, and retains independent result',async()=>{
+ const dir=await fixture(`import fs from 'node:fs';
+ const mark=(ctx,event)=>fs.appendFileSync(ctx.paths.projectDir+'/events',event+'\\n');
+ export const afterBuild=ctx=>mark(ctx,'project.after');
+ export default ({target})=>{
+  const declare=(name,extra={})=>target(name,{outputs:['build/'+name],artifacts:{primary:'build/'+name},rules:[{outputs:['build/'+name],command:[process.execPath,'-e',"require('fs').mkdirSync('build',{recursive:true});require('fs').writeFileSync('build/"+name+"','ok')"]}],...extra});
+  declare('dependency',{after:()=>{throw new Error('after failed')}});
+  declare('consumer',{deps:['dependency'],after:ctx=>mark(ctx,'consumer.after')});
+  declare('independent',{after:ctx=>mark(ctx,'independent.after')});
+ };`);
+ const failed=await run(dir,['build','--json','-j2']);assert.equal(failed.code,1,JSON.stringify(failed));
+ const result=JSON.parse(failed.stdout);assert.equal(result.status,'failed');
+ const states=Object.fromEntries(result.instances.map(instance=>[instance.name,instance]));
+ assert.equal(states.dependency.files,'success');assert.equal(states.dependency.lifecycle,'failed');assert.deepEqual(states.dependency.artifacts,{});
+ assert.equal(states.consumer.files,'success');assert.equal(states.consumer.lifecycle,'blocked');assert.deepEqual(states.consumer.artifacts,{});
+ assert.equal(states.independent.files,'success');assert.equal(states.independent.lifecycle,'success');assert.equal(states.independent.artifacts.primary,path.join(dir,'build/independent'));
+ assert.equal(await fs.readFile(path.join(dir,'events'),'utf8'),'independent.after\n');
+});
+
+test('before failure runs no file graph and Hook recursive build rejects instead of deadlocking',async()=>{
+ const dir=await fixture(`export const beforeBuild=ctx=>ctx.build();export default ({target})=>target('one',{outputs:['build/one'],rules:[{outputs:['build/one'],command:['touch','build/one']}]});`);
+ const result=await run(dir,['build','--json','-j2']);assert.equal(result.code,1);assert.match(result.stderr,/ctx.build is not allowed during beforeBuild/);
+ assert.equal(JSON.parse(result.stdout).status,'failed');await assert.rejects(fs.access(path.join(dir,'build/one')));
+});
+
+test('SIGINT reaches ctx.exec child and the formal CLI returns 130',async()=>{
+ const dir=await fixture(`export default ({task})=>task('wait',ctx=>ctx.exec(process.execPath,['-e',"require('fs').writeFileSync('child.pid',String(process.pid));setTimeout(()=>require('fs').writeFileSync('late-output','bad'),10000)"]));`);
+ let child;
+ const completion=run(dir,['wait','--json'],{child:process=>{child=process}});
+ let childPID;
+ for(let i=0;i<250;i++) {try {childPID=Number(await fs.readFile(path.join(dir,'child.pid'),'utf8'));break}catch{await new Promise(resolve=>setTimeout(resolve,20))}}
+ assert.ok(childPID,'child did not start');child.kill('SIGINT');
+ const result=await completion;assert.equal(result.code,130,JSON.stringify(result));assert.equal(JSON.parse(result.stdout).status,'cancelled');
+ assert.throws(()=>process.kill(childPID,0),error=>error.code==='ESRCH');await assert.rejects(fs.access(path.join(dir,'late-output')));
+});
+
+test('exported bare Ninja executes in another cwd without JavaScript Hook',async()=>{
+ const dir=await fixture(graphProject),external=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-bare-'));
+ const ninjaFile=path.join(external,'export.ninja');
+ successful(await run(dir,['build','pair','--generate','--json','--output',ninjaFile,'-j2']));
+ const result=await new Promise((resolve,reject)=>{
+  const process=spawn('ninja',['-f',ninjaFile,'-j2'],{cwd:external});let stdout='',stderr='';
+  process.stdout.on('data',data=>stdout+=data);process.stderr.on('data',data=>stderr+=data);
+  process.on('error',reject);process.on('close',code=>resolve({code,stdout,stderr}));
+ });
+ successful(result);assert.equal(await fs.readFile(path.join(dir,'build/pair/base/out'),'utf8'),'ok');await assert.rejects(fs.access(path.join(dir,'events')));
+});
+
+test('SIGINT of an active build yields a cancelled BuildResult and stops its writer',async()=>{
+ const dir=await fixture(`export default ({target})=>target('slow',{outputs:['build/slow'],rules:[{outputs:['build/slow'],command:[process.execPath,'-e',"require('fs').writeFileSync('writer.pid',String(process.pid));setTimeout(()=>require('fs').writeFileSync('build/slow','late'),10000)"]}]});`);
+ let child;
+ const completion=run(dir,['build','slow','--json','-j2'],{child:process=>{child=process}});
+ let writerPID;
+ for(let i=0;i<250;i++) {try {writerPID=Number(await fs.readFile(path.join(dir,'writer.pid'),'utf8'));break}catch{await new Promise(resolve=>setTimeout(resolve,20))}}
+ assert.ok(writerPID,'build writer did not start');child.kill('SIGINT');
+ const result=await completion;assert.equal(result.code,130,JSON.stringify(result));
+ const request=JSON.parse(result.stdout);assert.equal(request.status,'cancelled');assert.equal(request.instances[0].lifecycle,'not-started');assert.deepEqual(request.instances[0].artifacts,{});
+ assert.throws(()=>process.kill(writerPID,0),error=>error.code==='ESRCH');await assert.rejects(fs.access(path.join(dir,'build/slow')));
+});
+
+test('Hook managed graphs reuse the project lock without recursive lifecycle or active-edge recovery',async()=>{
+ const dir=await fixture(`import fs from 'node:fs';
+ const generate=(ctx,file)=>ctx.managed([{outputs:['build/'+file],command:[process.execPath,'-e',"require('fs').mkdirSync('build',{recursive:true});require('fs').writeFileSync('build/"+file+"','ok')"]}],{jobs:2,owner:'helper-'+file});
+ export const beforeBuild=ctx=>generate(ctx,'seed');
+ export default ({target})=>{
+  target('one',{outputs:['build/one'],rules:[{inputs:['build/seed'],outputs:['build/one'],command:['cp','build/seed','build/one']}],after:ctx=>generate(ctx,'annotation')});
+  target('slow',{outputs:['build/slow'],rules:[{outputs:['build/slow'],command:[process.execPath,'-e',"setTimeout(()=>require('fs').writeFileSync('build/slow','safe'),150)"]}]});
+ };`);
+ const result=successful(await run(dir,['build','--json','-j2']));assert.equal(JSON.parse(result.stdout).status,'success');
+ assert.equal(await fs.readFile(path.join(dir,'build/one'),'utf8'),'ok');assert.equal(await fs.readFile(path.join(dir,'build/annotation'),'utf8'),'ok');assert.equal(await fs.readFile(path.join(dir,'build/slow'),'utf8'),'safe');
+});
+
+test('unconfirmed outputs are recovered before the next beforeBuild scan',async()=>{
+ const dir=await fixture(`import fs from 'node:fs';
+ export const beforeBuild=ctx=>{if(fs.existsSync(ctx.paths.projectDir+'/build/a'))throw new Error('stale output reached beforeBuild')};
+ export default ({target})=>target('pair',{outputs:['build/a','build/b'],rules:[{outputs:['build/a','build/b'],command:[process.execPath,'-e',"require('fs').mkdirSync('build',{recursive:true});require('fs').writeFileSync('build/a','ok');"+(fs.existsSync(new URL('./omit',import.meta.url))?'':"require('fs').writeFileSync('build/b','ok')")]}]});`);
+ await fs.writeFile(path.join(dir,'omit'),'');
+ const first=await run(dir,['build','--json','-j2']);assert.equal(first.code,1,JSON.stringify(first));assert.equal(await fs.readFile(path.join(dir,'build/a'),'utf8'),'ok');
+ await fs.rm(path.join(dir,'omit'));
+ const second=successful(await run(dir,['build','--json','-j2']));assert.equal(JSON.parse(second.stdout).status,'success');assert.equal(await fs.readFile(path.join(dir,'build/b'),'utf8'),'ok');
+});
+
+test('plan validates missing inputs without preparing them; build prepares before resolve',async()=>{
+ const dir=await fixture(`import fs from 'node:fs';export const beforeBuild=ctx=>fs.writeFileSync(ctx.paths.projectDir+'/source','ready');export default ({target})=>target('one',{outputs:['build/one'],rules:[{inputs:['source'],outputs:['build/one'],command:['cp','source','build/one']}]});`);
+ const query=await run(dir,['build','one','--plan','--json','-j2']);assert.equal(query.code,1);assert.match(query.stderr,/Missing regular input.*source/);assert.equal(JSON.parse(query.stdout).status,'failed');
+ await assert.rejects(fs.access(path.join(dir,'source')));await assert.rejects(fs.access(path.join(dir,'build')));await assert.rejects(fs.access(path.join(dir,'.jmake-lock')));
+ successful(await run(dir,['build','one','--json','-j2']));assert.equal(await fs.readFile(path.join(dir,'build/one'),'utf8'),'ready');
 });

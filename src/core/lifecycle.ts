@@ -1,7 +1,6 @@
 import {randomUUID} from 'node:crypto';
-import path from 'node:path';
 import {createContext} from './context.js';
-import {prepareGraph,runGraph} from './graph.js';
+import {prepareGraph,runGraph,recoverGraph} from './graph.js';
 import {withProjectLock} from './lock.js';
 import {BuildError} from './types.js';
 import type {BuildOptions,BuildResult,Context,GraphResult,Instance,InstanceResult,Plan,Ref,Rule} from './types.js';
@@ -51,7 +50,7 @@ export class Lifecycle {
     let instances:Instance[]=[],phase='selection',active:InstanceResult|undefined;
     const states=new Map<string,InstanceResult>();
     try {
-     signal.throwIfAborted();instances=await this.registry.select(refs);
+     signal.throwIfAborted();phase='recovery';await recoverGraph(this.projectDir,this.registry.buildRoot);phase='selection';instances=await this.registry.select(refs);
      for(const instance of instances) {const state:InstanceResult={key:instance.key,name:instance.name,profile:instance.profile,files:'unknown',lifecycle:'not-started',artifacts:{}};states.set(instance.key,state);result.instances.push(state)}
      phase='beforeBuild';await this.hook(this.exports.beforeBuild,this.context(phase));
      for(const instance of instances) {signal.throwIfAborted();phase=`before ${instance.key}`;active=states.get(instance.key);await this.hook(instance.spec.before,this.context('before',instance));active=undefined}
