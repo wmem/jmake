@@ -6,12 +6,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Plan, Rule, GraphOptions, PreparedGraph, GraphResult, EdgeResult } from './types.js';
 import { withProjectLock, runLockedCommand, runnerPath, abortError, waitForLockedCommandIdle } from './lock.js';
 
-type Edge={id:string; rule:Rule; inputs:string[]; outputs:string[]; orderOnly:string[]; depfile:string; command:string[]; cwd:string; spec:string; dependencies:string[]};
+type Edge={id:string; rule:Rule; inputs:string[]; outputs:string[]; orderOnly:string[]; depfile:string; command:string[]; cwd:string; spec:string; generation:string; dependencies:string[]};
 type Owned={version:1; projectDir:string; buildRoot:string; outputs:Record<string,string[]>};
 type Graph=PreparedGraph & {edges:Edge[]; ownerFile:string; root:string};
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,24);
 const exists=async(p:string)=>{try {await access(p);return true;}catch{return false;}};
 const inside=(root:string,p:string)=>p.startsWith(root+path.sep);
+const POLICY_SENTINEL='@jmake-edge-policy-v1';
 const ninja=(s:string)=>s.replaceAll('$',()=> '$$').replaceAll(' ','$ ').replaceAll(':','$:');
 const shell=(s:string)=>"'"+s.replaceAll("'","'\\''")+"'";
 const commandLine=(args:string[])=>args.map(shell).join(' ').replaceAll('$',()=> '$$');
@@ -22,23 +23,45 @@ async function noAliases(p:string) {
  for(const name of p.slice(part.length).split(path.sep)) {part=path.join(part,name);try {if((await lstat(part)).isSymbolicLink()) throw Error(`Symbolic-link path is not managed: ${part}`);}catch(e:any){if(e.code==='ENOENT') return;throw e;}}
 }
 async function safeOutput(root:string,state:string,p:string) {
- if(!inside(root,p)||p===state||inside(state,p)) throw Error(`Output outside managed build root: ${p}`);
+ if(!path.isAbsolute(p)||path.normalize(p)!==p||!inside(root,p)||p===state||inside(state,p)) throw Error(`Output outside managed build root: ${p}`);
  await noAliases(p);const st=await lstat(p).catch(()=>undefined);if(st&&!st.isFile()) throw Error(`Output must be a regular file: ${p}`);
 }
 async function ownership(file:string,projectDir:string,buildRoot:string):Promise<Owned> {
  try {const data=JSON.parse(await readFile(file,'utf8'));if(data.version!==1||data.projectDir!==projectDir||data.buildRoot!==buildRoot) throw Error('Ownership root mismatch');return data;}
  catch(e:any) {if(e.code==='ENOENT') return {version:1,projectDir,buildRoot,outputs:{}};throw e;}
 }
-async function recover(state:string,root:string) {
- const dir=path.join(state,'pending');await mkdir(dir,{recursive:true});
+async function invalidate(state:string,id:string,outputs:string[]) {
+ const dir=path.join(state,'invalidated');await noAliases(dir);await mkdir(dir,{recursive:true});
+ const file=path.join(dir,id);await noAliases(file);const old=(await readFile(file,'utf8').catch(e=>{if(e.code==='ENOENT')return '0';throw e;})).trim();
+ if(!/^\d+$/.test(old)) throw Error(`Invalid generation for edge ${id}`);
+ await atomic(file,String(BigInt(old)+1n)+'\n');
+ // Previously exported immutable graphs must also retry a restored old/future mtime.
+ // Remove only this output group's Ninja command receipts, preserving independent edges.
+ const log=path.join(state,'.ninja_log');await noAliases(log);
+ const previous=await readFile(log,'utf8').catch(e=>{if(e.code==='ENOENT')return undefined;throw e;});
+ if(previous!==undefined) {const names=new Set(outputs);const filtered=previous.split('\n').filter(line=>!names.has(line.split('\t')[3])).join('\n');if(filtered!==previous) await atomic(log,filtered);}
+}
+async function recover(state:string,root:string):Promise<Set<string>> {
+ const changed=new Set<string>(),dir=path.join(state,'pending');await noAliases(dir);await mkdir(dir,{recursive:true});
  for(const id of await readdir(dir)) {
   if(!/^[a-f0-9]{24}$/.test(id)) throw Error(`Invalid pending record ${id}`);
-  const fields=(await readFile(path.join(dir,id),'utf8')).split('\0');const n=Number(fields[0]);
+  const pending=path.join(dir,id),backup=path.join(state,'backups',id);await noAliases(pending);await noAliases(backup);
+  const fields=(await readFile(pending,'utf8')).split('\0');const n=Number(fields[0]);
   if(!Number.isInteger(n)||n<1||n>fields.length-2) throw Error(`Invalid pending outputs ${id}`);
-  const outputs=fields.slice(1,n+1); const depfile=fields[n+1];if(depfile) outputs.push(depfile);
-  for(const output of outputs) {await safeOutput(root,state,output);await rm(output,{force:true});}
-  await rm(path.join(state,'confirmed',id),{force:true});await rm(path.join(dir,id));
+  const outputs=fields.slice(1,n+1),depfile=fields[n+1],envCount=Number(fields[n+3]),policyIndex=n+4+envCount;
+  const preserve=Number.isInteger(envCount)&&envCount>=0&&fields[policyIndex]===POLICY_SENTINEL&&fields[policyIndex+1]==='preserve';
+  for(const output of [...outputs,...(depfile?[depfile]:[])]) await safeOutput(root,state,output);
+  if(preserve) {
+   const code=await runLockedCommand([runnerPath,'--restore',state,pending,id,root]);
+   if(code!==0) throw Error(`Cannot restore protected output group ${id} (exit ${code})`);
+  }else for(const output of outputs) await rm(output,{force:true});
+  if(depfile&&!outputs.includes(depfile)) await rm(depfile,{force:true});
+  await invalidate(state,id,outputs);changed.add(id);
+  await rm(path.join(state,'confirmed',id),{force:true});await rm(pending);
+  // Backups remain intact until pending is gone, so interrupted restoration is repeatable.
+  await noAliases(backup);await rm(backup,{force:true,recursive:true});
  }
+ return changed;
 }
 function pathOf(project:string,p:string) {const result=legal(path.resolve(project,legal(p)));if(/[|\t]/.test(result)) throw Error(`Unsupported Ninja path: ${result}`);return result;}
 async function toolIdentity(command:string,cwd:string,env:Record<string,string>) {
@@ -52,13 +75,14 @@ async function inspectGraph(plan:Plan) {
   await noAliases(root);await noAliases(state);
   const producer=new Map<string,Edge>();const all:Edge[]=[];
   for(const rule of plan.rules) {
+   if(rule.preserveOnFailure!==undefined&&typeof rule.preserveOnFailure!=='boolean') throw Error('preserveOnFailure must be boolean');
    if(!rule.outputs?.length||!rule.command?.length||rule.command.some(s=>typeof s!=='string'||s.includes('\0'))) throw Error('Rule requires outputs and a nonempty argv');
    const outputs=rule.outputs.map(p=>pathOf(project,p));
    if(new Set(outputs).size!==outputs.length) throw Error(`Duplicate output in rule: ${outputs[0]}`);
    for(const output of outputs) await safeOutput(root,state,output);
    const cwd=pathOf(project,rule.cwd??project);if(!(await stat(cwd)).isDirectory()) throw Error(`Invalid cwd ${cwd}`);
    const tool=await toolIdentity(rule.command[0],cwd,rule.env??{});
-   const edge:Edge={id:digest([...outputs].sort()),rule,outputs,inputs:(rule.inputs??[]).map(p=>pathOf(project,p)),orderOnly:(rule.orderOnly??[]).map(p=>pathOf(project,p)),depfile:rule.depfile?pathOf(project,rule.depfile):'',command:[tool,...rule.command.slice(1)],cwd,spec:'',dependencies:[]};
+   const edge:Edge={id:digest([...outputs].sort()),rule,outputs,inputs:(rule.inputs??[]).map(p=>pathOf(project,p)),orderOnly:(rule.orderOnly??[]).map(p=>pathOf(project,p)),depfile:rule.depfile?pathOf(project,rule.depfile):'',command:[tool,...rule.command.slice(1)],cwd,spec:'',generation:'',dependencies:[]};
    if(edge.depfile) await safeOutput(root,state,edge.depfile);
    for(const output of outputs) {if(producer.has(output)) throw Error(`Duplicate producer: ${output}`);producer.set(output,edge);}all.push(edge);
   }
@@ -113,7 +137,7 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
   await waitForLockedCommandIdle();
   const project=await realpath(plan.projectDir),root=pathOf(project,plan.buildRoot),state=path.join(root,'.jmake');
   await noAliases(root);await mkdir(state,{recursive:true});await noAliases(state);
-  for(const dir of ['pending','confirmed','spec','requests']) await mkdir(path.join(state,dir),{recursive:true});
+  for(const dir of ['pending','confirmed','spec','requests','backups','invalidated']) await mkdir(path.join(state,dir),{recursive:true});
   await recover(state,root);await rm(path.join(state,'cancel'),{force:true});
   const {producer,edges,goals,pools}=await inspectGraph(plan);
   const ownerFile=path.join(state,'ownership.json'),owners=await ownership(ownerFile,project,root);
@@ -132,7 +156,9 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
   for(const edge of edges) {
    for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]) await mkdir(path.dirname(output),{recursive:true});
    const env=Object.entries(edge.rule.env??{}).map(([k,v])=>{if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)||v.includes('\0')) throw Error(`Invalid environment ${k}`);return k+'='+v;});
-   const fields=[String(edge.outputs.length),...edge.outputs,edge.depfile,edge.cwd,String(env.length),...env,...edge.command];
+   const generationFile=path.join(state,'invalidated',edge.id);await noAliases(generationFile);if(!await exists(generationFile)) await atomic(generationFile,'0\n');
+   const generation=(await readFile(generationFile,'utf8')).trim();edge.generation=generation;if(!/^\d+$/.test(generation))throw Error(`Invalid generation for edge ${edge.id}`);
+   const fields=[String(edge.outputs.length),...edge.outputs,edge.depfile,edge.cwd,String(env.length),...env,POLICY_SENTINEL,edge.rule.preserveOnFailure?'preserve':'discard',generation,...edge.command];
    // The ordinary input list belongs to this edge's command identity even when argv omits it.
    const identity=digest({fields,inputs:edge.inputs});edge.spec=path.join(state,'spec',edge.id+'-'+identity);
    if(!await exists(edge.spec)) await atomic(edge.spec,fields.join('\0')+'\0');
@@ -142,7 +168,7 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
    if(edge.depfile) lines.push('  deps = msvc',`  msvc_deps_prefix = JMAKE_DEP_${edge.id}:`);
    if(edge.rule.restat) lines.push('  restat = 1');
    const pool=edge.rule.pool;if(pool) {const poolName=typeof pool==='string'?pool:pool.name;if(poolName!=='console'&&!pools.has(poolName)) throw Error(`Unknown pool ${poolName}`);lines.push('  pool = '+poolName);}
-   lines.push(`build ${edge.outputs.map(ninja).join(' ')}: ${name}${edge.inputs.length?' '+edge.inputs.map(ninja).join(' '):''} | ${ninja(edge.command[0])}${edge.rule.always?' __jmake_always':''}${edge.orderOnly.length?' || '+edge.orderOnly.map(ninja).join(' '):''}`,'');
+   lines.push(`build ${edge.outputs.map(ninja).join(' ')}: ${name}${edge.inputs.length?' '+edge.inputs.map(ninja).join(' '):''} | ${ninja(edge.command[0])} ${ninja(generationFile)}${edge.rule.always?' __jmake_always':''}${edge.orderOnly.length?' || '+edge.orderOnly.map(ninja).join(' '):''}`,'');
   }
   if(goals.length) lines.push('default '+goals.map(ninja).join(' '));
   const ninjaFile=path.join(state,'build-'+digest(lines)+'.ninja');await atomic(ninjaFile,lines.join('\n')+'\n');
@@ -152,9 +178,11 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
 
 export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):Promise<GraphResult> {
  return withProjectLock<GraphResult>(prepared.plan.projectDir,async()=>{
-  const graph=prepared as Graph,plan=graph.plan,state=graph.stateDir;
+  let graph=prepared as Graph;const state=graph.stateDir;
   await waitForLockedCommandIdle();
-  await recover(state,graph.root);await rm(path.join(state,'cancel'),{force:true});
+  const recovered=await recover(state,graph.root);
+  if(recovered.size||(await Promise.all(graph.edges.map(async edge=>(await readFile(path.join(state,'invalidated',edge.id),'utf8')).trim()!==edge.generation))).some(Boolean)) graph=await prepareGraph(graph.plan,options) as Graph;
+  const plan=graph.plan;await rm(path.join(state,'cancel'),{force:true});
   const request=path.join(state,'requests',randomUUID());await mkdir(request,{recursive:true});
   const markers=new Map(plan.instances.map((instance,i)=>[instance.key,path.join(request,'files-'+i)]));
   const instances:NonNullable<GraphResult['instances']>=Object.fromEntries(plan.instances.map(i=>[i.key,{files:'unknown',lifecycle:'not-started'}]));

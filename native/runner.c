@@ -14,6 +14,7 @@
 #include <string.h>
 #include <limits.h>
 #include <time.h>
+#include <dirent.h>
 
 /* One installed binary: per-action argv runner and request lock/subreaper.
  * Specs are NUL-delimited, immutable, private files; no shell decoding occurs. */
@@ -101,8 +102,82 @@ static int safe_parent(const char *p) {
   *c='/'; }
  return 1;
 }
+#define POLICY_SENTINEL "@jmake-edge-policy-v1"
+static int valid_id(const char *id) {return strlen(id)==24&&strspn(id,"0123456789abcdef")==24;}
+static int managed_path(const char *root,const char *state,const char *file) {
+ size_t n=strlen(root),m=strlen(state);if(file[0]!='/'||strncmp(root,file,n)||file[n]!='/'||(!strncmp(state,file,m)&&(file[m]=='/'||!file[m]))) return 0;
+ const char *part=file+1;while(*part) {const char *end=strchr(part,'/');size_t len=end?(size_t)(end-part):strlen(part);if(!len||(len==1&&part[0]=='.')||(len==2&&!strncmp(part,"..",2)))return 0;if(!end)break;part=end+1;}return 1;
+}
+static int state_root(const char *state,char *root) {
+ size_t n=strlen(state);if(n<8||n>=PATH_MAX||strcmp(state+n-7,"/.jmake"))return 0;memcpy(root,state,n-7);root[n-7]=0;return root[0]=='/';
+}
+static int remove_tree(const char *file) {
+ struct stat st;if(lstat(file,&st))return errno==ENOENT;
+ if(!S_ISDIR(st.st_mode))return unlink(file)==0;
+ DIR *dir=opendir(file);if(!dir)return 0;struct dirent *entry;int ok=1;
+ while((entry=readdir(dir))) {if(!strcmp(entry->d_name,".")||!strcmp(entry->d_name,".."))continue;char member[PATH_MAX];if(snprintf(member,sizeof member,"%s/%s",file,entry->d_name)>=(int)sizeof member||!remove_tree(member)){ok=0;break;}}
+ closedir(dir);return ok&&rmdir(file)==0;
+}
+static int copy_regular(const char *source,const char *dest) {
+ int from=open(source,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);if(from<0)return 0;struct stat st;
+ if(fstat(from,&st)||!S_ISREG(st.st_mode)){close(from);return 0;}
+ int to=open(dest,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);if(to<0){close(from);return 0;}
+ char bytes[65536];int ok=1;ssize_t count;
+ while((count=read(from,bytes,sizeof bytes))) {if(count<0){if(errno==EINTR)continue;ok=0;break;}ssize_t written=0;while(written<count){ssize_t n=write(to,bytes+written,(size_t)(count-written));if(n<0&&errno==EINTR)continue;if(n<=0){ok=0;break;}written+=n;}if(!ok)break;}
+ struct timespec times[2]={st.st_atim,st.st_mtim};if(ok&&(fchmod(to,st.st_mode&07777)||futimens(to,times)))ok=0;
+ if(close(from))ok=0;
+ if(close(to))ok=0;
+ return ok;
+}
+static int temporary_path(char *temp,size_t size,const char *output,const char *id) {return snprintf(temp,size,"%s.jmake-restore-%s",output,id)<(int)size;}
+static int backup_prepare(const char *backup,const char *id,int n,char **outputs) {
+ if(mkdir(backup,0700))return 0;
+ for(int i=0;i<n;i++) {char file[PATH_MAX],temp[PATH_MAX];struct stat st;
+  if(!temporary_path(temp,sizeof temp,outputs[i],id)||!lstat(temp,&st)||errno!=ENOENT)return 0;
+  if(!lstat(outputs[i],&st)) {if(!S_ISREG(st.st_mode)||snprintf(file,sizeof file,"%s/%d",backup,i)>=(int)sizeof file||!copy_regular(outputs[i],file))return 0;}
+  else {if(errno!=ENOENT||snprintf(file,sizeof file,"%s/absent.%d",backup,i)>=(int)sizeof file)return 0;int fd=open(file,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);if(fd<0)return 0;if(close(fd))return 0;}
+ }
+ char temp[PATH_MAX],ready[PATH_MAX];if(snprintf(temp,sizeof temp,"%s/ready.tmp",backup)>=(int)sizeof temp||snprintf(ready,sizeof ready,"%s/ready",backup)>=(int)sizeof ready)return 0;
+ FILE *f=fopen(temp,"wx");if(!f)return 0;int ok=fprintf(f,"JMAKE_BACKUP_V1 %d\n",n)>0;if(fclose(f))ok=0;return ok&&rename(temp,ready)==0;
+}
+static int ensure_parent(const char *file) {
+ char name[PATH_MAX];if(strlen(file)>=sizeof name)return 0;strcpy(name,file);
+ for(char *part=name+1;*part;part++)if(*part=='/') {*part=0;struct stat st;if(lstat(name,&st)){if(errno!=ENOENT||mkdir(name,0777))return 0;if(lstat(name,&st))return 0;}if(!S_ISDIR(st.st_mode))return 0;*part='/';}
+ return 1;
+}
+static int safe_existing_parents(const char *file) {
+ char name[PATH_MAX];if(strlen(file)>=sizeof name)return 0;strcpy(name,file);
+ for(char *part=name+1;*part;part++)if(*part=='/') {*part=0;struct stat st;if(lstat(name,&st))return errno==ENOENT;if(!S_ISDIR(st.st_mode))return 0;*part='/';}
+ return 1;
+}
+static int restore_outputs(const char *state,const char *id,const char *root,int n,char **outputs) {
+ char backup[PATH_MAX],ready[PATH_MAX];if(snprintf(backup,sizeof backup,"%s/backups/%s",state,id)>=(int)sizeof backup||snprintf(ready,sizeof ready,"%s/ready",backup)>=(int)sizeof ready)return 0;
+ if(!safe_existing_parents(ready))return 0;
+ struct stat st;if(lstat(ready,&st))return errno==ENOENT; /* No committed backup means the writer never started. */
+ if(!S_ISREG(st.st_mode)||!safe_parent(ready))return 0;
+ FILE *f=fopen(ready,"r");int saved=0;if(!f)return 0;int ok=fscanf(f,"JMAKE_BACKUP_V1 %d",&saved)==1&&saved==n;fclose(f);if(!ok)return 0;
+ /* Check the complete group and every destination before the first mutation. */
+ for(int i=0;i<n;i++) {char file[PATH_MAX],absent[PATH_MAX];if(!managed_path(root,state,outputs[i])||!ensure_parent(outputs[i]))return 0;
+  if(lstat(outputs[i],&st)){if(errno!=ENOENT)return 0;}else if(!S_ISREG(st.st_mode))return 0;
+  if(snprintf(file,sizeof file,"%s/%d",backup,i)>=(int)sizeof file||snprintf(absent,sizeof absent,"%s/absent.%d",backup,i)>=(int)sizeof absent)return 0;
+  int present=regular(file),missing=regular(absent);if(present==missing)return 0;
+ }
+ for(int i=0;i<n;i++) {char file[PATH_MAX],temp[PATH_MAX];if(snprintf(file,sizeof file,"%s/%d",backup,i)>=(int)sizeof file)return 0;
+  if(regular(file)) {if(!temporary_path(temp,sizeof temp,outputs[i],id)||!safe_parent(temp))return 0;
+   if(!lstat(temp,&st)){if(!S_ISREG(st.st_mode)||unlink(temp))return 0;}else if(errno!=ENOENT)return 0;
+   if(!copy_regular(file,temp)||rename(temp,outputs[i]))return 0;
+  }else if(unlink(outputs[i])&&errno!=ENOENT)return 0;
+ }
+ return 1;
+}
+static int restore_edge(const char *state,const char *spec,const char *id,const char *expected_root) {
+ char root[PATH_MAX];if(!valid_id(id)||!state_root(state,root)||strcmp(root,expected_root))return 64;
+ char **v=readspec(spec);int n=atoi(v[0]);if(n<1)return 64;
+ if(!restore_outputs(state,id,root,n,v+1)){fprintf(stderr,"cannot restore protected output group %s: %s\n",id,strerror(errno));return 65;}return 0;
+}
+static void drain(void);
 static int edge(const char *state,const char *spec,const char *id) {
- if(strspn(id,"0123456789abcdef")!=strlen(id) || strlen(id)!=24) return 64;
+ if(!valid_id(id)) return 64;
  char pending[PATH_MAX], confirmed[PATH_MAX], cancel[PATH_MAX];
  snprintf(pending,sizeof pending,"%s/pending/%s",state,id);
  snprintf(confirmed,sizeof confirmed,"%s/confirmed/%s",state,id);
@@ -110,12 +185,23 @@ static int edge(const char *state,const char *spec,const char *id) {
  if(!access(cancel,F_OK)) return 130;
  char **v=readspec(spec); int k=0, n=atoi(v[k++]); char **outputs=v+k; k+=n;
  char *depfile=v[k++],*cwd=v[k++]; int envn=atoi(v[k++]); char **env=v+k; k+=envn;
+ int preserve=0;if(v[k]&&!strcmp(v[k],POLICY_SENTINEL)) {if(!v[k+1]||!v[k+2])return 64;preserve=!strcmp(v[k+1],"preserve");if(!preserve&&strcmp(v[k+1],"discard"))return 64;k+=3;}
  char **argv=v+k; if(!*argv || n<1) return 64;
+ char root[PATH_MAX],backup[PATH_MAX];if(!state_root(state,root)||snprintf(backup,sizeof backup,"%s/backups/%s",state,id)>=(int)sizeof backup)return 64;
+ for(int i=0;i<n;i++)if(!managed_path(root,state,outputs[i]))return 65;
+ if(prctl(PR_SET_CHILD_SUBREAPER,1))die("edge subreaper");
  for(int i=0;i<n;i++) if(!safe_parent(outputs[i])) {fprintf(stderr,"unsafe output parent: %s\n",outputs[i]); return 65;}
  if(*depfile&&!safe_parent(depfile)) {fprintf(stderr,"unsafe depfile parent: %s\n",depfile);return 65;}
+ char backups[PATH_MAX];if(snprintf(backups,sizeof backups,"%s/backups",state)>=(int)sizeof backups||!safe_parent(backups))return 65;
+ if(mkdir(backups,0700)&&errno!=EEXIST)die("backup directory");
+ struct stat backup_stat;if(lstat(backups,&backup_stat)||!S_ISDIR(backup_stat.st_mode))return 65;
+ /* A stale successful backup must be removed before this pending transaction exists. */
+ if(!access(pending,F_OK)) {fprintf(stderr,"pending edge requires recovery: %s\n",id);return 65;}
+ if(!safe_parent(backup)||!remove_tree(backup))die("remove stale backup");
  /* pending contains the exact old output group and survives every error. */
  if(link(spec,pending)) {perror("register pending (recover first)"); return 65;}
  if(unlink(confirmed) && errno!=ENOENT) die("unconfirm");
+ if(preserve&&!backup_prepare(backup,id,n,outputs))die("prepare complete output backup");
  if(*depfile&&unlink(depfile)&&errno!=ENOENT) die("remove old depfile");
  pid_t child=fork(); if(child<0) die("fork");
  if(!child) {prctl(PR_SET_PDEATHSIG,SIGKILL); if(getppid()==1) _exit(130);
@@ -123,11 +209,15 @@ static int edge(const char *state,const char *spec,const char *id) {
   for(int i=0;i<envn;i++) {char *eq=strchr(env[i],'='); if(!eq) _exit(64); *eq=0; if(setenv(env[i],eq+1,1)) die("setenv");}
   execvp(argv[0],argv); perror(argv[0]); _exit(127); }
  int status; while(waitpid(child,&status,0)<0) if(errno!=EINTR) die("wait");
- int code=waitcode(status); if(code) return code;
- for(int i=0;i<n;i++) if(!safe_parent(outputs[i]) || !regular(outputs[i])) {fprintf(stderr,"missing regular output: %s\n",outputs[i]); return 65;}
- if(*depfile && (!safe_parent(depfile)||!regular(depfile)||!emit_dependencies(depfile,cwd,id))) {fprintf(stderr,"missing or invalid GCC depfile: %s\n",depfile); return 65;}
+ drain();int code=waitcode(status); if(code) goto failed;
+ for(int i=0;i<n;i++) if(!safe_parent(outputs[i]) || !regular(outputs[i])) {fprintf(stderr,"missing regular output: %s\n",outputs[i]);code=65;goto failed;}
+ if(*depfile && (!safe_parent(depfile)||!regular(depfile)||!emit_dependencies(depfile,cwd,id))) {fprintf(stderr,"missing or invalid GCC depfile: %s\n",depfile);code=65;goto failed;}
  if(rename(pending,confirmed)) die("confirm");
+ if(preserve&&!remove_tree(backup))fprintf(stderr,"jmake: could not reclaim confirmed backup %s\n",backup);
  return 0;
+ failed:
+ if(preserve&&!restore_outputs(state,id,root,n,outputs)) {fprintf(stderr,"could not restore protected outputs: %s\n",strerror(errno));return 65;}
+ return code;
 }
 static int children(pid_t *p,size_t cap) {
  char path[100]; snprintf(path,sizeof path,"/proc/self/task/%d/children",getpid());
@@ -169,6 +259,7 @@ int main(int argc,char **argv) {
   for(int i=3;i<argc;i++) if(!regular(argv[i])) {fprintf(stderr,"missing instance output: %s\n",argv[i]);return 65;}
   int fd=open(argv[2],O_CREAT|O_WRONLY|O_TRUNC|O_NOFOLLOW,0600);if(fd<0) die("stamp");close(fd);return 0;
  }
+ if(argc==6&&!strcmp(argv[1],"--restore")) return restore_edge(argv[2],argv[3],argv[4],argv[5]);
  if(argc==5&&!strcmp(argv[1],"--edge")) return edge(argv[2],argv[3],argv[4]);
  if(argc==4&&!strcmp(argv[1],"--lock")) return holder(argv[2],(pid_t)atoi(argv[3]));
  fprintf(stderr,"jmake-runner: invalid invocation\n"); return 64;
