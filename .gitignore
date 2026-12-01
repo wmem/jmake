@@ -5,3 +5,4 @@ build/
 packages/
 evidence/**/scratch/
 *.tgz
+.cache/
