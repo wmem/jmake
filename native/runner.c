@@ -34,20 +34,55 @@ static char **readspec(const char *path) {
 }
 static int waitcode(int s) {return WIFEXITED(s)?WEXITSTATUS(s):WIFSIGNALED(s)?128+WTERMSIG(s):1;}
 static int regular(const char *p) { struct stat st; return !lstat(p,&st) && S_ISREG(st.st_mode); }
-/* GCC depfiles must at least contain a nonempty target and rule separator.
- * Ninja performs its complete dependency parser before releasing consumers. */
-static int depfile_header(const char *path) {
+/* Ninja's GCC parser splits literal single quotes. Parse GCC Make escaping here
+ * and use Ninja's line-based dependency protocol with the original paths. */
+static int dependency_token(const char *token,const char *cwd,const char *id) {
+ char absolute[PATH_MAX];
+ if(token[0]=='/') {
+  if(strlen(token)>=sizeof absolute) return 0;
+  strcpy(absolute,token);
+ } else if(snprintf(absolute,sizeof absolute,"%s/%s",cwd,token)>=(int)sizeof absolute) return 0;
+ /* realpath normalizes relative components to the same identity as the graph. */
+ char *canonical=realpath(absolute,NULL);
+ if(!canonical) {fprintf(stderr,"unreadable declared dependency: %s\n",absolute);return 0;}
+ if(strchr(canonical,'\n')||strchr(canonical,'\r')) {free(canonical);return 0;}
+ printf("JMAKE_DEP_%s: %s\n",id,canonical);free(canonical);return 1;
+}
+static int emit_dependencies(const char *path,const char *cwd,const char *id) {
  FILE *f=fopen(path,"rb");if(!f) return 0;
- int c,escaped=0,target=0,valid=0;
- while((c=fgetc(f))!=EOF) {
-  if(escaped) {if(c!='\n'&&c!='\r') target=1;escaped=0;continue;}
-  if(c=='\\') {escaped=1;continue;}
-  if(c==':') {valid=target;break;}
-  if(c=='\n'||c=='\r'||c=='#') break;
-  if(c!=' '&&c!='\t') target=1;
+ if(fseek(f,0,SEEK_END)) {fclose(f);return 0;}
+ long length=ftell(f);rewind(f);
+ if(length<1||length>64*1024*1024) {fclose(f);return 0;}
+ char *data=malloc((size_t)length+1),*token=malloc((size_t)length+1);
+ if(!data||!token) die("depfile allocation");
+ int valid=fread(data,1,(size_t)length,f)==(size_t)length&&!ferror(f);
+ if(valid&&memchr(data,0,(size_t)length))valid=0;fclose(f);data[length]=0;
+ size_t used=0;int dependencies=0,target=0,rules=0;
+ for(long i=0;valid&&i<=length;i++) {
+  int c=(unsigned char)data[i];
+  if(c=='\\') {
+   if(i+1>=length) {valid=0;break;}
+   int next=(unsigned char)data[i+1];
+   if(next=='\n') {i++;continue;}
+   if(next=='\r'&&i+2<length&&data[i+2]=='\n') {i+=2;continue;}
+   if(next==' '||next=='\t'||next=='#'||next==':') {token[used++]=(char)next;i++;continue;}
+   /* GCC preserves ordinary literal backslashes; only whitespace escapes strip. */
+   token[used++]='\\';continue;
+  }
+  if(c=='$'&&i+1<length&&data[i+1]=='$') {token[used++]='$';i++;continue;}
+  if(c==':'&&!dependencies&&(i+1==length||data[i+1]==' '||data[i+1]=='\t'||data[i+1]=='\n'||data[i+1]=='\r')) {
+   if(!target&&!used) {valid=0;break;}
+   used=0;dependencies=1;rules++;continue;
+  }
+  if(c=='#') {while(i<length&&data[i]!='\n')i++;c='\n';}
+  if(!c||c==' '||c=='\t'||c=='\r'||c=='\n') {
+   if(used) {token[used]=0;if(dependencies)valid=dependency_token(token,cwd,id);else target=1;used=0;}
+   if(c=='\n'||!c) {if(target&&!dependencies)valid=0;dependencies=0;target=0;}
+   continue;
+  }
+  token[used++]=(char)c;
  }
- if(ferror(f)) valid=0;
- fclose(f);return valid;
+ free(data);free(token);fflush(stdout);return valid&&rules>0;
 }
 static int safe_parent(const char *p) {
  char b[PATH_MAX]; if(strlen(p)>=sizeof b || p[0]!='/') return 0; strcpy(b,p);
@@ -67,9 +102,11 @@ static int edge(const char *state,const char *spec,const char *id) {
  char *depfile=v[k++],*cwd=v[k++]; int envn=atoi(v[k++]); char **env=v+k; k+=envn;
  char **argv=v+k; if(!*argv || n<1) return 64;
  for(int i=0;i<n;i++) if(!safe_parent(outputs[i])) {fprintf(stderr,"unsafe output parent: %s\n",outputs[i]); return 65;}
+ if(*depfile&&!safe_parent(depfile)) {fprintf(stderr,"unsafe depfile parent: %s\n",depfile);return 65;}
  /* pending contains the exact old output group and survives every error. */
  if(link(spec,pending)) {perror("register pending (recover first)"); return 65;}
  if(unlink(confirmed) && errno!=ENOENT) die("unconfirm");
+ if(*depfile&&unlink(depfile)&&errno!=ENOENT) die("remove old depfile");
  pid_t child=fork(); if(child<0) die("fork");
  if(!child) {prctl(PR_SET_PDEATHSIG,SIGKILL); if(getppid()==1) _exit(130);
   if(chdir(cwd)) die(cwd);
@@ -78,7 +115,7 @@ static int edge(const char *state,const char *spec,const char *id) {
  int status; while(waitpid(child,&status,0)<0) if(errno!=EINTR) die("wait");
  int code=waitcode(status); if(code) return code;
  for(int i=0;i<n;i++) if(!safe_parent(outputs[i]) || !regular(outputs[i])) {fprintf(stderr,"missing regular output: %s\n",outputs[i]); return 65;}
- if(*depfile && (!safe_parent(depfile)||!regular(depfile)||!depfile_header(depfile))) {fprintf(stderr,"missing or invalid GCC depfile: %s\n",depfile); return 65;}
+ if(*depfile && (!safe_parent(depfile)||!regular(depfile)||!emit_dependencies(depfile,cwd,id))) {fprintf(stderr,"missing or invalid GCC depfile: %s\n",depfile); return 65;}
  if(rename(pending,confirmed)) die("confirm");
  return 0;
 }

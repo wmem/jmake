@@ -31,3 +31,7 @@
 ## I008 · 2026-12-01 · Kernel 环境准备 · 实施选择
 
 从批准的 Ubuntu/BusyBox Git HEAD 只读 archive 至 work/.cache/guest，以隔离源码副本和 O= 目录构建。实际 Ubuntu kernel.release 为 6.8.12，不用源码目录名冒充 Ubuntu -138 ABI。jobs14 的 kernel+modules、静态 BusyBox 已真实退出0；rootfs 真 UML 启动/关机退出0。保留脚本、配置、Module.symvers 和日志，后续用同树接 CT2/3。尚不签收实际 Case/ABI。
+
+## I009 · 2026-12-02 · G1/P2 动态依赖 · 实施选择
+
+Ninja 1.11.1 的 GCC depfile parser 把头文件名中的单引号拆开，导致 no-op 重编。不是改变文件名要求或目录前缀别名：原生 runner 读取 GCC Make 转义，转换为 Ninja 已支持的 deps=msvc 依赖行接口，以完整真实绝对路径记录 .ninja_deps。编译器 argv 不变、不逐边启动 Node、不默认内容 hash。真实含空格/单引号/美元头的首编、no-op、改头重编 fixture 已过；Reviewer 保留原反例独立复验。旧 .d 在工具启动前删除，防止成功退出却复用历史 depfile。

@@ -139,7 +139,7 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
    const name='edge_'+edge.id;
    lines.push(`rule ${name}`,`  command = ${commandLine([runnerPath,'--edge',state,edge.spec,edge.id])}`);
    if(edge.rule.description) lines.push(`  description = ${legal(edge.rule.description).replaceAll('$',()=> '$$')}`);
-   if(edge.depfile) lines.push(`  depfile = ${ninja(edge.depfile)}`,'  deps = gcc');
+   if(edge.depfile) lines.push('  deps = msvc',`  msvc_deps_prefix = JMAKE_DEP_${edge.id}:`);
    if(edge.rule.restat) lines.push('  restat = 1');
    const pool=edge.rule.pool;if(pool) {const poolName=typeof pool==='string'?pool:pool.name;if(poolName!=='console'&&!pools.has(poolName)) throw Error(`Unknown pool ${poolName}`);lines.push('  pool = '+poolName);}
    lines.push(`build ${edge.outputs.map(ninja).join(' ')}: ${name}${edge.inputs.length?' '+edge.inputs.map(ninja).join(' '):''} | ${ninja(edge.command[0])}${edge.rule.always?' __jmake_always':''}${edge.orderOnly.length?' || '+edge.orderOnly.map(ninja).join(' '):''}`,'');
