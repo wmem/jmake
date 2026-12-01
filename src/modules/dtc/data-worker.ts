@@ -32,7 +32,7 @@ Object.assign(globalThis,{
   const caller=getCallSites(64).map(s=>s.scriptName).find(s=>(s.startsWith('file:')||s.startsWith('/'))&&(s.startsWith('file:')?fileURLToPath(s):s)!==self);
   if(!caller)throw Error('DTC 无法定位 include 发起文件');
   const base=caller.startsWith('file:')?caller:pathToFileURL(caller).href;
-  include(fileURLToPath(new URL(relative,base)));
+  include(relative.startsWith('file:')?fileURLToPath(new URL(relative)):path.resolve(path.dirname(fileURLToPath(base)),relative));
  }
 });
 function serializable(value:any,field:string,ancestors:Set<any>){

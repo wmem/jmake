@@ -25,7 +25,7 @@
 
 每个请求新建 Worker，避免 ESM 传递缓存或全局API跨请求污染。同步 require(esm) 支撑嵌套 include，按真实发起脚本解释相对路径；执行链带 top-level await 时明确失败。最终数据中的函数、特殊实例、循环、undefined 等给出字段路径，不通过 JSON 静默丢弃。
 
-模板保留 `{{ expr }}`、`{* expr *}`、`{% JS code %}`、`{# comment #}`；跨标签控制块、独占行、CRLF、Unicode、转义 opener 和 wrapper `{{.}}` 都有实测。节点严格 enable===true，按原排序和匹配聚合；root/parent/template/output 系统上下文优先，不向调试树写循环 parent。
+模板保留 `{{ expr }}`、`{* expr *}`、`{% JS code %}`、`{# comment #}`；跨标签控制块、独占行、CRLF、Unicode、转义 opener 和 wrapper `{{.}}` 都有实测。节点严格 enable===true，按原排序和匹配聚合；root/parent/template/output 系统上下文优先，不向调试树写循环 parent。debugDataOut 截取补充 name 前的原树；debugMatchOut 保留扁平 {templatePath, matchedObjects} 数组。生成读取模板/wrapper 时按旧 Xmake 文本读取的可观察行为将 CRLF 归一 LF；直接 render 字符串保留传入换行。
 
 生成先完成全部读取与渲染，再写同目录临时文件并替换。相同字节不更新输出 mtime，配合 restat 剪除下游；这是本次生成内容比较，不是默认文件内容 hash 增量。最终文件与两份 debug 文件全部列为同组受管 outputs。运行时若出现未规划的新模块依赖，提示补充 inputs，不能隐式扩充正在执行的图。
 

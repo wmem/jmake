@@ -7,7 +7,7 @@ import type { Plan, Rule, GraphOptions, PreparedGraph, GraphResult, EdgeResult }
 import { withProjectLock, runLockedCommand, runnerPath, abortError, waitForLockedCommandIdle } from './lock.js';
 
 type Edge={id:string; rule:Rule; inputs:string[]; outputs:string[]; orderOnly:string[]; depfile:string; command:string[]; cwd:string; spec:string; generation:string; dependencies:string[]};
-type Owned={version:1; projectDir:string; buildRoot:string; outputs:Record<string,string[]>};
+type Owned={version:1; projectDir:string; buildRoot:string; outputs:Record<string,string[]>; producerKeys?:Record<string,string>; producerRecipes?:Record<string,string>};
 type Graph=PreparedGraph & {edges:Edge[]; ownerFile:string; root:string};
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,24);
 const exists=async(p:string)=>{try {await access(p);return true;}catch{return false;}};
@@ -29,6 +29,34 @@ async function safeOutput(root:string,state:string,p:string) {
 async function ownership(file:string,projectDir:string,buildRoot:string):Promise<Owned> {
  try {const data=JSON.parse(await readFile(file,'utf8'));if(data.version!==1||data.projectDir!==projectDir||data.buildRoot!==buildRoot) throw Error('Ownership root mismatch');return data;}
  catch(e:any) {if(e.code==='ENOENT') return {version:1,projectDir,buildRoot,outputs:{}};throw e;}
+}
+function claimsFor(plan:Plan,producer:Map<string,Edge>,project:string,edges:Edge[]) {
+ const claims=new Map<string,Set<string>>();
+ const claim=(file:string,key:string)=>{const refs=claims.get(file)??new Set<string>();refs.add(key);claims.set(file,refs)};
+ for(const instance of plan.instances){
+  const visited=new Set<string>();
+  const visit=(output:string)=>{const edge=producer.get(output);if(!edge||visited.has(edge.id))return;visited.add(edge.id);for(const file of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])])claim(file,instance.key);for(const input of [...edge.inputs,...edge.orderOnly])visit(input)};
+  for(const output of instance.outputs)visit(pathOf(project,output));
+ }
+ if(!plan.instances.length)for(const edge of edges)for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])])claim(output,'managed');
+ return claims;
+}
+function producerRecipe(edge:Edge):string {
+ return 'recipe:'+digest({command:edge.command,inputs:[...new Set(edge.inputs)].sort(),cwd:edge.cwd,env:Object.entries(edge.rule.env??{}).sort(([a],[b])=>a.localeCompare(b)),depfile:edge.depfile});
+}
+function checkProducerOwnership(owners:Owned,edges:Edge[],claims:Map<string,Set<string>>) {
+ for(const edge of edges){
+  const recipe=producerRecipe(edge),key=edge.rule.producerKey??recipe;
+  for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]){
+   const previous=owners.producerKeys?.[output];
+   if(previous===undefined&&(owners.outputs[output]??[]).some(owner=>!claims.get(output)?.has(owner)))throw Error(`Historical managed producer is unknown: ${output}; clean its owners or request them together before replacement`);
+   const previousRecipe=owners.producerRecipes?.[output]??(previous?.startsWith('recipe:')?previous:undefined);
+   if(previous!==undefined&&previous!==key&&previousRecipe!==recipe){
+    const outside=(owners.outputs[output]??[]).filter(owner=>!claims.get(output)?.has(owner));
+    if(outside.length)throw Error(`Managed output producer conflict: ${output}; referenced by ${outside.join(', ')}`);
+   }
+  }
+ }
 }
 async function invalidate(state:string,id:string,outputs:string[]) {
  const dir=path.join(state,'invalidated');await noAliases(dir);await mkdir(dir,{recursive:true});
@@ -76,6 +104,7 @@ async function inspectGraph(plan:Plan) {
   const producer=new Map<string,Edge>();const all:Edge[]=[];
   for(const rule of plan.rules) {
    if(rule.preserveOnFailure!==undefined&&typeof rule.preserveOnFailure!=='boolean') throw Error('preserveOnFailure must be boolean');
+   if(rule.producerKey!==undefined&&(typeof rule.producerKey!=='string'||!rule.producerKey))throw Error('Rule producerKey must be a nonempty string');
    if(!rule.outputs?.length||!rule.command?.length||rule.command.some(s=>typeof s!=='string'||s.includes('\0'))) throw Error('Rule requires outputs and a nonempty argv');
    const outputs=rule.outputs.map(p=>pathOf(project,p));
    if(new Set(outputs).size!==outputs.length) throw Error(`Duplicate output in rule: ${outputs[0]}`);
@@ -120,7 +149,9 @@ async function inspectGraph(plan:Plan) {
 export async function validateGraph(plan:Plan):Promise<void> {
  const project=await realpath(plan.projectDir),pending=path.join(pathOf(project,plan.buildRoot),'.jmake','pending');
  await noAliases(pending);if(await exists(pending)&&(await readdir(pending)).length) throw Error('Interrupted outputs are pending recovery; run build or clean before querying this graph');
- await inspectGraph(plan);
+ const graph=await inspectGraph(plan);
+ const owners=await ownership(path.join(graph.state,'ownership.json'),graph.project,graph.root);
+ checkProducerOwnership(owners,graph.edges,claimsFor(plan,graph.producer,graph.project,graph.edges));
 }
 /** Recover before before/resolve scans; callers may already hold the reentrant lock. */
 export async function recoverGraph(projectDir:string,buildRoot:string,signal?:AbortSignal):Promise<void> {
@@ -141,14 +172,16 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
   await recover(state,root);await rm(path.join(state,'cancel'),{force:true});
   const {producer,edges,goals,pools}=await inspectGraph(plan);
   const ownerFile=path.join(state,'ownership.json'),owners=await ownership(ownerFile,project,root);
-  // Preserve historical outputs and shared references, including deleted targets.
-  for(const instance of plan.instances) {
-   const files=new Set<string>();const walked=new Set<string>();
-   const own=(p:string)=>{const e=producer.get(p);if(!e||walked.has(e.id)) return;walked.add(e.id);for(const o of e.outputs) files.add(o);if(e.depfile) files.add(e.depfile);for(const input of [...e.inputs,...e.orderOnly]) own(input);};
-   for(const output of instance.outputs) own(pathOf(project,output));
-   for(const output of files) {const refs=owners.outputs[output]??=[];if(!refs.includes(instance.key)) refs.push(instance.key);}
+  const claims=claimsFor(plan,producer,project,edges);checkProducerOwnership(owners,edges,claims);
+  // Historical ownership remains until clean; a live other owner cannot silently
+  // switch logical producer merely because its Profile is absent from this request.
+  for(const [output,keys] of claims){const refs=owners.outputs[output]??=[];for(const key of keys)if(!refs.includes(key))refs.push(key)}
+  owners.producerKeys??={};owners.producerRecipes??={};
+  for(const edge of edges)for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]){
+   const recipe=producerRecipe(edge),prior=owners.producerKeys[output];
+   owners.producerKeys[output]=edge.rule.producerKey??(owners.producerRecipes[output]===recipe?prior:undefined)??recipe;
+   owners.producerRecipes[output]=recipe;
   }
-  if(!plan.instances.length) for(const edge of edges) for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]) {const refs=owners.outputs[output]??=[];if(!refs.includes('managed')) refs.push('managed');}
   await atomic(ownerFile,JSON.stringify(owners,null,2)+'\n');
   const lines=['# Generated by Jmake. File graph only; no JavaScript lifecycle.',`builddir = ${ninja(state)}`,''];
   for(const [name,depth] of pools) lines.push(`pool ${name}`,`  depth = ${depth}`);
@@ -261,7 +294,7 @@ export async function cleanGraph(projectDir:string,buildRoot:string,keys?:string
   for(const [output] of deletions) await safeOutput(root,state,output);
   for(const [output,refs] of Object.entries(owners.outputs)) {
    const remaining=refs.filter(ref=>!matches(ref));if(remaining.length) owners.outputs[output]=remaining;
-   else if(refs.some(matches)) {if(await exists(output)) {await rm(output);removed.push(output);}delete owners.outputs[output];}
+   else if(refs.some(matches)) {if(await exists(output)) {await rm(output);removed.push(output);}delete owners.outputs[output];if(owners.producerKeys)delete owners.producerKeys[output];if(owners.producerRecipes)delete owners.producerRecipes[output];}
   }
   await atomic(file,JSON.stringify(owners,null,2)+'\n');return removed;
  });

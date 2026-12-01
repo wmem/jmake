@@ -19,7 +19,7 @@ export class Registry {
    defaults:options=>{check();if(this.defaultsSet)throw new Error('defaults 只能声明一次');this.defaultsSet=true;this.defaultOptions={...options}},
    use,
    target:(n,spec)=>{check();name(n,'Target');if(this.targets.has(n))throw new Error(`重复 Target: ${n}`);if(!spec||typeof spec!=='object')throw new Error(`Target ${n} 必须是对象`);for(const p of Object.keys(spec.profiles??{}))name(p,'Profile');if(spec.defaultProfile!==undefined&&!Object.hasOwn(spec.profiles??{},spec.defaultProfile))throw new Error(`Target ${n} 未知默认 Profile: ${spec.defaultProfile}`);this.targets.set(n,spec)},
-   rule:spec=>{check();this.publicRules.push(spec)},
+   rule:spec=>{check();if(!spec||!Array.isArray(spec.outputs))throw new Error('Rule 需要 outputs 数组');this.publicRules.push({...spec,producerKey:spec.producerKey??'public:'+JSON.stringify(spec.outputs.map(p=>path.resolve(this.projectDir,p)).sort())})},
    task:(n,spec)=>{check();name(n,'Task');if(reserved.has(n)||this.tasks.has(n))throw new Error(`Task 名称冲突: ${n} (Core/工程 Task)`);if(typeof spec!=='function'&&typeof spec?.run!=='function')throw new Error(`Task ${n} 缺少 run`);this.tasks.set(n,spec)},
    plugin:async ext=>{check();const restricted={rule:this.api.rule,task:this.api.task};if(typeof ext==='function')await ext(restricted);else if(typeof ext?.setup==='function')await ext.setup(restricted);else throw new Error('plugin 需要 setup 函数')}
   };
@@ -80,7 +80,9 @@ export class Registry {
    if(!value||!Array.isArray(value.outputs))throw new Error(`${instance.key} resolve 需要 outputs 数组`);
    instance.outputs=value.outputs.map((p:string)=>path.resolve(this.projectDir,p));
    instance.artifacts=Object.fromEntries(Object.entries(value.artifacts??{}).map(([k,p])=>[k,path.resolve(this.projectDir,p as string)]));
-   instance.metadata={...value.metadata};instance.resolved=true;rules.push(...(value.rules??[]));
+   instance.metadata={...value.metadata};instance.resolved=true;
+   const staticShared=!instance.spec.resolve&&!(instance.profile!==null&&Object.hasOwn(instance.spec.profiles?.[instance.profile]??{},'rules'));
+   rules.push(...(value.rules??[]).map((rule:Rule)=>staticShared?{...rule,producerKey:rule.producerKey??'target:'+instance.name+':'+JSON.stringify(rule.outputs.map(p=>path.resolve(this.projectDir,p)).sort())}:rule));
   }
   return {projectDir:this.projectDir,buildRoot:this.buildRoot,instances,rules,outputs:[...new Set(instances.flatMap(i=>i.outputs))]};
  }

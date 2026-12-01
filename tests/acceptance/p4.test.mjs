@@ -22,7 +22,7 @@ test('P4 Command/API数据查询与规划只读，主动生成不触发Hook且�
  result=run(root,['dtc','--plan','--json']);ok(result);assert.equal(JSON.parse(result.stdout).rules.length,1);await assert.rejects(fs.access(path.join(root,'build')));
  ok(run(root,['dtc']));assert.equal(await fs.readFile(path.join(root,'build/gen/board.h'),'utf8'),'#define VALUE 7');await assert.rejects(fs.access(path.join(root,'hooks')));
  const before=(await fs.stat(path.join(root,'build/gen/board.h'),{bigint:true})).mtimeNs;ok(run(root,['dtc']));assert.equal((await fs.stat(path.join(root,'build/gen/board.h'),{bigint:true})).mtimeNs,before);
- const data=JSON.parse(await fs.readFile(path.join(root,'build/gen/data.json')));assert.equal(data.board.name,'board');const match=JSON.parse(await fs.readFile(path.join(root,'build/gen/match.json')));assert.deepEqual(match[0].debug[0].matched_paths,['root.board']);
+ const data=JSON.parse(await fs.readFile(path.join(root,'build/gen/data.json')));assert.equal(data.board.name,undefined);const match=JSON.parse(await fs.readFile(path.join(root,'build/gen/match.json')));assert.equal(match[0].matchedObjects[0].name,'board');
 });
 test('P4 首次并行C/H生产、深层include与模板集合增删、相同字节restat',async t=>{
  const root=await fixture(t,base);ok(run(root,['build','app','-j','4']));const app=path.join(root,'build/app/base/app');assert.equal(spawnSync(app,{encoding:'utf8'}).stdout,'7\n');const first=(await fs.stat(app,{bigint:true})).mtimeNs;ok(run(root,['build','app','-j','4']));assert.equal((await fs.stat(app,{bigint:true})).mtimeNs,first);

@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {evaluateDetailed} from './data.js';
 import {compile} from './template.js';
+import {applyObjectMetadata} from './reference/object-meta.js';
 import type {DTCConfig,DataOptions} from './types.js';
 export interface Generation {inputs:string[];outputs:string[];files:Array<{path:string;content:string}>;matches:any[];tree:Record<string,any>}
 const plain=(v:any)=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -23,21 +24,24 @@ export async function discover(projectDir:string,patterns:string[]){
 function entries(root:Record<string,any>){const result:Array<{node:any;parent:any;path:string}>=[];const visit=(node:any,parent:any,at:string)=>{if(!plain(node))return;if(node.enable===true&&typeof node.match==='string'&&node.match)result.push({node,parent,path:at});for(const key of Object.keys(node).sort())if(plain(node[key]))visit(node[key],node,at+'.'+key)};visit(root,null,'root');return result}
 export async function prepareGeneration(config:DTCConfig,options:DataOptions={}):Promise<Generation>{
  if(!config||typeof config!=='object'||!Array.isArray(config.tpl)||!config.tpl.length)throw Error('dtc.tpl 必须是非空模板任务数组');
- const projectDir=path.resolve(options.projectDir??process.cwd()),data=await evaluateDetailed(config,{...options,projectDir}),nodes=entries(data.tree),inputs=new Set([...data.files,...(config.inputs??[]).map(p=>path.resolve(projectDir,p))]),files:Generation['files']=[],matches:any[]=[];
+ const projectDir=path.resolve(options.projectDir??process.cwd()),data=await evaluateDetailed(config,{...options,projectDir,metadata:false}),nodes:ReturnType<typeof entries>=[],inputs=new Set([...data.files,...(config.inputs??[]).map(p=>path.resolve(projectDir,p))]),files:Generation['files']=[],matches:any[]=[];
+ const rawTree=structuredClone(data.tree);
+ if((options.metadata??config.metadata)!==false)applyObjectMetadata(data.tree);
+ nodes.push(...entries(data.tree));
  const outputs=new Set<string>();const add=(p:string,content:string)=>{const full=path.resolve(projectDir,p);if(outputs.has(full))throw Error(`DTC 重复输出 ${full}`);outputs.add(full);files.push({path:full,content})};
  for(const [index,task] of config.tpl.entries()){
   if(!task||typeof task.out!=='string'||!task.out)throw Error(`dtc.tpl[${index}].out 必须是非空路径`);
   if(task.escape!==undefined&&typeof task.escape!=='boolean')throw Error(`dtc.tpl[${index}].escape 必须是boolean`);
   const output=path.resolve(projectDir,task.out),templates=await discover(projectDir,task.files),fragments:string[]=[],debug:any[]=[];
-  for(const template of templates){inputs.add(template);const templateName=path.basename(template),matched=nodes.filter(n=>matchSegment(templateName,n.node.match));debug.push({template,matched_paths:matched.map(n=>n.path),templatePath:template,matchedObjects:matched.map(n=>structuredClone(n.node))});const source=await fs.readFile(template,'utf8');
-   for(const entry of matched){const context={...entry.node,parent:entry.parent,root:data.tree,template:{name:templateName,path:template},output:{path:output}};const rendered=compile(source,{escape:task.escape===true,filename:template,nodePath:entry.path})(context);fragments.push(rendered.replace(/[\r\n]+$/,''))}
+  for(const template of templates){inputs.add(template);const templateName=path.basename(template),matched=nodes.filter(n=>matchSegment(templateName,n.node.match));debug.push({template,matched_paths:matched.map(n=>n.path),templatePath:template,matchedObjects:matched.map(n=>structuredClone(n.node))});const source=(await fs.readFile(template,'utf8')).replace(/\r\n/g,'\n');
+   for(const entry of matched){const context={...entry.node,parent:entry.parent,root:data.tree,template:{name:templateName,path:template},output:{path:output}};const rendered=compile(source,{escape:(task.escape??config.escape)===true,filename:template,nodePath:entry.path})(context);fragments.push(rendered.replace(/[\r\n]+$/,''))}
   }
   let content=fragments.join('\n'),wrapperApplied=false;
-  if(task.input_template!==undefined){if(typeof task.input_template!=='string'||!task.input_template)throw Error(`dtc.tpl[${index}].input_template 必须是路径`);const wrapper=path.resolve(projectDir,task.input_template);if(await present(wrapper)){inputs.add(wrapper);const text=await fs.readFile(wrapper,'utf8');if(!text.includes('{{.}}'))throw Error(`DTC wrapper ${wrapper} 缺少 {{.}}`);content=text.split('{{.}}').join(content);wrapperApplied=true}}
+  if(task.input_template!==undefined){if(typeof task.input_template!=='string'||!task.input_template)throw Error(`dtc.tpl[${index}].input_template 必须是路径`);const wrapper=path.resolve(projectDir,task.input_template);if(await present(wrapper)){inputs.add(wrapper);const text=(await fs.readFile(wrapper,'utf8')).replace(/\r\n/g,'\n');if(!text.includes('{{.}}'))throw Error(`DTC wrapper ${wrapper} 缺少 {{.}}`);content=text.split('{{.}}').join(content);wrapperApplied=true}}
   add(output,content);matches.push({index:index+1,output,templates,input_template:task.input_template?path.resolve(projectDir,task.input_template):undefined,input_template_applied:wrapperApplied,debug});
  }
- if(config.debugDataOut)add(config.debugDataOut,JSON.stringify(data.tree,null,2)+'\n');
- if(config.debugMatchOut)add(config.debugMatchOut,JSON.stringify(matches,null,2)+'\n');
+ if(config.debugDataOut)add(config.debugDataOut,JSON.stringify(rawTree,null,2)+'\n');
+ if(config.debugMatchOut)add(config.debugMatchOut,JSON.stringify(matches.flatMap(task=>task.debug.map((item:any)=>({templatePath:item.templatePath,matchedObjects:item.matchedObjects}))),null,2)+'\n');
  return {inputs:[...inputs],outputs:[...outputs],files,matches,tree:data.tree};
 }
 export async function publishGeneration(generation:Generation){

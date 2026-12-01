@@ -32,3 +32,8 @@ test('DTC原数据操作：数组覆盖/零索引/null/缺路径/嵌套replace�
  assert.deepEqual(await evaluate({data:'root.mjs',metadata:false},{projectDir:root}),{chip:{items:[3],n:2,nil:null},board:{clock:48},seen:[2,3,48]});
  await assert.rejects(evaluate('missing.mjs',{projectDir:root}),/does not exist/);await assert.rejects(evaluate('array.mjs',{projectDir:root}),/non-numeric/);
 });
+
+test('DTC include把普通#/%文件名按路径解释，显式file URL正常解码',async t=>{
+ const root=await fixture(t,{'root.mjs':`dtc_include('./child # %25.mjs');dtc_include(new URL('./other%23.mjs',import.meta.url).href);export default {seen:dtc_get('child.n')}`,'child # %25.mjs':`export default {child:{n:5}}`,'other#.mjs':`export default {url:true}`});
+ assert.deepEqual(await evaluate({data:'root.mjs',metadata:false},{projectDir:root}),{child:{n:5},url:true,seen:5});
+});
