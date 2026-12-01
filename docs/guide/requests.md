@@ -1,6 +1,6 @@
 # 发起、诊断与恢复构建请求
 
-已批准的 F01 约束本页的请求行为。新 Command 的发现与帮助为[评审草案](../spec/commands.md)；本次仅验证配置分派样本，正式 CLI 仍未验证。
+本页的F01请求行为与公开[Command扩展](../spec/commands.md)已实现并独立复验；字段以[实际公共接口](../development/p1-api.md)为准。
 
 工程师可能要“检查调试版能否构建”，也可能要“每次调试版构建成功都记录一次”。前者适合显式 Task，后者适合目标 Hook。它们都能运行 JS，但触发时机直接影响 no-op 和错误处理。
 
@@ -43,7 +43,7 @@ export async function afterBuild(ctx) {
 | 查工具来源或 Task 用法 | `jmake install --list` 或 `jmake check-debug --help` | 声明与准备状态，或工程 Task 的参数 |
 | 只看版本与帮助 | `jmake --version`、`jmake --help` | 无工程也能使用；单独执行 `jmake` 显示帮助 |
 
-build 的 list/show/plan/generate 互斥。查询不调用 Hook；若某个输入只有 before 才能准备，计划可以如实报告缺失。IDE 预期可选每个 Target/Profile 的 `compile_commands.json` 以获得真实目录和 argv；内核模块的 IDE 支持依赖 Kbuild 可提供的信息。
+build 的 list/show/plan/generate 互斥。查询不调用 Hook；若某个输入只有 before 才能准备，计划可以如实报告缺失。IDE 可选择每个 Target/Profile 的 `compile_commands.json` 以获得真实目录和 argv；内核模块的 IDE 支持依赖 Kbuild 可提供的信息。
 
 ## 如何读一次失败
 

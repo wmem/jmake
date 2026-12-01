@@ -1,6 +1,6 @@
 # 持续开发的 Agent 编排方案（按最新调度要求更新）
 
-用户最新确认：创建 Main、开发、验证与审阅 Codex 会话时，**每次显式指定模型 `gpt-6.1-sol`、推理强度 `high` 与服务优先级 `fast`**；Main 创建的后续子 Agent 默认同样使用三项设置，不允许回落到模型/推理/服务档位的默认值。Agent 优先推进，技术方案可以先按合理建议实现并登记决策，批次审阅按既定合同分类，不通过审阅不断追加产品要求。**本文记录这些组织要求和实现建议，不代表已经启动正式开发。**已批准的产品需求、技术设计和测试门槛分别见[最终决策](decisions.md)、[开发阶段任务书](stages.md)及[验收索引](evidence.md)。开发必须以 /home/mem/work/project/common/tools/jmake/work 为正式工程；父目录设计、P0 原型与旧 Xmake 工具只读。
+用户最新确认：创建 Main、开发、验证与审阅 Codex 会话时，**每次显式指定模型 `gpt-6.1-sol`、推理强度 `high` 与服务优先级 `fast`**；Main 创建的后续子 Agent 默认同样使用三项设置，不允许回落到模型/推理/服务档位的默认值。Agent 优先推进，技术方案可以先按合理建议实现并登记决策，批次审阅按既定合同分类，不通过审阅不断追加产品要求。**用户已在当前Main会话明确授权并启动正式开发；实际进度见仓库根DEVELOPMENT-STATUS.md。**已批准的产品需求、技术设计和测试门槛分别见[最终决策](decisions.md)、[开发阶段任务书](stages.md)及[验收索引](evidence.md)。开发必须以 /home/mem/work/project/common/tools/jmake/work 为正式工程；父目录设计、P0 原型与旧 Xmake 工具只读。
 
 ## 一、目标与可交付成果
 
@@ -17,7 +17,7 @@
 | **验证 Worker** | 与实现分离，GPT-6.1-Sol High、**Fast** | 根据验收合同编写黑盒和故障注入、在隔离工程跑负例，报告覆盖缺口 | 不能把同一开发者的自测当作独立证明 |
 | **独立 Reviewer** | 独立会话，GPT-6.1-Sol High、**Fast** | 审查 diff、接口/原语义、错误和取消路径、未覆盖场景；有争议时复现实测 | 不代替 Main 作产品范围变更，不能因为实现困难降低门槛 |
 
-10900k 的模型列表已确认 `gpt-6.1-sol` 支持 `high`。**会话创建必须同时显式指定 `model="gpt-6.1-sol"`、`model_reasoning_effort="high"`、`service_tier="fast"`**（Codex 的 Fast/priority 为等价服务档位），而不是仅依赖 Gateway 的全局默认。Main 派生的子 Agent 也要继承同一组设置；如果具体 spawn 接口支持覆盖，仍明确传递，避免不同版本的继承行为造成差异。创建后检查实际生效的 model/effort/service tier，不能仅凭配置文本认定已生效。**当前暴露给 GPT 的 Gateway `create_session`/`delegate_codex` 接口只有 model 和 reasoning_effort，没有 service_tier 字段**：这是实施前必须解决的工具接入缺口，需由 Gateway 增加该参数的透传、使用已验证的会话级 Codex 配置覆盖或提供等效会话创建入口；不得擅自以全局 Fast 默认替代三项显式指定，也不得假报配置成功。具体配置参考 [Codex 配置字段](https://github.com/openai/codex/blob/main/codex-rs/config/src/config_toml.rs) 与 [API Fast 模式](https://developers.openai.com/api/docs/guides/fast-mode)。旧 P0/Astra 会话仅作参考，不代替新的 GPT-6.1-Sol Main。
+10900k 的模型列表已确认 `gpt-6.1-sol` 支持 `high`。**会话创建必须同时显式指定 `model="gpt-6.1-sol"`、`model_reasoning_effort="high"`、`service_tier="fast"`**（Codex 的 Fast/priority 为等价服务档位），而不是仅依赖 Gateway 的全局默认。Main 派生的子 Agent 也要继承同一组设置；如果具体 spawn 接口支持覆盖，仍明确传递，避免不同版本的继承行为造成差异。创建后检查实际生效的 model/effort/service tier，不能仅凭配置文本认定已生效。**当前暴露给 GPT 的 Gateway `create_session`/`delegate_codex` 接口只有 model 和 reasoning_effort，没有 service_tier 字段**：这是原调度研究记录的可见性缺口。后续用户明确授权复用当前手动创建的Main，并已为会话配置Fast；原生子Agent显式指定gpt-6.1-sol/high，spawn不暴露service tier，实际Fast记unknown而不阻塞工作，也不擅改全局Gateway设置。不得假报未回读的档位已验证。具体配置参考 [Codex 配置字段](https://github.com/openai/codex/blob/main/codex-rs/config/src/config_toml.rs) 与 [API Fast 模式](https://developers.openai.com/api/docs/guides/fast-mode)。旧 P0/Astra 会话仅作参考，不代替新的 GPT-6.1-Sol Main。
 
 Gateway 当前未设置硬性 Codex 并发上限（`execution_limits.codex=0`），这不表示服务器具备无限资源。建议常态 **1 Main + 2 个并行实现 Worker + 1 个阶段验证/审阅 Worker**。只有任务相互独立、磁盘与 CPU 资源足够时增加第 3 个实现 Worker；用户最新授权已取消仿真任务数量上限，仿真可按实际资源并行；项目不再另设 CPU 限额，可使用环境暴露的**全部可用 CPU（包含 SMT）**；Main 按实际 affinity/nproc 协调编译、测试和运行。当前环境实测 nproc=20、affinity=0–19；大型内核、UML、固件/设备集成测试须占用明确的 pool；并行数由 Main 调度，不通过每个 Worker 各自开满 nproc 叠加。2026-12-01 用户追加授权允许使用全部可用逻辑 CPU，取代原物理核上限；用户后续又明确取消仿真数量限制；Main 继续协调 CPU、内存、磁盘与输出目录，不设置额外固定并发上限。
 

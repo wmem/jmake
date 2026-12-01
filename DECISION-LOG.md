@@ -71,3 +71,7 @@ Rule新增可选preserveOnFailure，默认false保持F02。Graph Worker实现原
 ## I018 · 2026-12-02 · 模块安装准备态 · 合同修复
 
 Main复现Installer仍在运行时另一命令可消费临时ready文件。ready现在显式分preparing/success，只有同一Installer异步调用链可内部use准备中的包；其它命令和list均视为pending，全部成功才公开就绪。每次use即使已有缓存也复核准备态和安装树。安装写前拒绝受管root/manifest/lock/loader/ready符号链接重定向，保留外部文件。五项真实CLI/本地npm回归通过，交独立复验。
+
+## I019 · 2026-12-02 · P5工具独立审阅 · 合同修复
+
+Reviewer复现pyOCD同request_id但错误operation被flash接受（A），以及probes FAIL/exit0被接受（B中）。独立包55585a6同时校验ID/operation和所有操作PASS，Python probes成功明确标PASS，作者23+5及独立原反例通过。Firmware显式in-place在managed恢复前snapshot未确认candidate导致重试多转换一层（A）；插件在同一锁内先执行空输出managed请求完成恢复再读输入，不引入私有Core接口。跨owner原in-place fixture被正确拒绝，改为未受管输入正例并保留独立跨owner负例，禁止以方便API绕过共享生产者保护。FW修复等待独立原例复验。

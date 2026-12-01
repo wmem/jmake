@@ -1,6 +1,6 @@
 # 从数据脚本到可增量生成的 C、头文件与 SystemVerilog
 
-**最终已确认**　@jmake/dtc 是内置 Command + API + 文件 Rule 插件；jmake.js 顶层导出 dtc 配置。数据脚本注入 dtc_include/get/update/replace/remove 等函数，并允许普通 JS import；同步 include 必须保持即时合并。模板保留四种简洁标签，代码为 JavaScript，不使用 Lua/EJS，不再有 Action。**已批准的首版限制**：数据依赖链不支持 top-level await；跨执行隔离返回的最终全局树为可序列化结构化数据。**主动 jmake dtc 不默认执行 Project/Target 构建 Hook**，与 Rule 生成共享必要的受管输出、锁和失败保护。函数签名与底层 Worker 技术是实现细节，正式渲染/构建仍未验收。[实验](../plan/research.md)、[最终决策](../plan/decisions.md)。
+**最终已确认**　@jmake/dtc 是内置 Command + API + 文件 Rule 插件；jmake.js 顶层导出 dtc 配置。数据脚本注入 dtc_include/get/update/replace/remove 等函数，并允许普通 JS import；同步 include 必须保持即时合并。模板保留四种简洁标签，代码为 JavaScript，不使用 Lua/EJS，不再有 Action。**已批准的首版限制**：数据依赖链不支持 top-level await；跨执行隔离返回的最终全局树为可序列化结构化数据。**主动 jmake dtc 不默认执行 Project/Target 构建 Hook**，与 Rule 生成共享必要的受管输出、锁和失败保护。函数签名与底层 Worker 技术是实现细节，正式渲染/构建和旧Lua字节差分已[独立复验](../development/p4-review.md)。[实验](../plan/research.md)、[最终决策](../plan/decisions.md)。
 
 ## include 返回的那一刻能看到什么
 

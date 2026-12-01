@@ -1,18 +1,16 @@
 # 建立并检查一个 C 工程
 
-已批准的工程入口与 C 库方向用于此例。库签名待定，正式安装与 hello 示例尚未产品验收。本次验证的是[冷启动配置](../plan/research.md)。
-
-本例要把 `src/main.c` 编译为打印 `hello` 的本机程序。它展示 Jmake 正式发行后的最短路径；当前仓库没有可安装的产品 CLI。下面所有结果均为预期，不能用原型替换 `jmake` 来签收这个示例。
+本例用随发行提供的 @jmake/c 将 src/main.c 编译为打印 hello 的程序。完整可复制工程在 examples/hello；正式CLI回归见 tests/acceptance/manual.test.mjs。消费工程不需要 package.json 或 TypeScript 编译环境。
 
 ## 运行前准备什么
 
 | 用途 | 需要准备 |
 | --- | --- |
-| 运行正式工具 | Linux、Node.js 24、npm、Ninja，以及未来发布的 Jmake CLI。发行采用 npm 全局安装，消费工程无需编译 TypeScript |
+| 运行正式工具 | Linux、Node.js 24、npm、Ninja，以及本地打包的 Jmake CLI。发行采用 npm 全局安装，消费工程无需编译 TypeScript |
 | 编译本例 | 可定位的本机 GCC。交叉工具链、内核准备树由对应目标单独提供 |
 | 使用内置库 | C 规则库随发行版固定版本提供；本例不用单独安装 Git 插件，也无需根 package.json |
 
-正式发行后，可对已取得的实际发行包执行 `npm install --global <发行包.tgz>`，再用 `jmake --version` 检查入口。尖括号代表未来的实际包路径。验证主机用过 Node v24.15.0、npm 11.12.1、Ninja 1.11.1 和 GCC 13.3.0；这些是原型的实测组合，最低兼容版本仍待发行验收。
+可对构建好的实际发行包执行 `npm install --global <发行包.tgz>`，再用 `jmake --version` 检查入口。尖括号需替换为实际包路径；也可用 --prefix 指定个人安装目录，无需系统安装。验证主机用过 Node v24.15.0、npm 11.12.1、Ninja 1.11.1 和 GCC 13.3.0；这些是正式实现的实测组合；当前打包原生runner只签收Linux x86_64，其它宿主未测。
 
 ## 准备两个文件
 
@@ -27,7 +25,7 @@ int main(void) {
 }
 ```
 
-将下列工程配置保存为同目录下的 `jmake.js`。`default` 在配置阶段声明对象，`binary` 由普通规则库提供。没有安装需求时可省略 `install`。示例沿用基线中的 C 库调用形态，最终库签名需经 P2 验收。
+将下列工程配置保存为同目录下的 `jmake.js`。`default` 在配置阶段声明对象，`binary` 由普通规则库提供。没有安装需求时可省略 `install`。binary/gcc 是已实现的公开工厂。
 
 ```javascript
 export default async function ({ use, target }) {

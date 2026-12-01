@@ -1,6 +1,6 @@
 {% section id="guide:home" title="从一个工程开始使用 Jmake" %}
 
-{% directory-order items=["start.md","targets-rules.md","requests.md","dependencies.md","tools.md"] /%}
+{% directory-order items=["start.md","targets-rules.md","requests.md","dependencies.md","tools.md","device-tools.md","release.md"] /%}
 
 工程作者首先要回答“我要交付什么文件”。一个命名的 Target 可以有多个 Profile，例如为同一程序生成两个参数不同的版本。文件如何产生由 Rule 描述，Jmake 汇总这些关系交给 Ninja。安装工具或运行主动操作各有自己的时机。
 
@@ -10,7 +10,11 @@
 4. [准备工具模块与源码依赖](dependencies.md)。工程开始使用外部 Git 插件或第三方源码时，再引入 install 和相应锁文件。
 5. [在一个配置中使用测试、生成与控制台](tools.md)。看到顶层导出、延迟工厂、.env 和显式命令怎样配合。
 
-本手册采用已确认的工程与插件范围；示例拼写待批准，正式 CLI 尚未验证。本轮实际运行的样本见[验证记录](../plan/research.md)。
+6. [固件、pyOCD与前台串口](device-tools.md)。显式封包、离线地址校验和工程.env参数。
+
+7. [本地发行与恢复](release.md)。从tgz消费，或从各Git bundle恢复精确源码，复跑统一发行验收。
+
+本手册采用已批准范围和实际公开API。hello、生成头/SV示例以正式CLI复跑；各阶段独立结果见[实现记录](../development/index.mdoc)，原型研究保留在历史验证页。
 
 若已经知道要查的命令，可直接打开[命令与故障查阅](requests.md)；签名是否已固定见[开发者规范](../spec/index.mdoc)。
 

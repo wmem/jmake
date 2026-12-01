@@ -1,6 +1,6 @@
 # spm JS 首批实现与兼容验证
 
-`@jmake/spm` 的 `installers.spm` 已接统一安装入口。安装配置仍为 `install.spm`，递归读旧 `xspm.json`，持久文件继续使用旧 `xspm-lock.json` 与 `.xspm/state/packages.json` v1。本页记录首批实现，不代表 P3/A15 整体通过。
+`@jmake/spm` 的 `installers.spm` 已接统一安装入口。安装配置仍为 `install.spm`，递归读旧 `xspm.json`，持久文件继续使用旧 `xspm-lock.json` 与 `.xspm/state/packages.json` v1。本页保留首批实现记录；后续完整受控服务独立结果见[P3审阅](p3-review.md)，真实私服鉴权仍BLOCKED。
 
 ## 调用与维护
 
@@ -18,4 +18,4 @@
 - 有对象时离线恢复、脏工作区保护、无 Lua Hook 的安装不需 Xmake。
 - 开发分支额外提交不会被 force 丢弃，no-dev 保留锁和开发树，status 只读，clean/prune 删除预检和维护边界。
 
-首轮日志在 evidence/g2-spm/initial.log，三组退出 0。完整选择性 update/ref 删除/来源漂移/递归异常、旧工具大套差分、安装取消和跨命令竞争仍待补充与独立审阅。不能用这三组代签全部 A15。
+首轮日志在 evidence/g2-spm/initial.log，三组退出 0。随后选择性更新、移动ref、来源漂移、递归异常、旧CLI维护差分、取消和跨命令锁均已补测并独立复验；准确覆盖与环境边界见P3审阅。保留三组首轮日志，不以它们单独代签A15。

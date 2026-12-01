@@ -1,6 +1,6 @@
 # 一个命令怎样找到插件和工程配置
 
-**最终已确认**　Core 保留 install/build/clean/help/version 五个命令；内置和 Git 直接插件通过同一公开 commands 机制注册其它命令，工程 Task 同域冲突报错，加载插件不能自动添加构建 Hook。命令描述符、顶层配置域与延迟 Job Factory 有隔离机制证据，精确字段和正式 CLI 性能仍待 P1 实测。**jmake dtc 主动生成不默认触发构建 Hook**，只复用通用受管文件的锁/输出验证/恢复。[决策](../plan/decisions.md)。
+**最终已确认**　Core 保留 install/build/clean/help/version 五个命令；内置和 Git 直接插件通过同一公开 commands 机制注册其它命令，工程 Task 同域冲突报错，加载插件不能自动添加构建 Hook。命令描述符、顶层配置域与延迟 Job Factory 有隔离机制证据，精确字段已冻结于[公共API](../development/p1-api.md)，正式CLI独立回归通过；P6另测整工程性能。**jmake dtc 主动生成不默认触发构建 Hook**，只复用通用受管文件的锁/输出验证/恢复。[决策](../plan/decisions.md)。
 
 ## 谁声明命令
 
@@ -23,7 +23,7 @@ export const commands = {
 
 Core 将 `exports[configKey]` 原样交给处理器，由插件校验。两个命令可明确复用本包的同一域；建议跨包争用同一配置域时报告双方来源。install、default、beforeBuild、afterBuild 由 Core 所有。Installer 只从 install 对象中匹配键，与顶层配置域分开。构建规则、普通导出函数与 CLI 可组合，调用普通函数不触发命令注册或 Installer。选项沿用 Task 的位置参数、类型、必填、帮助及 `--` 规则，执行上下文共享 paths/exec/log/use/args/options/signal。主动命令可显式请求 ctx.build，Hook 与 Installer 的重入限制继续生效。
 
-## 建议的发现与分派顺序
+## 发现与分派顺序
 
 | 请求 | 读什么、何时执行 default | 可观察结果 |
 | --- | --- | --- |

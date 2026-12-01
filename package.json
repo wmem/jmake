@@ -18,11 +18,15 @@
     "dist",
     "bin",
     "native",
-    "docs"
+    "docs",
+    "examples",
+    "README.md"
   ],
   "scripts": {
     "build": "tsc && cc -std=c11 -O2 -Wall -Wextra native/runner.c -o dist/jmake-runner",
-    "test": "node --test --test-concurrency=1 tests/unit/*.test.mjs tests/graph/*.test.mjs tests/cli/*.test.mjs tests/acceptance/*.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/unit/*.test.mjs tests/graph/*.test.mjs tests/cli/*.test.mjs tests/acceptance/*.test.mjs",
+    "package:release": "npm run build && node scripts/package-release.mjs",
+    "test:release": "node --test --test-concurrency=1 tests/release/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "24.3.0",

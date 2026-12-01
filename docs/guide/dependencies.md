@@ -1,12 +1,12 @@
 # 准备工具模块与源码依赖
 
-已批准的安装与锁语义在此适用。示例 Git 地址与函数为占位；本轮验证了[模块未安装时的配置引导](../plan/research.md)，正式发布与安装待验。
+模块/Installer、真实Git、npm回环registry、旧spm锁和Lua差分已经[独立复验](../development/p3-review.md)。示例Git地址和describeBoard是第三方包占位；实际四包可用交付的本地目录、tgz或独立Git提交安装。真实私服鉴权另列BLOCKED。
 
 工程可能同时依赖一个生成工具和一份要编进程序的 HAL 源码。工具要能被 JS 导入，HAL 要出现在编译器能够读取的 Git 工作区。把它们分开声明，另一位开发者才能恢复两种依赖各自的版本。
 
 ## 从独立 Git 仓库使用工具函数
 
-以下用虚构的 `board-tools` 说明普通第三方包的接法。URL、tag 以及包导出的 `describeBoard` 都是示例占位，换成自己已有的 ESM 包。这里没有为 firmware 等待讨论插件确定函数名。
+以下用虚构的 `board-tools` 说明普通第三方包的接法。URL、tag 以及包导出的 `describeBoard` 都是示例占位，换成自己已有的 ESM 包。四个实际工具的API分别见其包内README。
 
 ```javascript
 export const install = {

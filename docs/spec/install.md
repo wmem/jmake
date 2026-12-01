@@ -1,6 +1,6 @@
 # 工程级模块加载与 Installer 协议
 
-已批准 D02/D08 约束准备、锁和 Installer 次序。新命令发现仅增加消费已准备包的途径，签名待决。本轮验证了[冷配置求值](../plan/research.md)，完整 npm 矩阵待验。
+已批准 D02/D08 约束准备、锁和 Installer 次序。公开Command与Installer接口已实现，[独立安装/spm报告](../development/p3-review.md)区分真实受控服务通过与私服鉴权BLOCKED。
 
 npm 为项目准备可以导入的 JS 包；只有工程的 `install` 对象与已发现的处理器匹配时，Jmake 才会调用相应 Installer。纯函数包、规则库和源码依赖管理器由此可以复用同一个加载入口。
 
@@ -14,7 +14,7 @@ npm 为项目准备可以导入的 JS 包；只有工程的 `install` 对象与�
 
 工程保留 `.jmake/modules/package-lock.json`；旁边的 package.json、loader.mjs、node_modules 和就绪状态由工具生成。工程根已有 Node 工程不受污染。`use(name)` 只接受内置或直接声明的模块；外部模块由工程私有 loader 使用原生 `import.meta.resolve` / `import()` 加载。求值前检查实际入口和必需安装树。拒绝缺直接包、缺必需传递依赖、解析到未声明的外部位置或向父目录同名包回退。插件内部依赖仍由 npm/Node 处理，无全局自定义 loader 或 NODE_PATH 注入。配置及插件为受信任代码。
 
-配置模块顶层在 ESM 求值时会运行，应保持轻量；不能静态 import 尚待此工程 install 安装的包。alias、复杂 peer/optional 与条件 exports 的完整矩阵待 P3 验收。
+配置模块顶层在 ESM 求值时会运行，应保持轻量；不能静态 import 尚待此工程 install 安装的包。alias、required peer、optional缺省、条件exports均有P3受控服务独立样本。
 
 ## 一个安装请求的顺序
 

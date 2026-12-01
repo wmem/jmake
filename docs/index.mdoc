@@ -4,13 +4,13 @@
 
 Jmake 面向需要把源码、生成文件、库与最终交付物放在同一张依赖图里管理的工程。用一个 jmake.js 声明 Target、Profile 和文件 Rule，由 Ninja 调度；安装依赖、运行测试、打开串口各有主动入口。普通工程用内置标准库，工程专用流程可写 Task，独立 Git 插件享有与内置模块相同的接口。
 
-**开发状态（2026-12-01）**　用户已批准正式开发，当前会话作为唯一 Main，在 work 内完成本地 Git 基线并启动实现与独立审阅。Core 已有正式 CLI、Ninja 和原生受管执行器，P1 正在关闭独立验证发现的缺陷；整体产品尚未签收。[实现接口与阶段记录](development/index.mdoc)区分实际结果和剩余工作。产品范围以[最终决策](plan/decisions.md)为准。
+**开发状态（2026-12-02）**　Core、C/Linux、模块/spm受控环境、DTC及受管失败保旧已完成独立阶段审阅。四个独立Git工具正在完成回归与独立审阅，P6真实工程性能及统一发行进行中。[实现接口与阶段记录](development/index.mdoc)列实际证据，整体尚未签收；产品范围以[最终决策](plan/decisions.md)为准。
 
 | 阅读目的 | 路线 |
 | --- | --- |
 | 从一个工程开始使用 | [使用手册](guide/index.mdoc)从最小 C 程序走到同一份 jmake.js 中的工具、测试和设备配置 |
 | 评审产品与接口 | 先从[核心与模块分工](spec/index.mdoc)理解文件图、执行和安装，再看[统一 Command](spec/commands.md)、[DTC](spec/dtc.md)、[交付与设备](spec/tools.md)和[CTest](spec/ctest.md) |
-| 决定是否批准整个实施范围 | 先读[最终决策](plan/decisions.md)，再核对[实际目标内核与 UML](plan/kernel.md)和[调查证据](plan/research.md)，按[完整任务书](plan/stages.md)审 P1–P6 交付门槛，最后评审[Agent 调度组织](plan/agent-orchestration.md) |
+| 核对完整实施与验收范围 | 先读[最终决策](plan/decisions.md)，再核对[实际目标内核与 UML](plan/kernel.md)和[调查证据](plan/research.md)，按[完整任务书](plan/stages.md)审 P1–P6 交付门槛，查看[Agent 调度组织](plan/agent-orchestration.md) |
 
 Core 提供 Rule/Target/Profile/Graph/Ninja、Task/Hook/CLI、模块/Installer 机制；@jmake/c、@jmake/linux、@jmake/spm、@jmake/dtc 随发行交付。jmake-firmware、jmake-pyocd、jmake-console、jmake-ctest 可按工程安装并锁定。所有阶段的签收共同引用同一份 [A01–A20 索引](plan/evidence.md)。出版与实现授权分开，当前尚无已发布产品。
 
