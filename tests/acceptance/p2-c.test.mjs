@@ -179,3 +179,12 @@ test('GCC native single-argument size failure is reported without successful art
  await write(dir,'main.c','int main(void){return sizeof(LARGE)==150001?0:1;}');
  const result=await run(dir,['build','app','--json','-j4']);assert.equal(result.code,1);assert.match(result.stderr,/Argument list too long/);const request=JSON.parse(result.stdout);assert.equal(request.status,'failed');assert.deepEqual(request.instances[0].artifacts,{});
 });
+
+test('ABI follows actual source-language toolchain flags and ignores unused language flags',async()=>{
+ const dir=await fixture('language-abi',`export default async({use,target})=>{const c=await use('@jmake/c');target('dep',c.staticLibrary({default:false,files:['dep.cpp'],toolchain:c.gcc({cxxflags:['-m32']})}));target('app',c.binary({files:['main.c'],deps:['dep'],toolchain:c.gcc({flags:['-m64']})}));};`);
+ await write(dir,'dep.cpp','int dep(void){return 1;}');await write(dir,'main.c','int main(void){return 0;}');
+ const failed=await run(dir,['build','app','--plan','--json']);assert.equal(failed.code,1);assert.match(failed.stderr,/Incompatible ABI bits/);
+ await write(dir,'jmake.js',`export default async({use,target})=>{const c=await use('@jmake/c');target('app',c.binary({files:['main.c'],toolchain:c.gcc({flags:['-m64'],cxxflags:['-m32'],asflags:['-m32']})}));};`);
+ const planned=JSON.parse(success(await run(dir,['build','app','--plan','--json'])).stdout);assert.equal(planned.instances[0].metadata.c.abi.bits,'64');
+ const result=await build(dir);success(await execute(state(result,'app').artifacts.primary,[],dir));
+});

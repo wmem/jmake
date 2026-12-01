@@ -74,7 +74,12 @@ async function resolve(ctx:Context,kind:Kind,options:COptions):Promise<Resolved>
  const required=[...(tc.flags??[]),...(tc.sysroot?[`--sysroot=${path.resolve(root,tc.sysroot)}`]:[])];
  const macroFlags=(value.defines??[]).map((define:string)=>`-D${define}`);
  for(const flags of [value.cflags??[],value.cxxflags??[],value.asflags??[]])checkDefines([...required,...(tc.cflags??[]),...macroFlags,...flags]);
- const abi=abiOf(tool.target,tc,value,[...required,...tc.cflags??[],...value.cflags??[],...value.cxxflags??[],...value.asflags??[]]);
+ const abi=abiOf(tool.target,tc,value,required);
+ const languageFlags=(file:string)=>{
+  const cxx=value.language?value.language==='c++':isCxx(file),assembly=value.language?value.language.startsWith('assembler'):/\.(s|S|asm)$/.test(file);
+  return assembly?[...tc.asflags??[],...value.asflags??[]]:cxx?[...tc.cflags??[],...tc.cxxflags??[],...value.cflags??[],...value.cxxflags??[]]:[...tc.cflags??[],...value.cflags??[]];
+ };
+ for(const file of files)compatible(abi,abiOf(tool.target,tc,value,[...required,...languageFlags(file)]),file);
  for(const item of describe(dependencies(ctx,options)))compatible(abi,item.data.abi,item.key);
  const rules:Rule[]=[],objects:string[]=[],database:any[]=[],commands:any[]=[],written:Record<string,string>={};
  const inputs=(value.inputs??[]).map((file:string)=>path.resolve(root,file));
@@ -83,7 +88,7 @@ async function resolve(ctx:Context,kind:Kind,options:COptions):Promise<Resolved>
  const compilation=(file:string,object:string):string[]=>{
   const ext=path.extname(file),cxx=value.language?value.language==='c++':isCxx(file),assembly=value.language?value.language.startsWith('assembler'):/^\.(s|S|asm)$/.test(ext);
   if(!value.language&&!cxx&&!assembly&&ext!=='.c')throw new Error(`Unsupported C/C++ source type: ${file}`);
-  const flags=assembly?[...(tc.asflags??[]),...value.asflags??[]]:cxx?[...(tc.cflags??[]),...(tc.cxxflags??[]),...value.cflags??[],...value.cxxflags??[]]:[...(tc.cflags??[]),...value.cflags??[]];
+  const flags=languageFlags(file);
   checkDefines([...required,...macroFlags,...flags]);
   return [cxx?tool.cxx!:tool.cc,...required,...(kind==='shared'?['-fPIC']:[]),...flags,...(value.includes??[]).flatMap((include:string)=>['-I',include]),...macroFlags,...(value.language?['-x',value.language]:[]),...(value.language==='assembler'||(!value.language&&(ext==='.s'||ext==='.asm'))?['-x','assembler',`-Wa,--MD,${object}.d`]:['-MMD','-MF',object+'.d','-MQ',object]),'-c',file,'-o',object];
  };
