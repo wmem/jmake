@@ -33,7 +33,7 @@ export async function execute(program,args,options={}) {
 const lua=value=>JSON.stringify(value);
 export async function configure(optimization='-O0') {
  const includes=['vendor/cmlib/src/include','vendor/cmlib/src/include/platform','vendor/cmlib/test/support','vendor/cautest/include'].map(file=>path.join(fixture,file));
- const cflags=['-m64','-std=gnu99',optimization,'-g','-Wall','-Wextra','-ffunction-sections','-fdata-sections'];
+ const cflags=['-m64','-std=gnu99',optimization,'-g','-Wall','-Wextra','-ffunction-sections','-fdata-sections',`-ffile-prefix-map=${fixture}/=`];
  const ldflags=['-m64'];
  const targets=manifest.targets.map(target=>({...target,files:[...target.files,'vendor/cautest/core/cautest.c',`generated/${target.suite}/main.c`,`generated/${target.suite}/registry.c`].map(file=>path.join(fixture,file))}));
  await writeJSON(path.join(fixture,'configuration.json'),{optimization,cflags,ldflags,includes,targets});

@@ -24,7 +24,7 @@
 
 ## 参数与成本证据
 
-共享语义参数是 `-m64 -std=gnu99 -O0/-O2 -g -Wall -Wextra -ffunction-sections -fdata-sections`；四个 include 目录次序固定，无额外项目宏，链接 `-m64`，cm_export 保留实际 section 脚本。原生 C 仪器逐 argv 记录后直接 exec 同一 GCC，无每次编译 Node 启动。比较移除仅输出/depfile 参数、分离 include 语法并保留有序 flags/include；逐目标将真实 `.o` 映射回来源，比较有序链接输入和 flags。Xmake `-Wl,-T,script` 与 Jmake `-T script` 明确等义归一。源码、头文件、链接顺序、目标及实际运行值必须一致，差异中止本轮。
+共享语义参数是 `-m64 -std=gnu99 -O0/-O2 -g -Wall -Wextra -ffunction-sections -fdata-sections`，并同时显式添加 `-ffile-prefix-map=<共同源根>/=`，统一绝对/相对源 argv 产生的 `__FILE__` 字符串；四个 include 目录次序固定，无额外项目宏，链接 `-m64`，cm_export 保留实际 section 脚本。原生 C 仪器逐 argv 记录后直接 exec 同一 GCC，无每次编译 Node 启动。比较移除仅输出/depfile 参数、分离 include 语法并保留有序 flags/include；源 argv 按共同 cwd 解析到同一个真实文件（Xmake改写相对路径，Jmake保留绝对路径）。逐目标将真实 `.o` 映射回来源，比较有序链接输入和 flags。Xmake `-Wl,-T,script` 与 Jmake `-T script` 明确等义归一。源码、头文件、链接顺序、目标及实际运行值必须一致，差异中止本轮。
 
 Ninja 仪器 fork/等待真实 Ninja 并保留原始起止时间，记录每个 Jmake 请求的 Ninja 时长。整个 CLI 减 Ninja 得到“引擎外侧成本”，包含启动、配置、图生成、恢复和 JS 收尾，不能误称纯图算法时间。另单列 `--plan --json` 只读校验与 `--generate --output ... --json` 图生成请求成本；它们不编译，生成会写图状态，二者不混入用户 build 数字。Ninja 进度逐动作拆分 CC/LINK、C metadata 和实例就绪动作，编译器查询/特征探测单列。Xmake 的编译/链接数来自同一原生仪器。
 
