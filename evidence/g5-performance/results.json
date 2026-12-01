@@ -1,0 +1,2123 @@
+{
+  "status": "success",
+  "measurements": true,
+  "jobs": 20,
+  "rounds": 5,
+  "sourceCommit": "fc509b73302a752b094e80d2ff5166f183cbf29d",
+  "frozenCore": {
+    "sourceCommit": "ba50171f0d8a70b0cd0c8ed7ddefbe4e08714c6e",
+    "filename": "jmake-0.1.0-dev.1.tgz",
+    "sha256": "00b02e71afa2a71fdc6695a4426d76b19a17e98d1a889a73355b7e035cca241e",
+    "integrity": "sha512-Fp80tqphTkGDZ0AnoOKEPpQJG082m1gu0tjyRwzJaTlWTEcq8d95MtGm/uGQNPemcZJ+lSGd62P1DpsBotirDg==",
+    "files": [
+      "bin/jmake.mjs",
+      "dist/cli.d.ts",
+      "dist/cli.js",
+      "dist/core/commands.d.ts",
+      "dist/core/commands.js",
+      "dist/core/config.d.ts",
+      "dist/core/config.js",
+      "dist/core/context.d.ts",
+      "dist/core/context.js",
+      "dist/core/graph.d.ts",
+      "dist/core/graph.js",
+      "dist/core/lifecycle.d.ts",
+      "dist/core/lifecycle.js",
+      "dist/core/lock.d.ts",
+      "dist/core/lock.js",
+      "dist/core/modules.d.ts",
+      "dist/core/modules.js",
+      "dist/core/phases.d.ts",
+      "dist/core/phases.js",
+      "dist/core/registry.d.ts",
+      "dist/core/registry.js",
+      "dist/core/types.d.ts",
+      "dist/core/types.js",
+      "dist/index.d.ts",
+      "dist/index.js",
+      "dist/jmake-runner",
+      "dist/modules/c/helper.d.ts",
+      "dist/modules/c/helper.js",
+      "dist/modules/c/index.d.ts",
+      "dist/modules/c/index.js",
+      "dist/modules/c/options.d.ts",
+      "dist/modules/c/options.js",
+      "dist/modules/c/toolchain.d.ts",
+      "dist/modules/c/toolchain.js",
+      "dist/modules/dtc/data-worker.d.ts",
+      "dist/modules/dtc/data-worker.js",
+      "dist/modules/dtc/data.d.ts",
+      "dist/modules/dtc/data.js",
+      "dist/modules/dtc/generate.d.ts",
+      "dist/modules/dtc/generate.js",
+      "dist/modules/dtc/generator.d.ts",
+      "dist/modules/dtc/generator.js",
+      "dist/modules/dtc/index.d.ts",
+      "dist/modules/dtc/index.js",
+      "dist/modules/dtc/reference/get-path.d.ts",
+      "dist/modules/dtc/reference/get-path.js",
+      "dist/modules/dtc/reference/merge.d.ts",
+      "dist/modules/dtc/reference/merge.js",
+      "dist/modules/dtc/reference/object-kind.d.ts",
+      "dist/modules/dtc/reference/object-kind.js",
+      "dist/modules/dtc/reference/object-meta.d.ts",
+      "dist/modules/dtc/reference/object-meta.js",
+      "dist/modules/dtc/reference/remove-path.d.ts",
+      "dist/modules/dtc/reference/remove-path.js",
+      "dist/modules/dtc/reference/replace-path.d.ts",
+      "dist/modules/dtc/reference/replace-path.js",
+      "dist/modules/dtc/reference/update-path.d.ts",
+      "dist/modules/dtc/reference/update-path.js",
+      "dist/modules/dtc/reference/update-root.d.ts",
+      "dist/modules/dtc/reference/update-root.js",
+      "dist/modules/dtc/template.d.ts",
+      "dist/modules/dtc/template.js",
+      "dist/modules/dtc/types.d.ts",
+      "dist/modules/dtc/types.js",
+      "dist/modules/linux/index.d.ts",
+      "dist/modules/linux/index.js",
+      "dist/modules/linux/runner.d.ts",
+      "dist/modules/linux/runner.js",
+      "dist/modules/spm/index.d.ts",
+      "dist/modules/spm/index.js",
+      "docs/development/index.mdoc",
+      "docs/development/p1-acceptance.md",
+      "docs/development/p1-api.md",
+      "docs/development/p1-review.md",
+      "docs/development/p2-c.md",
+      "docs/development/p2-linux.md",
+      "docs/development/p2-review.md",
+      "docs/development/p3-preserve-review.md",
+      "docs/development/p3-review.md",
+      "docs/development/p3-spm.md",
+      "docs/development/p4-dtc.md",
+      "docs/development/p4-review.md",
+      "docs/edoc.config.js",
+      "docs/guide/dependencies.md",
+      "docs/guide/index.mdoc",
+      "docs/guide/requests.md",
+      "docs/guide/start.md",
+      "docs/guide/targets-rules.md",
+      "docs/guide/tools.md",
+      "docs/index.mdoc",
+      "docs/jmake-review.html",
+      "docs/plan/agent-orchestration.md",
+      "docs/plan/decisions.md",
+      "docs/plan/evidence.md",
+      "docs/plan/index.mdoc",
+      "docs/plan/kernel.md",
+      "docs/plan/p1.md",
+      "docs/plan/p3.md",
+      "docs/plan/research.md",
+      "docs/plan/stages.md",
+      "docs/spec/commands.md",
+      "docs/spec/core.md",
+      "docs/spec/ctest.md",
+      "docs/spec/dtc.md",
+      "docs/spec/execution.md",
+      "docs/spec/index.mdoc",
+      "docs/spec/install.md",
+      "docs/spec/spm.md",
+      "docs/spec/tools.md",
+      "native/licenses/dtc-MIT.txt",
+      "native/runner.c",
+      "native/spm-bridge.lua",
+      "package.json"
+    ],
+    "runtime": "/home/mem/work/project/common/tools/jmake/work/.worktrees/performance/evidence/g5-performance/scratch/runtime/node_modules/jmake/bin/jmake.mjs"
+  },
+  "scriptCommit": "5376337fac4f2f3beffd88260412415effa10ef3",
+  "scriptHashes": {
+    "benchmark.mjs": "e6c3017482e5df591519b0e66a91e1c8bc94f42c7fa8d37ddced4b1cb5699161",
+    "benchmark-lib.mjs": "9e3f1f970ea5529cd8cc755438ba3c4c81d6578f0687cdd9f5685ba1a0b78c6a",
+    "benchmark-prepare.mjs": "c9d171b4b76d3a405b61175d7bd40763e4b622ee78e65819bd82f7030f201d8e"
+  },
+  "results": [
+    {
+      "round": 1,
+      "scenario": "cold",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 841.54312,
+      "ninjaMs": 447.415941,
+      "outsideNinjaMs": 394.12717900000007,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "cold",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 2789.944743,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "noop",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 393.458188,
+      "ninjaMs": 6.419439,
+      "outsideNinjaMs": 387.038749,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": 24,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "noop",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 332.719815,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 386.20045,
+      "ninjaMs": 39.278942,
+      "outsideNinjaMs": 346.921508,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": 26,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 361.182502,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 529.09657,
+      "ninjaMs": 171.147749,
+      "outsideNinjaMs": 357.94882100000007,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": 108,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 1146.64793,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "flags",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 1427.77104,
+      "ninjaMs": 1077.226751,
+      "outsideNinjaMs": 350.54428900000016,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 1,
+      "scenario": "flags",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 2575.88085,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "cold",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 2460.183241,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "cold",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 788.526808,
+      "ninjaMs": 400.481893,
+      "outsideNinjaMs": 388.04491499999995,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "noop",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 320.292822,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "noop",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 345.208019,
+      "ninjaMs": 6.29537,
+      "outsideNinjaMs": 338.912649,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": 24,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 357.500808,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 375.894153,
+      "ninjaMs": 37.1467,
+      "outsideNinjaMs": 338.747453,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": 26,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 903.350102,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 505.429779,
+      "ninjaMs": 168.89454,
+      "outsideNinjaMs": 336.535239,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": 108,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "flags",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 2361.148464,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 2,
+      "scenario": "flags",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 1398.964334,
+      "ninjaMs": 1025.623822,
+      "outsideNinjaMs": 373.340512,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "cold",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 782.110856,
+      "ninjaMs": 409.258752,
+      "outsideNinjaMs": 372.852104,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "cold",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 2248.011781,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "noop",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 367.628692,
+      "ninjaMs": 6.555844,
+      "outsideNinjaMs": 361.072848,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": 24,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "noop",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 313.178678,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 381.848023,
+      "ninjaMs": 37.314772,
+      "outsideNinjaMs": 344.533251,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": 26,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 364.023133,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 527.633792,
+      "ninjaMs": 174.497587,
+      "outsideNinjaMs": 353.13620499999996,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": 108,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 924.717225,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "flags",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 1430.508247,
+      "ninjaMs": 1069.707945,
+      "outsideNinjaMs": 360.8003019999999,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 3,
+      "scenario": "flags",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 2268.026769,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "cold",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 2247.438851,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "cold",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 794.296073,
+      "ninjaMs": 402.030799,
+      "outsideNinjaMs": 392.265274,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "noop",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 342.272781,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "noop",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 380.559156,
+      "ninjaMs": 6.293094,
+      "outsideNinjaMs": 374.266062,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": 24,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 374.106054,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 378.222013,
+      "ninjaMs": 36.989932,
+      "outsideNinjaMs": 341.232081,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": 26,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 915.8929,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 498.202265,
+      "ninjaMs": 165.718473,
+      "outsideNinjaMs": 332.483792,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": 108,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "flags",
+      "engine": "xmake",
+      "order": 1,
+      "ms": 2542.868383,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 4,
+      "scenario": "flags",
+      "engine": "jmake",
+      "order": 2,
+      "ms": 1423.198388,
+      "ninjaMs": 1050.437854,
+      "outsideNinjaMs": 372.760534,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "cold",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 793.686467,
+      "ninjaMs": 399.755284,
+      "outsideNinjaMs": 393.931183,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "cold",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 2448.903456,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "noop",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 394.78427,
+      "ninjaMs": 6.373119,
+      "outsideNinjaMs": 388.411151,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": 24,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "noop",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 349.739869,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 0,
+      "link": 0,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 396.869503,
+      "ninjaMs": 37.627437,
+      "outsideNinjaMs": 359.242066,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": 26,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 363.707865,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 1,
+      "link": 1,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 514.190563,
+      "ninjaMs": 169.810841,
+      "outsideNinjaMs": 344.379722,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": 108,
+      "metadataActions": 0,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 1007.715999,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 60,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 0,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "flags",
+      "engine": "jmake",
+      "order": 1,
+      "ms": 1429.162119,
+      "ninjaMs": 1041.71012,
+      "outsideNinjaMs": 387.4519990000001,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": 213,
+      "metadataActions": 24,
+      "readyActions": 24,
+      "probeCompile": 0,
+      "compilerQueries": 2,
+      "ninja": 1,
+      "passed": 83,
+      "targets": 24
+    },
+    {
+      "round": 5,
+      "scenario": "flags",
+      "engine": "xmake",
+      "order": 2,
+      "ms": 2538.776791,
+      "ninjaMs": null,
+      "outsideNinjaMs": null,
+      "compile": 141,
+      "link": 24,
+      "ninjaActions": null,
+      "metadataActions": null,
+      "readyActions": null,
+      "probeCompile": 0,
+      "compilerQueries": 5,
+      "ninja": 0,
+      "passed": 83,
+      "targets": 24
+    }
+  ],
+  "states": [
+    {
+      "round": 1,
+      "scenario": "cold",
+      "engine": "jmake",
+      "loadBefore": [
+        2.45,
+        1.65,
+        0.94
+      ],
+      "time": "2026-12-01T17:26:48.321Z",
+      "loadAfter": [
+        2.45,
+        1.65,
+        0.94
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "cold",
+      "engine": "xmake",
+      "loadBefore": [
+        2.45,
+        1.65,
+        0.94
+      ],
+      "time": "2026-12-01T17:26:49.480Z",
+      "loadAfter": [
+        2.25,
+        1.62,
+        0.94
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "noop",
+      "engine": "jmake",
+      "loadBefore": [
+        2.25,
+        1.62,
+        0.94
+      ],
+      "time": "2026-12-01T17:26:52.638Z",
+      "loadAfter": [
+        2.25,
+        1.62,
+        0.94
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "noop",
+      "engine": "xmake",
+      "loadBefore": [
+        2.25,
+        1.62,
+        0.94
+      ],
+      "time": "2026-12-01T17:26:53.307Z",
+      "loadAfter": [
+        2.25,
+        1.62,
+        0.94
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "loadBefore": [
+        2.25,
+        1.62,
+        0.94
+      ],
+      "time": "2026-12-01T17:26:53.911Z",
+      "loadAfter": [
+        2.25,
+        1.62,
+        0.94
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "loadBefore": [
+        2.25,
+        1.62,
+        0.94
+      ],
+      "time": "2026-12-01T17:26:54.595Z",
+      "loadAfter": [
+        2.25,
+        1.62,
+        0.94
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "loadBefore": [
+        2.25,
+        1.62,
+        0.94
+      ],
+      "time": "2026-12-01T17:26:55.300Z",
+      "loadAfter": [
+        2.25,
+        1.62,
+        0.94
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "loadBefore": [
+        2.25,
+        1.62,
+        0.94
+      ],
+      "time": "2026-12-01T17:26:56.104Z",
+      "loadAfter": [
+        2.39,
+        1.66,
+        0.95
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "flags",
+      "engine": "jmake",
+      "loadBefore": [
+        2.39,
+        1.66,
+        0.95
+      ],
+      "time": "2026-12-01T17:26:57.556Z",
+      "loadAfter": [
+        2.39,
+        1.66,
+        0.95
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "flags",
+      "engine": "xmake",
+      "loadBefore": [
+        2.39,
+        1.66,
+        0.95
+      ],
+      "time": "2026-12-01T17:26:59.262Z",
+      "loadAfter": [
+        2.39,
+        1.66,
+        0.95
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "cold",
+      "engine": "xmake",
+      "loadBefore": [
+        2.28,
+        1.65,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:02.163Z",
+      "loadAfter": [
+        2.28,
+        1.65,
+        0.96
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "cold",
+      "engine": "jmake",
+      "loadBefore": [
+        2.28,
+        1.65,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:04.956Z",
+      "loadAfter": [
+        2.28,
+        1.65,
+        0.96
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "noop",
+      "engine": "xmake",
+      "loadBefore": [
+        2.28,
+        1.65,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:06.066Z",
+      "loadAfter": [
+        2.28,
+        1.65,
+        0.96
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "noop",
+      "engine": "jmake",
+      "loadBefore": [
+        2.28,
+        1.65,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:06.682Z",
+      "loadAfter": [
+        2.18,
+        1.64,
+        0.96
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "loadBefore": [
+        2.18,
+        1.64,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:07.333Z",
+      "loadAfter": [
+        2.18,
+        1.64,
+        0.96
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "loadBefore": [
+        2.18,
+        1.64,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:07.969Z",
+      "loadAfter": [
+        2.18,
+        1.64,
+        0.96
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "loadBefore": [
+        2.18,
+        1.64,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:08.616Z",
+      "loadAfter": [
+        2.18,
+        1.64,
+        0.96
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "loadBefore": [
+        2.18,
+        1.64,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:09.805Z",
+      "loadAfter": [
+        2.18,
+        1.64,
+        0.96
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "flags",
+      "engine": "xmake",
+      "loadBefore": [
+        2.18,
+        1.64,
+        0.96
+      ],
+      "time": "2026-12-01T17:27:10.636Z",
+      "loadAfter": [
+        2.8,
+        1.78,
+        1
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "flags",
+      "engine": "jmake",
+      "loadBefore": [
+        2.8,
+        1.78,
+        1
+      ],
+      "time": "2026-12-01T17:27:13.273Z",
+      "loadAfter": [
+        2.8,
+        1.78,
+        1
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "cold",
+      "engine": "jmake",
+      "loadBefore": [
+        2.8,
+        1.78,
+        1
+      ],
+      "time": "2026-12-01T17:27:15.009Z",
+      "loadAfter": [
+        2.8,
+        1.78,
+        1
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "cold",
+      "engine": "xmake",
+      "loadBefore": [
+        2.8,
+        1.78,
+        1
+      ],
+      "time": "2026-12-01T17:27:16.170Z",
+      "loadAfter": [
+        2.82,
+        1.8,
+        1.02
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "noop",
+      "engine": "jmake",
+      "loadBefore": [
+        2.82,
+        1.8,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:18.727Z",
+      "loadAfter": [
+        2.82,
+        1.8,
+        1.02
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "noop",
+      "engine": "xmake",
+      "loadBefore": [
+        2.82,
+        1.8,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:19.367Z",
+      "loadAfter": [
+        2.82,
+        1.8,
+        1.02
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "loadBefore": [
+        2.82,
+        1.8,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:20.002Z",
+      "loadAfter": [
+        2.82,
+        1.8,
+        1.02
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "loadBefore": [
+        2.82,
+        1.8,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:20.677Z",
+      "loadAfter": [
+        2.82,
+        1.8,
+        1.02
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "loadBefore": [
+        2.82,
+        1.8,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:21.327Z",
+      "loadAfter": [
+        2.82,
+        1.8,
+        1.02
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "loadBefore": [
+        2.67,
+        1.79,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:22.194Z",
+      "loadAfter": [
+        2.67,
+        1.79,
+        1.02
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "flags",
+      "engine": "jmake",
+      "loadBefore": [
+        2.67,
+        1.79,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:23.454Z",
+      "loadAfter": [
+        2.67,
+        1.79,
+        1.02
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "flags",
+      "engine": "xmake",
+      "loadBefore": [
+        2.67,
+        1.79,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:25.165Z",
+      "loadAfter": [
+        2.7,
+        1.81,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "cold",
+      "engine": "xmake",
+      "loadBefore": [
+        2.7,
+        1.81,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:27.760Z",
+      "loadAfter": [
+        2.7,
+        1.81,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "cold",
+      "engine": "jmake",
+      "loadBefore": [
+        2.7,
+        1.81,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:30.330Z",
+      "loadAfter": [
+        2.7,
+        1.81,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "noop",
+      "engine": "xmake",
+      "loadBefore": [
+        2.7,
+        1.81,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:31.480Z",
+      "loadAfter": [
+        2.7,
+        1.81,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "noop",
+      "engine": "jmake",
+      "loadBefore": [
+        2.56,
+        1.79,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:32.186Z",
+      "loadAfter": [
+        2.56,
+        1.79,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "loadBefore": [
+        2.56,
+        1.79,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:32.859Z",
+      "loadAfter": [
+        2.56,
+        1.79,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "loadBefore": [
+        2.56,
+        1.79,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:33.548Z",
+      "loadAfter": [
+        2.56,
+        1.79,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "loadBefore": [
+        2.56,
+        1.79,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:34.224Z",
+      "loadAfter": [
+        2.56,
+        1.79,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "loadBefore": [
+        2.56,
+        1.79,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:35.441Z",
+      "loadAfter": [
+        2.56,
+        1.79,
+        1.03
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "flags",
+      "engine": "xmake",
+      "loadBefore": [
+        2.56,
+        1.79,
+        1.03
+      ],
+      "time": "2026-12-01T17:27:36.243Z",
+      "loadAfter": [
+        2.44,
+        1.78,
+        1.02
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "flags",
+      "engine": "jmake",
+      "loadBefore": [
+        2.44,
+        1.78,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:39.077Z",
+      "loadAfter": [
+        2.44,
+        1.78,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "cold",
+      "engine": "jmake",
+      "loadBefore": [
+        2.44,
+        1.78,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:40.819Z",
+      "loadAfter": [
+        2.44,
+        1.78,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "cold",
+      "engine": "xmake",
+      "loadBefore": [
+        2.44,
+        1.78,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:41.915Z",
+      "loadAfter": [
+        2.32,
+        1.77,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "noop",
+      "engine": "jmake",
+      "loadBefore": [
+        2.32,
+        1.77,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:44.835Z",
+      "loadAfter": [
+        2.32,
+        1.77,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "noop",
+      "engine": "xmake",
+      "loadBefore": [
+        2.32,
+        1.77,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:45.529Z",
+      "loadAfter": [
+        2.32,
+        1.77,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "single-source",
+      "engine": "jmake",
+      "loadBefore": [
+        2.32,
+        1.77,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:46.177Z",
+      "loadAfter": [
+        2.32,
+        1.77,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "single-source",
+      "engine": "xmake",
+      "loadBefore": [
+        2.32,
+        1.77,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:46.892Z",
+      "loadAfter": [
+        2.22,
+        1.75,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "public-header",
+      "engine": "jmake",
+      "loadBefore": [
+        2.22,
+        1.75,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:47.567Z",
+      "loadAfter": [
+        2.22,
+        1.75,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "public-header",
+      "engine": "xmake",
+      "loadBefore": [
+        2.22,
+        1.75,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:48.412Z",
+      "loadAfter": [
+        2.22,
+        1.75,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "flags",
+      "engine": "jmake",
+      "loadBefore": [
+        2.22,
+        1.75,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:49.742Z",
+      "loadAfter": [
+        2.22,
+        1.75,
+        1.02
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "flags",
+      "engine": "xmake",
+      "loadBefore": [
+        2.22,
+        1.75,
+        1.02
+      ],
+      "time": "2026-12-01T17:27:51.473Z",
+      "loadAfter": [
+        2.12,
+        1.74,
+        1.02
+      ]
+    }
+  ],
+  "distributions": {
+    "cold": {
+      "jmake": {
+        "rawMs": [
+          841.54312,
+          788.526808,
+          782.110856,
+          794.296073,
+          793.686467
+        ],
+        "medianMs": 793.686467,
+        "minMs": 782.110856,
+        "p25Ms": 788.526808,
+        "p75Ms": 794.296073,
+        "maxMs": 841.54312
+      },
+      "xmake": {
+        "rawMs": [
+          2789.944743,
+          2460.183241,
+          2248.011781,
+          2247.438851,
+          2448.903456
+        ],
+        "medianMs": 2448.903456,
+        "minMs": 2247.438851,
+        "p25Ms": 2248.011781,
+        "p75Ms": 2460.183241,
+        "maxMs": 2789.944743
+      }
+    },
+    "noop": {
+      "jmake": {
+        "rawMs": [
+          393.458188,
+          345.208019,
+          367.628692,
+          380.559156,
+          394.78427
+        ],
+        "medianMs": 380.559156,
+        "minMs": 345.208019,
+        "p25Ms": 367.628692,
+        "p75Ms": 393.458188,
+        "maxMs": 394.78427
+      },
+      "xmake": {
+        "rawMs": [
+          332.719815,
+          320.292822,
+          313.178678,
+          342.272781,
+          349.739869
+        ],
+        "medianMs": 332.719815,
+        "minMs": 313.178678,
+        "p25Ms": 320.292822,
+        "p75Ms": 342.272781,
+        "maxMs": 349.739869
+      }
+    },
+    "single-source": {
+      "jmake": {
+        "rawMs": [
+          386.20045,
+          375.894153,
+          381.848023,
+          378.222013,
+          396.869503
+        ],
+        "medianMs": 381.848023,
+        "minMs": 375.894153,
+        "p25Ms": 378.222013,
+        "p75Ms": 386.20045,
+        "maxMs": 396.869503
+      },
+      "xmake": {
+        "rawMs": [
+          361.182502,
+          357.500808,
+          364.023133,
+          374.106054,
+          363.707865
+        ],
+        "medianMs": 363.707865,
+        "minMs": 357.500808,
+        "p25Ms": 361.182502,
+        "p75Ms": 364.023133,
+        "maxMs": 374.106054
+      }
+    },
+    "public-header": {
+      "jmake": {
+        "rawMs": [
+          529.09657,
+          505.429779,
+          527.633792,
+          498.202265,
+          514.190563
+        ],
+        "medianMs": 514.190563,
+        "minMs": 498.202265,
+        "p25Ms": 505.429779,
+        "p75Ms": 527.633792,
+        "maxMs": 529.09657
+      },
+      "xmake": {
+        "rawMs": [
+          1146.64793,
+          903.350102,
+          924.717225,
+          915.8929,
+          1007.715999
+        ],
+        "medianMs": 924.717225,
+        "minMs": 903.350102,
+        "p25Ms": 915.8929,
+        "p75Ms": 1007.715999,
+        "maxMs": 1146.64793
+      }
+    },
+    "flags": {
+      "jmake": {
+        "rawMs": [
+          1427.77104,
+          1398.964334,
+          1430.508247,
+          1423.198388,
+          1429.162119
+        ],
+        "medianMs": 1427.77104,
+        "minMs": 1398.964334,
+        "p25Ms": 1423.198388,
+        "p75Ms": 1429.162119,
+        "maxMs": 1430.508247
+      },
+      "xmake": {
+        "rawMs": [
+          2575.88085,
+          2361.148464,
+          2268.026769,
+          2542.868383,
+          2538.776791
+        ],
+        "medianMs": 2538.776791,
+        "minMs": 2268.026769,
+        "p25Ms": 2361.148464,
+        "p75Ms": 2542.868383,
+        "maxMs": 2575.88085
+      }
+    }
+  },
+  "queries": [
+    {
+      "mode": "--plan",
+      "round": 1,
+      "ms": 225.889917
+    },
+    {
+      "mode": "--plan",
+      "round": 2,
+      "ms": 248.243803
+    },
+    {
+      "mode": "--plan",
+      "round": 3,
+      "ms": 213.253615
+    },
+    {
+      "mode": "--plan",
+      "round": 4,
+      "ms": 225.251669
+    },
+    {
+      "mode": "--plan",
+      "round": 5,
+      "ms": 219.881613
+    },
+    {
+      "mode": "--generate",
+      "round": 1,
+      "ms": 299.824758
+    },
+    {
+      "mode": "--generate",
+      "round": 2,
+      "ms": 293.322829
+    },
+    {
+      "mode": "--generate",
+      "round": 3,
+      "ms": 301.084488
+    },
+    {
+      "mode": "--generate",
+      "round": 4,
+      "ms": 306.554948
+    },
+    {
+      "mode": "--generate",
+      "round": 5,
+      "ms": 294.535172
+    }
+  ],
+  "queryDistributions": {
+    "--plan": {
+      "rawMs": [
+        225.889917,
+        248.243803,
+        213.253615,
+        225.251669,
+        219.881613
+      ],
+      "medianMs": 225.251669,
+      "minMs": 213.253615,
+      "p25Ms": 219.881613,
+      "p75Ms": 225.889917,
+      "maxMs": 248.243803
+    },
+    "--generate": {
+      "rawMs": [
+        299.824758,
+        293.322829,
+        301.084488,
+        306.554948,
+        294.535172
+      ],
+      "medianMs": 299.824758,
+      "minMs": 293.322829,
+      "p25Ms": 294.535172,
+      "p75Ms": 301.084488,
+      "maxMs": 306.554948
+    }
+  }
+}
