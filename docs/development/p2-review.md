@@ -6,6 +6,8 @@
 
 | 项 | 分类/状态 | 原合同、复现与影响 |
 | --- | --- | --- |
-| C1 toolchain语言参数漏ABI | A，待修复 | stages P2-C/P2-X与p2-c承诺明显位宽冲突诊断。C++静库tc.cxxflags=-m32，app tc.flags=-m64；正式build --plan --json却exit0，dep实际命令含-m32而metadata ABI无bits。abi-language保留计划/命令，独立第7项断言失败。已同步C Owner及Main。 |
+| C1 toolchain语言参数漏ABI | A，已修复并独立复验 | stages P2-C/P2-X与p2-c承诺明显位宽冲突诊断。C++静库tc.cxxflags=-m32，app tc.flags=-m64；正式build --plan --json却exit0，dep实际命令含-m32而metadata ABI无bits。abi-language保留原失败。Main集成14509ed按实际源语言收集参数，同一第7项通过，独立C10项全过，见c-abi-fixed/p2-expanded。 |
 
-此为进行中的P2-C审阅，尚未签收；接口层、同名/工程外源、工具变更等剩余独立覆盖继续补充。P2-K不是本批任务范围。
+已补接口only依赖仅向消费者传播、Profile deps replace排除旧分支、before准备后glob展开、同名及工程外源稳定对象映射、真实工具mtime变化和linkerScript只影响相应动作。p2-expanded.log共10PASS、0skip。c-preintegration是首次取Owner独立提交遇依赖冲突、未完成构建时对旧dist运行的记录，不作为修复后证据；后来合并Main完整目标后才生成c-abi-fixed。
+
+当前P2-C独立范围未发现未关闭A/B；P2-K不是本批任务范围。最终阶段结论等同目标完整回归后记录。

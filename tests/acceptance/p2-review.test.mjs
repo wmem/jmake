@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
-import {mkdtemp,mkdir,writeFile,readFile,readdir,lstat,rm,stat,utimes} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,readFile,readdir,lstat,rm,stat,utimes,chmod} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -69,4 +69,25 @@ test('P2 review toolchain language flags participate in obvious ABI conflict che
  const f=await fixture(t,'abi-toolchain-cxxflags',{'dep.cpp':'int dep(void){return 1;}\n','main.c':'int main(void){return 0;}\n',
  'jmake.js':prelude+`target('dep',staticLibrary({files:['dep.cpp'],toolchain:gcc({cxxflags:['-m32']})}));target('app',binary({files:['main.c'],deps:['dep'],toolchain:gcc({flags:['-m64']})}));};`});
  const result=await f.run(['build','app','--plan','--json']);bad(result);assert.match(result.stderr,/ABI/);
+});
+
+test('P2 review interface-only dependencies reach consumers and Profile deps replace excludes the old branch',async t=>{
+ const f=await fixture(t,'interface-deps',{'runtime.cpp':'#include <string>\nextern "C" int runtime(void){return (int)std::string("hi").size();}\n','provider.c':'#ifdef ONLY_CONSUMER\n#error interface leaked to provider\n#endif\nint provider(void){return 1;}\n','inc/api.h':'int provider(void);int runtime(void);\n','main.c':'#include "api.h"\n#ifndef ONLY_CONSUMER\n#error interface missing\n#endif\nint main(void){return provider()+runtime()==3?0:1;}\n','bad.c':'#error unreachable profile branch\n',
+ 'jmake.js':prelude+`target('runtime',staticLibrary({default:false,files:['runtime.cpp']}));target('provider',staticLibrary({default:false,files:['provider.c'],interface:{deps:['runtime'],includes:['inc'],defines:['ONLY_CONSUMER']}}));target('bad',staticLibrary({default:false,files:['bad.c']}));target('app',binary({files:['main.c'],deps:['bad'],profiles:{chosen:{deps:replace(['provider'])}}}));};`});
+ ok(await f.run(['build','app:chosen','-j','4']));const q=await f.run(['build','app:chosen','--plan','--json']);ok(q);const plan=JSON.parse(q.stdout);assert.ok(!plan.instances.some(i=>i.name==='bad'));const own=instance(plan,'provider').metadata.c.commands.find(c=>c.stage==='compile').expandedArguments;assert.ok(!own.includes('-DONLY_CONSUMER'));ok(await f.run([],{program:instance(plan,'app').artifacts.primary}));
+});
+
+test('P2 review same-named and external sources remain distinct after a preparation hook expands globs',async t=>{
+ const outside=await mkdtemp(path.join(os.tmpdir(),'jmake-external-source-'));await writeFile(path.join(outside,'same.c'),'int external(void){return 4;}\n');
+ const f=await fixture(t,'source-mapping',{'left/same.c':'int left(void){return 1;}\n','right/same.c':'int right(void){return 2;}\n','main.c':'int left(void);int right(void);int external(void);int prepared(void);int main(void){return left()+right()+external()+prepared()==15?0:1;}\n',
+ 'jmake.js':`import {mkdirSync,writeFileSync} from 'node:fs';`+prelude+`target('app',binary({before:ctx=>{mkdirSync(ctx.paths.projectDir+'/prepared',{recursive:true});writeFileSync(ctx.paths.projectDir+'/prepared/new.c','int prepared(void){return 8;}\\n')},files:['main.c','left/*.c','right/*.c','prepared/*.c',${JSON.stringify(path.join(outside,'same.c'))}]}));};`});
+ await f.put('external-reference.json',JSON.stringify({file:path.join(outside,'same.c'),source:'int external(void){return 4;}\n'}));ok(await f.run(['build','app','-j','4']));const db=JSON.parse(await f.text('build/app/base/compile_commands.json'));assert.equal(db.length,5);assert.equal(new Set(db.map(entry=>entry.output)).size,5);assert.ok(db.some(entry=>entry.file===path.join(outside,'same.c')));ok(await f.run([],{program:path.join(f.root,'build/app/base/app')}));
+});
+
+test('P2 review executable-tool and linker-script changes invalidate only the intended actions',async t=>{
+ const f=await fixture(t,'tool-and-script',{'main.c':'int main(void){return 0;}\n','tools/cc':'#!/bin/sh\nexec /usr/bin/gcc "$@"\n','layout.ld':'SECTIONS { .review : { BYTE(1) } } INSERT AFTER .data;\n',
+ 'jmake.js':prelude+`target('app',binary({files:['main.c'],toolchain:gcc({cc:'tools/cc'}),linkerScript:'layout.ld'}));target('other',binary({files:['main.c']}));};`});
+ await chmod(path.join(f.root,'tools/cc'),0o755);ok(await f.run(['build','app','other','-j','4']));const db=JSON.parse(await f.text('build/app/base/compile_commands.json')),object=path.relative(f.root,db[0].output),first=await f.mtime(object),other=await f.mtime('build/other/base/other');
+ await f.put('tools/cc','#!/bin/sh\n# tool revision two\nexec /usr/bin/gcc "$@"\n');ok(await f.run(['build','app','other','-j','4']));const changed=await f.mtime(object);assert.notEqual(changed,first);assert.equal(await f.mtime('build/other/base/other'),other);
+ const linked=await f.mtime('build/app/base/app');await f.put('layout.ld','SECTIONS { .review : { BYTE(2) } } INSERT AFTER .data;\n');ok(await f.run(['build','app','other','-j','4']));assert.equal(await f.mtime(object),changed);assert.notEqual(await f.mtime('build/app/base/app'),linked);assert.equal(await f.mtime('build/other/base/other'),other);
 });

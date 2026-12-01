@@ -103,6 +103,8 @@ test('P3 review Git prepare runs on isolated sources and moving refs require exp
  const env={npm_config_cache:path.join(f.root,'cache'),JMAKE_PREPARE_TRACE:path.join(f.root,'prepare-trace')};ok(await f.run(['install'],{env}));let r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).marker,'one');assert.equal(f.exists('plugin-git/dist/index.js'),false);
  const lock=await f.text('.jmake/modules/package-lock.json');await f.put('git-lock-before.json',lock);await f.put('plugin-git/prepare.mjs',prepare('two'));await commit(f,'plugin-git','two');ok(await f.run(['install'],{env}));r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).marker,'one');assert.equal(await f.text('.jmake/modules/package-lock.json'),lock);
  ok(await f.run(['install','--update'],{env}));r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).marker,'two');assert.notEqual(await f.text('.jmake/modules/package-lock.json'),lock);assert.match(await f.text('prepare-trace'),/one/);assert.match(await f.text('prepare-trace'),/two/);
+ await f.put('fresh/package.json','{"type":"module"}');await f.put('fresh/jmake.js',await f.text('jmake.js'));await f.put('fresh/.jmake/modules/package-lock.json',lock);
+ ok(await f.run(['-P',path.join(f.root,'fresh'),'install'],{env:{...env,npm_config_cache:path.join(f.root,'fresh-empty-cache')}}));r=await f.run(['-P',path.join(f.root,'fresh'),'probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).marker,'one','fresh project did not restore copied locked Git commit');
 });
 
 test('P3 review old Lua child-first initialization, failure-safe v1 lock and legacy status in an isolated copy',async t=>{
@@ -112,4 +114,46 @@ test('P3 review old Lua child-first initialization, failure-safe v1 lock and leg
  await rm(path.join(f.root,'fail-parent'));ok(await f.run(['install']));assert.equal(await f.text('events'),'child\nparent\n');const lock=JSON.parse(await f.text('xspm-lock.json'));assert.equal(lock.version,1);assert.ok(lock.packages['deps/parent/deps/child']);
  ok(await f.run(['clone','--no-local','/home/mem/work/project/common/tools/xmake/xspm',path.join(f.root,'legacy-tool')],{program:'git'}));await f.put('xspm.json',JSON.stringify(config));await f.put('xmake.lua',`includes(${JSON.stringify(path.join(f.root,'legacy-tool/xmake.lua'))})\n`);
  r=await f.run(['xspm','--status'],{program:'xmake',env:{XMAKE_GLOBALDIR:path.join(f.root,'isolated-xmake')}});ok(r);assert.match(r.stdout,/ok/);const before=await f.text('xspm-lock.json');ok(await maintain(f,{action:'status'}));assert.equal(await f.text('xspm-lock.json'),before);
+});
+
+test('P3 review source maintenance agrees with isolated legacy clean prune reinit and local-work protection',async t=>{
+ const f=await fixture(t,'maintenance-legacy-matrix');const hook=name=>`function on_install(ctx)\n local f=io.open(path.join(ctx.projectdir,"events"),"a");f:write("${name}\\n");f:close()\nend\n`;
+ const a=await source(f,'source-a',{'source':'a','xspm.lua':hook('a')}),b=await source(f,'source-b',{'source':'b'}),child=await source(f,'source-child',{'source':'child'}),dev=await source(f,'source-dev',{'source':'dev','xspm.json':JSON.stringify({dependencies:{child:child+'#main'}})});
+ let config={package:'work',dependencies:{a:a+'#main',b:b+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);ok(await f.run(['install']));let initial=JSON.parse(await f.text('xspm-lock.json'));assert.equal(initial.packages['deps/dev/deps/child'].dev,true);
+ ok(await f.run(['clone','--no-local','/home/mem/work/project/common/tools/xmake/xspm',path.join(f.root,'legacy-tool')],{program:'git'}));await mkdir(path.join(f.root,'old-project'));
+ for(const name of ['deps','.xspm','xspm-lock.json'])ok(await f.run(['-a',path.join(f.root,name),path.join(f.root,'old-project',name)],{program:'cp'}));
+ await f.put('old-project/xmake.lua',`includes(${JSON.stringify(path.join(f.root,'legacy-tool/xmake.lua'))})\n`);await f.put('old-project/xspm.json',JSON.stringify(config));
+ const old=args=>f.run(['xspm',...args],{program:'xmake',cwd:path.join(f.root,'old-project'),env:{XMAKE_GLOBALDIR:path.join(f.root,'old-xmake-global')}});
+ await f.put('events','');ok(await maintain(f,{action:'reinit',selector:'a'}));ok(await old(['--reinit','a']));assert.equal(await f.text('events'),await f.text('old-project/events'));
+ await f.put('deps/a/source','dirty');await f.put('old-project/deps/a/source','dirty');bad(await maintain(f,{update:true,selector:'a'}));bad(await old(['--update','a']));assert.equal(await f.text('deps/a/source'),'dirty');
+ await commit(f,'deps/a','local');await commit(f,'old-project/deps/a','local');const local=await f.git('deps/a','rev-parse','HEAD');bad(await maintain(f,{update:true,selector:'a',force:true}));bad(await old(['--update','--force','a']));assert.equal(await f.git('deps/a','rev-parse','HEAD'),local);
+ for(const dir of ['deps/a','old-project/deps/a'])await f.git(dir,'reset','--hard',initial.packages['deps/a'].commit);
+ await f.git('deps/a','remote','set-url','origin',b);await f.git('old-project/deps/a','remote','set-url','origin',b);bad(await maintain(f,{}));bad(await old([]));for(const dir of ['deps/a','old-project/deps/a'])await f.git(dir,'remote','set-url','origin',a);
+ await f.put('deps/b/source','dirty');await f.put('old-project/deps/b/source','dirty');bad(await maintain(f,{action:'clean'}));bad(await old(['--clean']));assert.equal(f.exists('deps/a'),true);assert.equal(f.exists('old-project/deps/a'),true);for(const dir of ['deps/b','old-project/deps/b'])await f.git(dir,'reset','--hard',initial.packages['deps/b'].commit);
+ const devHead=await f.git('deps/dev/deps/child','rev-parse','HEAD');await f.put('source-child/source','child-new');await commit(f,'source-child','child-new');ok(await maintain(f,{update:true,noDev:true}));ok(await old(['--update','--no-dev']));assert.equal(await f.git('deps/dev/deps/child','rev-parse','HEAD'),devHead);
+ config={package:'work',dependencies:{a:a+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);await f.put('old-project/xspm.json',JSON.stringify(config));ok(await maintain(f,{action:'prune',noDev:true}));ok(await old(['--prune','--no-dev']));assert.equal(f.exists('deps/b'),false);assert.equal(f.exists('old-project/deps/b'),false);assert.equal(f.exists('deps/dev/deps/child'),true);
+ const lock=await f.text('xspm-lock.json'),oldLock=await f.text('old-project/xspm-lock.json');ok(await maintain(f,{action:'clean',selector:'a'}));ok(await old(['--clean','a']));assert.equal(f.exists('deps/a'),false);assert.equal(f.exists('old-project/deps/a'),false);assert.equal(await f.text('xspm-lock.json'),lock);assert.equal(await f.text('old-project/xspm-lock.json'),oldLock);
+});
+
+test('P3 review Installer conflicts and unknown keys fail before any handler',async t=>{
+ const f=await fixture(t,'installer-conflicts');for(const name of ['first','second']){await f.put(name+'/package.json',JSON.stringify({name,version:'1.0.0',type:'module',exports:'./index.js'}));await f.put(name+'/index.js',`import {appendFileSync} from 'node:fs';export const installers={same:(_,ctx)=>appendFileSync(ctx.paths.projectDir+'/events','HANDLER')};`)}
+ await f.put('jmake.js',`export const install={modules:{first:'file:./first',second:'file:./second'},same:{}};`);let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/same/);assert.equal(f.exists('events'),false);assert.equal(f.exists('.jmake/modules/ready.json'),false);
+ await f.put('jmake.js',`export const install={modules:{first:'file:./first'},unknown:{}};`);r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/unknown/);assert.equal(f.exists('events'),false);
+ await f.put('first/index.js',`export const installers={modules:()=>{throw Error('HANDLER_MUST_NOT_RUN')}};`);r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/modules/);assert.doesNotMatch(r.stdout+r.stderr,/HANDLER_MUST_NOT_RUN/);
+});
+
+test('P3 review packages without Lua do not require Xmake while Lua failures remain uninitialized',async t=>{
+ const f=await fixture(t,'optional-xmake');const plain=await source(f,'plain',{source:'plain'}),lua=await source(f,'lua',{'xspm.lua':'function on_install(ctx) end\n'});
+ await spmConfig(f,{dependencies:{plain:plain+'#main'}});ok(await maintain(f,{xmake:'/no-such-xmake'}));
+ await spmConfig(f,{dependencies:{plain:plain+'#main',lua:lua+'#main'}});const r=await maintain(f,{update:true,xmake:'/no-such-xmake'});bad(r);assert.match(r.stdout+r.stderr,/no-such-xmake/);const state=JSON.parse(await f.text('.xspm/state/packages.json'));assert.equal(state.packages['deps/lua']?.initialized,undefined);assert.equal(state.packages['deps/plain'].initialized,true);
+ ok(await maintain(f,{update:true}));assert.equal(JSON.parse(await f.text('.xspm/state/packages.json')).packages['deps/lua'].initialized,true);
+});
+
+test('P3 review cancelling Git package preparation leaves no writer after the CLI returns',async t=>{
+ const f=await fixture(t,'cancel-prepare');const origin=await source(f,'origin',{'package.json':JSON.stringify({name:'pause-prepare',version:'1.0.0',type:'module',exports:'./dist.js',scripts:{prepare:'node prepare.mjs'}}),
+ 'prepare.mjs':`import {writeFileSync,existsSync} from 'node:fs';if(process.env.JMAKE_PREPARE_MARKER){writeFileSync(process.env.JMAKE_PREPARE_MARKER,String(process.pid));while(existsSync(process.env.JMAKE_PREPARE_HOLD))await new Promise(resolve=>setTimeout(resolve,20));writeFileSync(process.env.JMAKE_PREPARE_FINISHED,'finished');}writeFileSync('dist.js','export const value=1;');`});
+ await f.put('hold','');await f.put('jmake.js',`export const install={modules:{'pause-prepare':${JSON.stringify('git+file://'+origin+'#main')}}};`);const env={npm_config_cache:path.join(f.root,'cache'),JMAKE_PREPARE_MARKER:path.join(f.root,'prepare-pid'),JMAKE_PREPARE_HOLD:path.join(f.root,'hold'),JMAKE_PREPARE_FINISHED:path.join(f.root,'prepare-finished')};
+ const active=f.start(['install'],{env});const deadline=Date.now()+10000;while(!f.exists('prepare-pid')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(f.exists('prepare-pid'),'prepare did not start');const pid=Number(await f.text('prepare-pid'));active.child.kill('SIGINT');
+ await new Promise(resolve=>setTimeout(resolve,1200));const survived=existsSync('/proc/'+pid);await f.put('cancellation-observation.json',JSON.stringify({pid,survived,cliExitCode:active.child.exitCode}));if(survived)try{process.kill(pid,'SIGKILL')}catch{}await rm(path.join(f.root,'hold'));const result=await active.done;
+ assert.equal(result.code,130,result.stdout+result.stderr);assert.equal(survived,false,'Git prepare writer survived cancellation');assert.equal(f.exists('.jmake/modules/ready.json'),false);
 });

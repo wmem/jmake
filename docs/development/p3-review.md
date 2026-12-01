@@ -4,8 +4,13 @@
 
 | 项 | 分类/状态 | 原合同、复现与影响 |
 | --- | --- | --- |
-| S1 维护API绕过工程锁 | A，高，待修复 | p3任务要求共享写操作互斥和跨命令竞争。install --update在Lua初始化Hook暂停持锁时，另Task调用syncDependencies(action:clean)已exit0且删掉正在初始化的包。initial-p3/maintenance-lock/fixture/observed-lock.json记录cleanExited=0、exists=false。安装后来仍可写initialized状态，工作区已丢失。 |
-| S2 旧dev覆盖当前普通分类 | A，待修复 | spm/no-dev按当前根声明分类；旧_is_development_key源码明确当前root优先。先将sample装为dev，再迁到dependencies，update+noDev后lock.dev仍true；noDev维护误保护普通依赖。initial-p3/dev-to-normal保留锁和命令。 |
-| S3 string Task JSON | A，待修复 | Core机器stdout应为可解析JSON。Task返回字符串，--json输出裸private-leaf导致JSON.parse失败；初始模块隔离样本发现后单列json-string-result反例，模块测试改回对象，避免混淆两个问题。 |
+| S1 维护API绕过工程锁 | A，高，已修复并独立复验 | p3任务要求共享写操作互斥和跨命令竞争。install --update在Lua初始化Hook暂停持锁时，另Task调用syncDependencies(action:clean)已exit0且删掉正在初始化的包。initial-p3/maintenance-lock/fixture/observed-lock.json记录cleanExited=0、exists=false。106345e公开写锁包装维护，原反例已过，见p3-first-fixes。 |
+| S2 旧dev覆盖当前普通分类 | A，已修复并独立复验 | spm/no-dev按当前根声明分类；旧_is_development_key源码明确当前root优先。先将sample装为dev，再迁到dependencies，update+noDev后lock.dev仍true；noDev维护误保护普通依赖。106345e按当前root优先并修state，原反例已过。 |
+| S3 string Task JSON | A，已修复并独立复验 | Core机器stdout应为可解析JSON。Task返回字符串，--json输出裸private-leaf导致JSON.parse失败；初始模块隔离样本发现后单列json-string-result反例，模块测试改回对象。106345e总JSON编码后同反例通过。 |
+| S4 取消安装遗留prepare进程并崩溃 | A，高，待修复 | Git包真实prepare写PID后暂停，SIGINT install；withProjectLock finally写已关闭guardian stdin触发未处理EPIPE，CLI exit1而非130，1.2秒后prepare writer仍存活。cancel-prepare.log/fixture/cancellation-observation.json记录pid与cliExitCode。测试随后自行SIGKILL该writer，不能归功于产品收束。合同要求安装取消、写互斥及取消收束，已同步Main。 |
 
-首轮独立选择性更新/远端ref删除/有对象离线恢复通过；Installer串行次序、失败撤销ready及重试通过。直接与间接父包回退样本继续独立执行。Main已接收S1–S3并负责修复，未将缺陷记PASS。复杂npm alias/peer/optional、真实Git prepare、旧工具差分和完整源码维护矩阵仍在补充；无真实私服凭据验证将单列E，不阻止隔离样本推进。
+首轮三修复的6项正式CLI独立复验全过。额外真实npm pack+回环registry通过alias、required peer、optional absence、条件exports、两工程不同版本、普通锁不漂移/显式update diff、query/Task不联网。Git prepare在隔离来源执行，移动ref普通锁固定、update刷新、新目录仅复制锁且空cache恢复旧commit均通过。Lua七ctx字段/cwd、子先父后、父失败不锁、重试跳过成功子包，以及隔离clone的旧CLI读取新v1锁均通过。
+
+维护差分在隔离旧工具副本运行：reinit选择、dirty与开发分支额外commit保护（含force不丢commit）、origin错误、clean全删除预检、递归dev/noDev保留、prune过期包和选择clean保锁均与旧工具一致。另验证Installer重复/保留/未知key先于handler失败，无Lua不需Xmake，Lua缺运行时不记initialized且修复重试成功。证据p3-expanded（其中Lua错误仅写stdout，首个fixture误只查stderr，已纠正；真实产品错误PARENT_FAULT在stdout，非新增缺陷）、lua-diff-fixed、p3-maintenance-matrix。
+
+当前13组中取消安装S4仍失败，不签P3 PASS。E：真实私有registry/Git服务的凭据失效与权限场景没有可用凭据，BLOCKED；已完成真实回环HTTP与本地Git等价服务，不能将其称为私服鉴权通过。
