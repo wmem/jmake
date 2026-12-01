@@ -88,3 +88,11 @@ Node20.18.1/Electron32.2.6实际测试进程exit0，唯一runId `run-17961489809
 
 
 002同时加入分发HANDOFF/STATUS/DECISION/KNOWN-LIMITATIONS等Markdown及dev.2版本元数据；运行时代码与已独立检查的69df树完全一致，四插件实现树仍与各批准阶段相同。001和002均再次核对manifest摘要，002是本报告唯一最终放行候选。相关19项CLI是修复接缝回归，与10项发行fixture、真实EH5检查分开列出，不合计成虚构单一测试数。
+
+## 文档最终封存补证
+
+功能验收固定组仍为candidate-002。文档最终交付组是`release/final`，Core源码`425ede214238fee276251b40715cee257df66429`，本地tag `v0.1.0-dev.2`；manifest SHA256 **00401262a1cf43bdac2711ffc87729ac80b8937d9bc654c37558fcb7d8559703**。该组与已验002的运行身份相同；本节是封存后的独立补证，不声称重新执行10项发行或257项Core回归，也不要求重包以包含本次封存证据。
+
+只读审阅`scripts/finalize-release.mjs`后，独立运行`evidence/g5-review/seal/check.mjs <candidate-002> <final> <release根>`，exit0。实际解包比较317个Core条目，只有11个文档文件变化；全部非文档条目的集合、字节、mode、类型与链接目标，以及完整package.json均相同。Core src/native/examples树不变；四工具tgz与批准002字节相同，五份bundle均验证摘要及实现树，本地tag解引用到425ede2，VSIX SHA仍84fb94c…25658。最终两HTML摘要核对；release根的manifest/tgz/bundle/HTML/VSIX逐项与final相同，finalization.json绑定002与最终manifest摘要。
+
+另以不存在的npm cache和新独立prefix安装最终Core，function/Symbol均exit1且输出合法failed JSON，void输出success、显式空data保留exit2/null、普通对象正常。实际离线Chromium再次导航最终Core9页26链接与CTest27页90链接，零页面异常。命令/退出/源码树/条目差异/摘要/最终manifest与seal记录均在`evidence/g5-review/seal/`。必要封存检查PASS，没有新增A或严重B；原10项与EH5检查按不变运行身份继续适用，E边界不变。最终封存不改变远端发布或真实设备授权。
