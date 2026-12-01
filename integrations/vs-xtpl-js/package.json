@@ -1,0 +1,29 @@
+{
+  "name": "vs-xtpl-js",
+  "displayName": "Jmake JavaScript Templates",
+  "description": "JavaScript four-tag templates: highlighting, completion, safe formatting and syntax diagnostics.",
+  "version": "0.1.0",
+  "publisher": "jmake",
+  "license": "MIT",
+  "engines": {"vscode": "^1.96.0"},
+  "categories": ["Programming Languages", "Snippets", "Formatters"],
+  "keywords": ["jmake", "dtc", "template", "javascript"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onLanguage:jmake-js-template"],
+  "capabilities": {"untrustedWorkspaces": {"supported": true}, "virtualWorkspaces": true},
+  "contributes": {
+    "languages": [{"id": "jmake-js-template", "aliases": ["Jmake JS Template", "jtpl"], "extensions": [".jtpl", ".js.xtpl"], "configuration": "./language-configuration.json"}],
+    "grammars": [{"language": "jmake-js-template", "scopeName": "text.jmake-js-template", "path": "./syntaxes/jtpl.tmLanguage.json", "embeddedLanguages": {"meta.embedded.block.javascript": "javascript"}}],
+    "snippets": [{"language": "jmake-js-template", "path": "./snippets/jtpl.json"}],
+    "configurationDefaults": {"[jmake-js-template]": {"editor.defaultFormatter": "jmake.vs-xtpl-js", "editor.quickSuggestions": {"other": true, "comments": false, "strings": true}}},
+    "configuration": {"title": "Jmake JS Template", "properties": {
+      "jtpl.format.enable": {"type": "boolean", "default": true, "description": "Format only JavaScript tag bodies, preserving literal output and program structure."},
+      "jtpl.format.columnWidth": {"type": "integer", "default": 100, "minimum": 20, "description": "Preferred JavaScript line width."},
+      "jtpl.diagnostics.enable": {"type": "boolean", "default": true, "description": "Check template delimiters and JavaScript syntax without executing project code."},
+      "jtpl.completion.context": {"type": "object", "default": {}, "additionalProperties": {"type": "string"}, "description": "Extra fields and descriptions, for example root.project.version."}
+    }}
+  },
+  "scripts": {"compile": "tsc -p .", "check": "tsc -p . --noEmit", "test": "npm run compile && node --test test/*.test.cjs", "test:package": "node scripts/test-package.cjs", "vscode:prepublish": "npm run compile", "package": "node scripts/package.cjs"},
+  "dependencies": {"prettier": "3.6.2", "typescript": "5.9.2"},
+  "devDependencies": {"@types/node": "24.3.0", "@types/vscode": "1.96.0", "@vscode/vsce": "4.1.0", "vscode-oniguruma": "2.0.1", "vscode-textmate": "9.2.0"}
+}

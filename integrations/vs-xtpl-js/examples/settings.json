@@ -1,0 +1,18 @@
+{
+  "files.associations": {
+    "**/tpl/*.tpl": "jmake-js-template",
+    "*.sv.tpl": "jmake-js-template",
+    "*.c.tpl": "jmake-js-template"
+  },
+  "[jmake-js-template]": {
+    "editor.defaultFormatter": "jmake.vs-xtpl-js",
+    "editor.formatOnSave": true,
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true
+  },
+  "jtpl.completion.context": {
+    "width": "总线宽度",
+    "params": "端口列表",
+    "root.project.version": "工程版本"
+  }
+}

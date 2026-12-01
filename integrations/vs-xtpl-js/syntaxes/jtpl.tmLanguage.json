@@ -1,0 +1,171 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Jmake JS Template",
+  "scopeName": "text.jmake-js-template",
+  "patterns": [
+    {
+      "include": "#template-tags"
+    }
+  ],
+  "repository": {
+    "escaped-syntax": {
+      "match": "\\\\\\{(?=[{*%#])",
+      "name": "constant.character.escape.jtpl"
+    },
+    "comment-block": {
+      "name": "comment.block.template.jtpl",
+      "begin": "(\\{#)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.comment.begin.jtpl"
+        }
+      },
+      "end": "(#\\})",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.comment.end.jtpl"
+        }
+      }
+    },
+    "code-block": {
+      "name": "meta.template.code.jtpl",
+      "begin": "(\\{%)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.begin.jtpl"
+        }
+      },
+      "end": "(%\\})",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.end.jtpl"
+        }
+      },
+      "patterns": [
+        {
+          "match": "(?:(?!%\\}).)+",
+          "captures": {
+            "0": {
+              "patterns": [
+                {
+                  "include": "#javascript-embedded"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "include": "source.js"
+        }
+      ],
+      "contentName": "meta.embedded.block.javascript"
+    },
+    "raw-expression": {
+      "name": "meta.template.expression.raw.jtpl",
+      "begin": "(\\{\\*)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.begin.jtpl"
+        }
+      },
+      "end": "(\\*\\})",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.end.jtpl"
+        }
+      },
+      "patterns": [
+        {
+          "match": "(?:(?!\\*\\}).)+",
+          "captures": {
+            "0": {
+              "patterns": [
+                {
+                  "include": "#javascript-embedded"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "include": "source.js"
+        }
+      ],
+      "contentName": "meta.embedded.block.javascript"
+    },
+    "escaped-expression": {
+      "name": "meta.template.expression.escaped.jtpl",
+      "begin": "(\\{\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.begin.jtpl"
+        }
+      },
+      "end": "(\\}\\})",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.end.jtpl"
+        }
+      },
+      "patterns": [
+        {
+          "match": "(?:(?!\\}\\}).)+",
+          "captures": {
+            "0": {
+              "patterns": [
+                {
+                  "include": "#javascript-embedded"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "include": "source.js"
+        }
+      ],
+      "contentName": "meta.embedded.block.javascript"
+    },
+    "javascript-embedded": {
+      "patterns": [
+        {
+          "include": "#template-helpers"
+        },
+        {
+          "include": "source.js"
+        }
+      ]
+    },
+    "template-helpers": {
+      "patterns": [
+        {
+          "match": "\\b(context|parent|root|template|output)\\b",
+          "name": "support.variable.template.jtpl"
+        },
+        {
+          "match": "\\becho\\b(?=\\s*\\()",
+          "name": "support.function.template.jtpl"
+        }
+      ]
+    },
+    "template-tags": {
+      "patterns": [
+        {
+          "include": "#escaped-syntax"
+        },
+        {
+          "include": "#comment-block"
+        },
+        {
+          "include": "#code-block"
+        },
+        {
+          "include": "#raw-expression"
+        },
+        {
+          "include": "#escaped-expression"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+module {{ name }} (
+{% for (let i=0; i<params.length; i++) { %}
+    output logic [{{ width-1 }}:0] {{ params[i].name }}{{ i+1<params.length ? ',' : '' }}
+{% } %}
+);
+{* body *}
+endmodule

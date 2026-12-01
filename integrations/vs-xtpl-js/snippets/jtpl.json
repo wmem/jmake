@@ -1,0 +1,54 @@
+{
+  "Expression": {
+    "prefix": "jexpr",
+    "body": "{{ ${1:expression} }}",
+    "description": "Escaped expression (escape option controls default)"
+  },
+  "Raw expression": {
+    "prefix": "jraw",
+    "body": "{* ${1:expression} *}",
+    "description": "Raw output"
+  },
+  "Code": {
+    "prefix": "jcode",
+    "body": "{% ${1:code} %}",
+    "description": "JavaScript statement"
+  },
+  "Comment": {
+    "prefix": "jcomment",
+    "body": "{# ${1:comment} #}",
+    "description": "Template comment"
+  },
+  "If": {
+    "prefix": "jif",
+    "body": [
+      "{% if (${1:condition}) { %}",
+      "$0",
+      "{% } %}"
+    ],
+    "description": "Cross-tag JS conditional"
+  },
+  "For": {
+    "prefix": "jfor",
+    "body": [
+      "{% for (const ${1:item} of ${2:items}) { %}",
+      "$0",
+      "{% } %}"
+    ],
+    "description": "Cross-tag JS for-of"
+  },
+  "Function": {
+    "prefix": "jfunction",
+    "body": [
+      "{% function ${1:renderItem}(${2:item}) { %}",
+      "$0",
+      "{% } %}"
+    ],
+    "description": "Cross-tag JS function"
+  },
+  "Wrapper slot": {
+    "prefix": "jslot",
+    "body": "{{.}}",
+    "description": "Exact DTC wrapper replacement slot"
+  }
+}

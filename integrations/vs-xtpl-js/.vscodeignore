@@ -1,0 +1,15 @@
+src/**
+test/**
+scripts/**
+examples/**
+artifacts/**
+node_modules/.bin/**
+node_modules/typescript/lib/tsc.js
+node_modules/typescript/lib/_tsc.js
+node_modules/typescript/lib/tsserver.js
+node_modules/typescript/lib/_tsserver.js
+node_modules/typescript/lib/typingsInstaller.js
+node_modules/typescript/lib/_typingsInstaller.js
+**/*.map
+tsconfig.json
+package-lock.json
