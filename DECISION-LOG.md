@@ -63,3 +63,7 @@ Rule新增可选preserveOnFailure，默认false保持F02。Graph Worker实现原
 ## I016 · 2026-12-02 · CTest CLI 保持行为 · 实施选择
 
 公开Command增加repeatable选项、显式CommandResult结构退出码和选中的命令errorExitCode。保留CTest筛选多值、FAIL/ERROR/config/no-selection区别，不改Core五命令，也不靠process.exit或解析日志。普通handler返回和取消130不变，四项正式入口/类型转换测试已过。
+
+## I017 · 2026-12-02 · 执行阶段递归边界 · 合同修复
+
+独立Reviewer用before闭包捕获外层Task ctx复现普通/瞬时请求绕过callee.phase。Main以AsyncLocalStorage记录实际配置/规划/请求/Hook/Installer调用链，在Context与Lifecycle入口同时拒绝递归build；不依赖被借用对象身份。规划/配置的managed写入同样禁止，Hook/Installer的显式managed仍可用。39项CLI/P4/瞬时综合回归已通过，不新增产品能力或放宽原限制。

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
+import {withPhase} from './phases.js';
 import type {Context} from './types.js';
 const builtinNames=['@jmake/c','@jmake/linux','@jmake/spm','@jmake/dtc'];
 const builtinFiles=new Map(builtinNames.map(n=>[n,new URL(`../modules/${n.slice(7)}/index.js`,import.meta.url)]));
@@ -67,7 +68,8 @@ export class ModuleManager {
   return result;
  }
  async list(){const modules=[];for(const [name,source] of Object.entries(this.declarations)){try{await this.ready();await this.validateTree(name);modules.push({name,source,status:'ready'})}catch(error){modules.push({name,source,status:'pending',error:String(error)})}}return {modules,installers:Object.keys(this.exports.install??{}).filter(n=>!['modules','after'].includes(n)),lock:await exists(path.join(this.root,'package-lock.json'))}}
- async install(ctx:Context){
+ async install(ctx:Context){return withPhase('Installer',()=>this.installModules(ctx))}
+ private async installModules(ctx:Context){
   await fs.mkdir(this.root,{recursive:true});await fs.rm(path.join(this.root,'ready.json'),{force:true});this.cache.clear();
   const dependencies=this.sources();const manifest={name:'jmake-project-modules',private:true,type:'module',dependencies};
   let old:any;try{old=await json(path.join(this.root,'package.json'))}catch{}

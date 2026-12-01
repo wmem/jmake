@@ -1,5 +1,6 @@
 import {spawn} from 'node:child_process';
 import {withProjectLock} from './lock.js';
+import {assertBuildAllowed,assertManagedAllowed} from './phases.js';
 import type {BuildOptions, BuildResult, Context, ExecOptions, ExecResult, GraphResult, Instance, Paths, Ref, Rule, TargetSpec} from './types.js';
 
 export interface ContextServices {
@@ -22,14 +23,18 @@ export function createContext(services:ContextServices):Context {
   log(message) {const line=typeof message==='string'?message:JSON.stringify(message);(services.json?process.stderr:process.stdout).write(`${line}\n`)},
   build(refs,options) {
    if(services.phase&&services.phase!=='task'&&services.phase!=='command') return Promise.reject(new Error(`ctx.build is not allowed during ${services.phase}`));
+   try{assertBuildAllowed()}catch(error){return Promise.reject(error)}
    signal.throwIfAborted();return services.build(refs,{...options,signal:options?.signal??signal});
   },
   buildTransient(targets,refs,options) {
    if(services.phase&&services.phase!=='task'&&services.phase!=='command')return Promise.reject(new Error(`ctx.buildTransient is not allowed during ${services.phase}`));
    if(!services.buildTransient)return Promise.reject(new Error('Transient builds are unavailable in this context'));
+   try{assertBuildAllowed()}catch(error){return Promise.reject(error)}
    signal.throwIfAborted();return services.buildTransient(targets,refs,{...options,signal:options?.signal??signal});
   },
   managed(rules,options) {
+   if(services.phase&&['resolve','dependencies','configure'].includes(services.phase))return Promise.reject(new Error(`Managed writes are not allowed during ${services.phase}`));
+   try{assertManagedAllowed()}catch(error){return Promise.reject(error)}
    signal.throwIfAborted();return services.managed(rules,{...options,signal:options?.signal??signal});
   },
   exec(program,args=[],options={}) {return execute(program,args,{...options,cwd:options.cwd??services.paths.projectDir,signal:options.signal??signal},services.json??false)}

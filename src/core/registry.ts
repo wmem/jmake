@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {withPhase} from './phases.js';
 import type {ConfigAPI, Context, Ref, TargetSpec, Rule, Hook, CommandSpec, Instance, Plan} from './types.js';
 const reserved = new Set(['install','build','clean','help','version']);
 function name(value:string, kind:string):void {
@@ -25,7 +26,7 @@ export class Registry {
   };
  }
  get buildRoot():string {return path.resolve(this.projectDir,this.info.buildRoot??'build')}
- async configure():Promise<void>{if(this.configured)return;this.configuring=true;try{if(this.exports.default!==undefined){if(typeof this.exports.default!=='function')throw new Error('default 导出必须是函数');await this.exports.default(this.api)}this.configured=true}finally{this.configuring=false}}
+ async configure():Promise<void>{if(this.configured)return;this.configuring=true;try{if(this.exports.default!==undefined){if(typeof this.exports.default!=='function')throw new Error('default 导出必须是函数');await withPhase('configuration',()=>this.exports.default(this.api))}this.configured=true}finally{this.configuring=false}}
  forkWithTargets(targets:Record<string,TargetSpec>):Registry {
   if(!this.configured)throw new Error('临时图只能从已配置工程派生');
   if(!targets||typeof targets!=='object'||Array.isArray(targets)||!Object.keys(targets).length)throw new Error('buildTransient 需要非空临时Target映射');
@@ -55,7 +56,8 @@ export class Registry {
   const unavailable=()=>{throw new Error(`${phase} 阶段不可执行此操作`)};
   return {paths:instance.paths,name:instance.name,profile:instance.profile,config:instance.config,spec:instance.spec,defaults:this.defaultOptions,options:{},args:[],signal:new AbortController().signal,target,withProjectLock:unavailable,use:this.use,log:()=>{},build:unavailable,buildTransient:unavailable,managed:unavailable,exec:unavailable};
  }
- async select(refs?:Ref[]):Promise<Instance[]> {
+ async select(refs?:Ref[]):Promise<Instance[]> {return withPhase('planning',()=>this.selectInstances(refs))}
+ private async selectInstances(refs?:Ref[]):Promise<Instance[]> {
   this.instances=new Map(); const result:Instance[]=[];const visiting:string[]=[];
   const visit=async(ref:Ref):Promise<Instance>=>{
    const id=this.identity(ref);if(visiting.includes(id.key))throw new Error(`实例依赖环: ${[...visiting,id.key].join(' → ')}`);
@@ -72,7 +74,8 @@ export class Registry {
   return result;
  }
  get(ref:Ref):Readonly<Instance>{const {key}=this.identity(ref);const instance=this.instances.get(key);if(!instance)throw new Error(`实例不在当前请求中: ${key}`);if(!instance.resolved)throw new Error(`实例 ${key} 的产物尚未解析（仅能在依赖 resolve 完成后读取）`);return Object.freeze({...instance,outputs:Object.freeze([...instance.outputs]) as unknown as string[],artifacts:Object.freeze({...instance.artifacts}),metadata:Object.freeze({...instance.metadata})})}
- async resolve(instances:Instance[]):Promise<Plan>{
+ async resolve(instances:Instance[]):Promise<Plan>{return withPhase('planning',()=>this.resolveInstances(instances))}
+ private async resolveInstances(instances:Instance[]):Promise<Plan>{
   const rules=[...this.publicRules];
   for(const instance of instances){instance.resolved=false;instance.outputs=[];instance.artifacts={};instance.metadata={}}
   for(const instance of instances){

@@ -3,6 +3,7 @@ import {createContext} from './context.js';
 import {prepareGraph,runGraph,recoverGraph} from './graph.js';
 import {withProjectLock} from './lock.js';
 import {BuildError} from './types.js';
+import {withPhase,assertBuildAllowed,assertManagedAllowed} from './phases.js';
 import type {BuildOptions,BuildResult,Context,GraphResult,Instance,InstanceResult,Plan,Ref,Rule,TargetSpec} from './types.js';
 
 export interface LifecycleRegistry {
@@ -30,12 +31,14 @@ export class Lifecycle {
    },use:name=>this.modules.use(name),build:(refs,opts)=>this.build(refs,opts),buildTransient:(targets,refs,opts)=>this.buildTransient(targets,refs,opts),managed:(rules,opts)=>this.managed(rules,opts)});
  }
  async buildTransient(targets:Record<string,TargetSpec>,refs?:Ref[],options:BuildOptions={}):Promise<BuildResult>{
+  assertBuildAllowed();
   if(!this.registry.forkWithTargets)throw new Error('Registry does not support transient targets');
   const fork=this.registry.forkWithTargets(targets);
   const lifecycle=new Lifecycle(this.projectDir,this.exports,fork,this.modules,this.json,options.signal??this.signal);
   return lifecycle.build(refs?.length?refs:Object.keys(targets),options);
  }
  async managed(rules:Rule[],options:{owner?:string;outputs?:string[]}&BuildOptions={}):Promise<GraphResult> {
+  assertManagedAllowed();
   const signal=options.signal??this.signal;
   return withProjectLock(this.projectDir,async()=>{
    signal.throwIfAborted();
@@ -49,6 +52,9 @@ export class Lifecycle {
   },signal);
  }
  async build(refs?:Ref[],options:BuildOptions={}):Promise<BuildResult> {
+  assertBuildAllowed();return withPhase('build request',()=>this.buildRequest(refs,options));
+ }
+ private async buildRequest(refs?:Ref[],options:BuildOptions={}):Promise<BuildResult> {
   const signal=options.signal??this.signal;
   const result:BuildResult={requestId:randomUUID(),status:'failed',projectDir:this.projectDir,buildRoot:this.registry.buildRoot,instances:[],edges:[]};
   try {
@@ -102,6 +108,6 @@ export class Lifecycle {
   context.signal.throwIfAborted();
   if(hook===undefined)return;
   if(typeof hook!=='function')throw new Error('Hook must be a function');
-  await hook(context);
+  await withPhase('build Hook',()=>hook(context));
  }
 }
