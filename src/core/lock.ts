@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const runnerPath = fileURLToPath(new URL('../jmake-runner', import.meta.url));
-type Session = {project:string; child:ChildProcessWithoutNullStreams; run?:(code:number)=>void; closed:boolean};
+type Session = {project:string; child:ChildProcessWithoutNullStreams; run?:(code:number)=>void; closed:boolean; queue:Promise<void>};
 const storage = new AsyncLocalStorage<Session>();
 export function abortError():Error { const e=new Error('Operation cancelled'); e.name='AbortError'; return e; }
 export async function withProjectLock<T>(projectDir:string, fn:()=>Promise<T>|T, signal?:AbortSignal):Promise<T> {
@@ -15,7 +15,7 @@ export async function withProjectLock<T>(projectDir:string, fn:()=>Promise<T>|T,
  if(inherited?.project===project) {if(signal?.aborted) throw abortError();return fn();}
  if(signal?.aborted) throw abortError();
  const child=spawn(runnerPath,['--lock',path.join(project,'.jmake-lock'),String(process.pid)],{stdio:['pipe','pipe','pipe']});
- const session:Session={project,child,closed:false};
+ const session:Session={project,child,closed:false,queue:Promise.resolve()};
  child.stderr.pipe(process.stderr,{end:false});
  let readyResolve!:()=>void, readyReject!:(e:Error)=>void;
  const ready=new Promise<void>((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
@@ -30,14 +30,18 @@ export async function withProjectLock<T>(projectDir:string, fn:()=>Promise<T>|T,
  try {await ready;if(signal?.aborted) throw abortError();return await storage.run(session,fn);}
  finally {signal?.removeEventListener('abort',abort);if(!session.closed) child.stdin.end('CLOSE\n');await closed;}
 }
+/** Wait before recovering pending records or replacing graph state inside a Hook. */
+export async function waitForLockedCommandIdle():Promise<void> {await storage.getStore()?.queue;}
 /** Internal request execution under the same native guardian that owns flock. */
 export async function runLockedCommand(argv:string[],signal?:AbortSignal):Promise<number> {
  const session=storage.getStore();if(!session) throw Error('Execution requires project lock');
- if(signal?.aborted||session.closed) return 130;
- if(session.run) throw Error('Concurrent Ninja requests in one project lock');
- const dir=await mkdtemp(path.join(tmpdir(),'jmake-run-'));
- const spec=path.join(dir,'argv'); await writeFile(spec,argv.join('\0')+'\0',{mode:0o600});
- const abort=()=>session.child.kill('SIGTERM');signal?.addEventListener('abort',abort,{once:true});
- try {return await new Promise<number>(resolve=>{session.run=resolve;session.child.stdin.write('RUN '+spec+'\n');});}
- finally {signal?.removeEventListener('abort',abort);await rm(dir,{recursive:true,force:true});}
+ const queued=session.queue.then(async()=>{
+  if(signal?.aborted||session.closed) return 130;
+  const dir=await mkdtemp(path.join(tmpdir(),'jmake-run-'));
+  const spec=path.join(dir,'argv'); await writeFile(spec,argv.join('\0')+'\0',{mode:0o600});
+  const abort=()=>session.child.kill('SIGTERM');signal?.addEventListener('abort',abort,{once:true});
+  try {if(signal?.aborted||session.closed) return 130;return await new Promise<number>(resolve=>{session.run=resolve;session.child.stdin.write('RUN '+spec+'\n');});}
+  finally {signal?.removeEventListener('abort',abort);await rm(dir,{recursive:true,force:true});}
+ });
+ session.queue=queued.then(()=>{},()=>{});return queued;
 }

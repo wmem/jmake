@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Plan, Rule, GraphOptions, PreparedGraph, GraphResult, EdgeResult } from './types.js';
-import { withProjectLock, runLockedCommand, runnerPath, abortError } from './lock.js';
+import { withProjectLock, runLockedCommand, runnerPath, abortError, waitForLockedCommandIdle } from './lock.js';
 
 type Edge={id:string; rule:Rule; inputs:string[]; outputs:string[]; orderOnly:string[]; depfile:string; command:string[]; cwd:string; spec:string; dependencies:string[]};
 type Owned={version:1; projectDir:string; buildRoot:string; outputs:Record<string,string[]>};
@@ -40,19 +40,16 @@ async function recover(state:string,root:string) {
   await rm(path.join(state,'confirmed',id),{force:true});await rm(path.join(dir,id));
  }
 }
-function pathOf(project:string,p:string) {return legal(path.resolve(project,legal(p)));}
+function pathOf(project:string,p:string) {const result=legal(path.resolve(project,legal(p)));if(/[|\t]/.test(result)) throw Error(`Unsupported Ninja path: ${result}`);return result;}
 async function toolIdentity(command:string,cwd:string,env:Record<string,string>) {
  const search=command.includes('/')?[path.resolve(cwd,command)]:(env.PATH??process.env.PATH??'').split(path.delimiter).map(d=>path.resolve(cwd,d,command));
  for(const candidate of search) {try {await access(candidate,1);return await realpath(candidate);}catch{}}
  throw Error(`Executable not found: ${command} (cwd ${cwd})`);
 }
-export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<PreparedGraph> {
- return withProjectLock(plan.projectDir,async()=>{
-  if(options.signal?.aborted) throw abortError();
+async function inspectGraph(plan:Plan) {
   const project=await realpath(plan.projectDir),root=pathOf(project,plan.buildRoot),state=path.join(root,'.jmake');
-  await noAliases(root);await mkdir(state,{recursive:true});await noAliases(state);
-  for(const dir of ['pending','confirmed','spec','requests']) await mkdir(path.join(state,dir),{recursive:true});
-  await recover(state,root);await rm(path.join(state,'cancel'),{force:true});
+  if(root===project||inside(root,project)) throw Error('Build root must not contain the project root');
+  await noAliases(root);await noAliases(state);
   const producer=new Map<string,Edge>();const all:Edge[]=[];
   for(const rule of plan.rules) {
    if(!rule.outputs?.length||!rule.command?.length||rule.command.some(s=>typeof s!=='string'||s.includes('\0'))) throw Error('Rule requires outputs and a nonempty argv');
@@ -76,8 +73,40 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
   for(const output of goals) await visitFile(output);
   const edges=[...selected];
   for(const edge of edges) edge.dependencies=[...new Set([...edge.inputs,...edge.orderOnly].map(p=>producer.get(p)?.id).filter((p):p is string=>!!p))];
+  const pools=new Map<string,number>();
+  for(const edge of edges) {
+   for(const [key,value] of Object.entries(edge.rule.env??{})) if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)||typeof value!=='string'||value.includes('\0')) throw Error(`Invalid environment ${key}`);
+   if(edge.rule.description) legal(edge.rule.description);
+   const pool=edge.rule.pool;if(typeof pool==='object') {if(!/^[\w.-]+$/.test(pool.name)||!Number.isInteger(pool.depth)||pool.depth<1) throw Error('Invalid pool');const old=pools.get(pool.name);if(old&&old!==pool.depth) throw Error(`Pool depth conflict: ${pool.name}`);pools.set(pool.name,pool.depth);}
+  }
+  for(const edge of edges) if(typeof edge.rule.pool==='string'&&edge.rule.pool!=='console'&&!pools.has(edge.rule.pool)) throw Error(`Unknown pool ${edge.rule.pool}`);
+  const instanceMap=new Map(plan.instances.map(i=>[i.key,i]));if(instanceMap.size!==plan.instances.length) throw Error('Duplicate instance key');
+  const seen=new Set<string>(),active=new Set<string>();
+  const visitInstance=(key:string)=>{if(active.has(key)) throw Error(`Instance dependency cycle: ${key}`);if(seen.has(key)) return;const instance=instanceMap.get(key);if(!instance) throw Error(`Unknown instance dependency ${key}`);active.add(key);for(const dependency of instance.dependencies) visitInstance(dependency);active.delete(key);seen.add(key);};
+  for(const instance of plan.instances) visitInstance(instance.key);
+  return {project,root,state,producer,edges,goals,pools};
+}
+/** Perform the same planning checks without writing or invoking lifecycle callbacks. */
+export async function validateGraph(plan:Plan):Promise<void> {await inspectGraph(plan);}
+/** Recover before before/resolve scans; callers may already hold the reentrant lock. */
+export async function recoverGraph(projectDir:string,buildRoot:string):Promise<void> {
+ return withProjectLock(projectDir,async()=>{
+  await waitForLockedCommandIdle();
+  const project=await realpath(projectDir),root=pathOf(project,buildRoot),state=path.join(root,'.jmake');await noAliases(root);await noAliases(state);
+  if(await exists(state)) await recover(state,root);
+ });
+}
+export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<PreparedGraph> {
+ return withProjectLock(plan.projectDir,async()=>{
+  if(options.signal?.aborted) throw abortError();
+  await waitForLockedCommandIdle();
+  const project=await realpath(plan.projectDir),root=pathOf(project,plan.buildRoot),state=path.join(root,'.jmake');
+  await noAliases(root);await mkdir(state,{recursive:true});await noAliases(state);
+  for(const dir of ['pending','confirmed','spec','requests']) await mkdir(path.join(state,dir),{recursive:true});
+  await recover(state,root);await rm(path.join(state,'cancel'),{force:true});
+  const {producer,edges,goals,pools}=await inspectGraph(plan);
   const ownerFile=path.join(state,'ownership.json'),owners=await ownership(ownerFile,project,root);
-  // Replace each participating owner's current references; retain deleted targets for historical clean.
+  // Preserve historical outputs and shared references, including deleted targets.
   for(const instance of plan.instances) {
    const files=new Set<string>();const walked=new Set<string>();
    const own=(p:string)=>{const e=producer.get(p);if(!e||walked.has(e.id)) return;walked.add(e.id);for(const o of e.outputs) files.add(o);if(e.depfile) files.add(e.depfile);for(const input of [...e.inputs,...e.orderOnly]) own(input);};
@@ -87,8 +116,6 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
   if(!plan.instances.length) for(const edge of edges) for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]) {const refs=owners.outputs[output]??=[];if(!refs.includes('managed')) refs.push('managed');}
   await atomic(ownerFile,JSON.stringify(owners,null,2)+'\n');
   const lines=['# Generated by Jmake. File graph only; no JavaScript lifecycle.',`builddir = ${ninja(state)}`,''];
-  const pools=new Map<string,number>();
-  for(const edge of edges) {const pool=edge.rule.pool;if(typeof pool==='object') {if(!/^[\w.-]+$/.test(pool.name)||!Number.isInteger(pool.depth)||pool.depth<1) throw Error('Invalid pool');const old=pools.get(pool.name);if(old&&old!==pool.depth) throw Error(`Pool depth conflict: ${pool.name}`);pools.set(pool.name,pool.depth);}}
   for(const [name,depth] of pools) lines.push(`pool ${name}`,`  depth = ${depth}`);
   lines.push('build __jmake_always: phony');
   for(const edge of edges) {
@@ -123,6 +150,7 @@ async function defaultJobs():Promise<number> {
 export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):Promise<GraphResult> {
  return withProjectLock<GraphResult>(prepared.plan.projectDir,async()=>{
   const graph=prepared as Graph,plan=graph.plan,state=graph.stateDir;
+  await waitForLockedCommandIdle();
   await recover(state,graph.root);await rm(path.join(state,'cancel'),{force:true});
   const request=path.join(state,'requests',randomUUID());await mkdir(request,{recursive:true});
   const markers=new Map(plan.instances.map((instance,i)=>[instance.key,path.join(request,'files-'+i)]));
@@ -191,6 +219,7 @@ export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):P
 
 export async function cleanGraph(projectDir:string,buildRoot:string,keys?:string[],all=false):Promise<string[]> {
  return withProjectLock(projectDir,async()=>{
+  await waitForLockedCommandIdle();
   const project=await realpath(projectDir),root=pathOf(project,buildRoot),state=path.join(root,'.jmake');await noAliases(root);
   if(!await exists(state)) return [];await noAliases(state);await recover(state,root);
   const file=path.join(state,'ownership.json'),owners=await ownership(file,project,root),removed:string[]=[];

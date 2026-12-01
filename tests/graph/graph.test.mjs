@@ -94,3 +94,20 @@ test('interrupted after is persisted as unknown and never replayed within its re
  const {readdir}=await import('node:fs/promises');const requests=await readdir(path.join(p,'build/.jmake/requests'));const journal=JSON.parse(await readFile(path.join(p,'build/.jmake/requests',requests[0],'result.json'),'utf8'));assert.equal(journal.instances['pair:'].lifecycle,'unknown');assert.equal(await readFile(path.join(p,'effect'),'utf8'),'once');
  const events=[];const result=await run(p,[{outputs:['build/a','build/b'],command:['sh','-ec','cp source build/a; cp source build/b']}],[instance(p,'pair:',['build/a','build/b'])],{onInstanceReady:async key=>events.push(key)});assert.equal(result.status,'success');assert.deepEqual(events,['pair:']);assert.equal(await readFile(path.join(p,'effect'),'utf8'),'once');
 });
+
+test('read-only validation diagnoses invalid graphs without creating state',async t=>{
+ const {validateGraph}=await import('../../dist/core/graph.js');const p=await fixture(t);
+ await validateGraph(plan(p,[copy('build/a')],[instance(p,'a:',['build/a'])]));assert.equal(await has(path.join(p,'build')),false);
+ await assert.rejects(validateGraph(plan(p,[copy('build/a',['missing'])],[instance(p,'a:',['build/a'])])),/Missing regular input/);
+ await assert.rejects(validateGraph(plan(p,[copy('build/a'),copy('build/a')],[instance(p,'a:',['build/a'])])),/Duplicate producer/);
+ await assert.rejects(validateGraph(plan(p,[copy('build/a',['build/b']),copy('build/b',['build/a'])],[instance(p,'a:',['build/a'])])),/cycle/);
+ await assert.rejects(validateGraph(plan(p,[copy('build/a')],[instance(p,'a:',['build/a'],['a:'])])),/Instance dependency cycle/);
+ assert.equal(await has(path.join(p,'build')),false);
+});
+
+test('managed graph from online after waits for the current Ninja before pending recovery',async t=>{
+ const p=await fixture(t),rules=[copy('build/fast'),{...copy('build/slow'),command:['sh','-ec','echo torn > build/slow; sleep .15; cp source build/slow']}],instances=[instance(p,'fast:',['build/fast']),instance(p,'slow:',['build/slow'])];
+ const events=[];const result=await run(p,rules,instances,{onInstanceReady:async key=>{
+  if(key==='fast:') {assert.equal(await readFile(path.join(p,'build/slow'),'utf8'),'torn\n');const managed=await run(p,[copy('build/managed')],[instance(p,'managed',['build/managed'])]);assert.equal(managed.status,'success');assert.equal(await readFile(path.join(p,'build/slow'),'utf8'),'value');}events.push(key);
+ }});assert.equal(result.status,'success');assert.deepEqual(events,['fast:','slow:']);
+});
