@@ -55,7 +55,7 @@ export class ModuleManager {
   if(this.cache.has(n))return this.cache.get(n);
   const builtin=builtinFiles.get(n);if(builtin){const value=await import(builtin.href);this.cache.set(n,value);return value}
   if(!Object.hasOwn(this.declarations,n))throw new Error(`模块 ${n} 未在 install.modules 直接声明`);
-  await this.ready();await this.validateTree(n);
+  try{await this.ready()}catch(error){throw new Error(`模块 ${n} 未就绪: ${String(error)}`)}await this.validateTree(n);
   const loader=await import(pathToFileURL(path.join(this.root,'loader.mjs')).href);
   const resolved=loader.resolve(n);const actual=await fs.realpath(fileURLToPath(resolved));
   if(!actual.startsWith(path.join(this.root,'node_modules')+path.sep))throw new Error(`模块 ${n} 入口越出工程安装树`);

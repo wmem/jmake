@@ -18,4 +18,4 @@
 
 ## 阶段门与未测
 
-P1–P6、A01–A20、DTC/FW/PY/TTY/CT 均未签收。最先运行正式入口的输入集合增删、多输出缺件、Profile/依赖、Command 冲突和 Hook 负例。实机项须另获授权；实际目标 ABI、UML/BusyBox 完整构建还待准备。研发记录和证据按阶段更新，不用 P0 结果代签。
+P1–P6、A01–A20、DTC/FW/PY/TTY/CT 均未签收。Core 首批集成 c8a086a 已实现真实 CLI/图/原生 runner；主仓首轮30测试27通过3失败，修复中。最先运行正式入口的输入集合增删、多输出缺件、Profile/依赖、Command 冲突和 Hook 负例。实机项须另获授权；实际目标 ABI 仍待验证；隔离 Ubuntu 6.8 源实际编出 release=6.8.12 的 UML linux/Module.symvers 和静态 BusyBox，rootfs 真启动及关机退出0。日志 evidence/kernel-prep/{build,boot}.log；尚未跑 CT2/CT3 Case/ABI。研发记录和证据按阶段更新，不用 P0 结果代签。
