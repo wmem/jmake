@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
-import {spawn} from 'node:child_process';
 import type {Context} from './types.js';
 const builtinNames=['@jmake/c','@jmake/linux','@jmake/spm','@jmake/dtc'];
 const builtinFiles=new Map(builtinNames.map(n=>[n,new URL(`../modules/${n.slice(7)}/index.js`,import.meta.url)]));
@@ -77,7 +76,7 @@ export class ModuleManager {
   if(Object.keys(dependencies).length){
    const args=ctx.update?['install',...Object.entries(dependencies).map(([n,s])=>`${n}@${s}`)]:[same&&await exists(path.join(this.root,'package-lock.json'))?'ci':'install'];
    args.push('--install-links','--no-audit','--no-fund');ctx.log(`npm ${args[0]}：准备工程私有模块`);
-   await new Promise<void>((resolve,reject)=>{const child=spawn('npm',args,{cwd:this.root,stdio:['ignore',process.stderr,process.stderr],signal:ctx.signal});child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(new Error(`npm ${args[0]} 退出 ${code}`)))});
+   await ctx.exec('npm',args,{cwd:this.root});
   }
   await fs.writeFile(path.join(this.root,'loader.mjs'),'export const resolve = name => import.meta.resolve(name);\nexport const load = name => import(name);\n');
   // 求值 Installer 前允许加载已经准备且逐项核验的直接包；后续失败会撤销就绪。

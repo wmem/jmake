@@ -4,7 +4,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ModuleManager} from '../../dist/core/modules.js';
-const context=projectDir=>({paths:{projectDir},signal:new AbortController().signal,log:()=>{},update:false});
+import {execute} from '../../dist/core/context.js';
+const context=projectDir=>({paths:{projectDir},signal:new AbortController().signal,log:()=>{},update:false,exec:(program,args,options)=>execute(program,args,options)});
 test('真实 npm 本地副本、显式重备、删除直接/间接包拒绝父回退',async t=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-modules-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
  const tool=path.join(dir,'tool'),leaf=path.join(dir,'leaf'),project=path.join(dir,'project');

@@ -16,6 +16,8 @@ export async function withProjectLock<T>(projectDir:string, fn:()=>Promise<T>|T,
  if(signal?.aborted) throw abortError();
  const child=spawn(runnerPath,['--lock',path.join(project,'.jmake-lock'),String(process.pid)],{stdio:['pipe','pipe','pipe']});
  const session:Session={project,child,closed:false,queue:Promise.resolve()};
+ // Cancellation may close the guardian before the final protocol write.
+ child.stdin.on('error',()=>{if(!session.closed)child.kill('SIGTERM')});
  child.stderr.pipe(process.stderr,{end:false});
  let readyResolve!:()=>void, readyReject!:(e:Error)=>void;
  const ready=new Promise<void>((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
@@ -28,7 +30,7 @@ export async function withProjectLock<T>(projectDir:string, fn:()=>Promise<T>|T,
  });
  const abort=()=>{child.kill('SIGTERM');}; signal?.addEventListener('abort',abort,{once:true});
  try {await ready;if(signal?.aborted) throw abortError();return await storage.run(session,fn);}
- finally {signal?.removeEventListener('abort',abort);if(!session.closed) child.stdin.end('CLOSE\n');await closed;}
+ finally {signal?.removeEventListener('abort',abort);if(!session.closed&&!child.stdin.destroyed&&child.stdin.writable) child.stdin.end('CLOSE\n');await closed;}
 }
 /** Wait before recovering pending records or replacing graph state inside a Hook. */
 export async function waitForLockedCommandIdle():Promise<void> {await storage.getStore()?.queue;}
