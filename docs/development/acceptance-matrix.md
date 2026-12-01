@@ -21,7 +21,7 @@
 | A15 spm | 受控Git/Lua PASS | 旧锁/状态/递归dev/noDev/维护保护/ref漂移/离线/旧CLI差分，独立15项 |
 | A16 扩展 | PASS | 同一公开Command、Task冲突、API/Rule/Installer、五Core命令、无隐式Hook |
 | A17 路径/clean | PASS | 当前目录或-P、双入口冲突、不向上、空格/中文/引号/$/#/反斜杠等真实路径、共享/历史clean |
-| A18 IDE/JSON/诊断 | Core/P2 PASS；CTest诊断收尾 | 每实例真实compile_commands/rsp与参数来源、JSON/错误定位；CTest接缝独立审阅中 |
+| A18 IDE/JSON/诊断 | PASS | 每实例真实compile_commands/rsp与参数来源、JSON/错误定位；CTest首因诊断B已闭环 |
 | A19 性能 | 实测完成；最终独立审阅待办 | 真实cmlib18库实现/24原目标/83Case，主五轮+配置保留补五轮，-j20，原argv/动作/分布及慢项全保留 |
 | A20 发行 | 进行中 | 打包脚本/四独立仓/本地Git bundle、独立前缀全局安装及统一CLI回归待最终执行/审阅 |
 
@@ -33,8 +33,8 @@
 | FW1–4 | 软件PASS；旧v0.2.0完整黄金件、独立C算法、实际生产Boot C互通/保旧/原地重试；其他在役协议版本需样本E |
 | PY1–3 | 离线/注入/SDK与Installer PASS；本次ID+操作+PASS、实读控制流/锁/取消/安全边界；物理PY4 E/BLOCKED |
 | TTY1–3 | 真实前台PTY软件PASS；参数/.env/全字节/锁/监护恢复；真实USB/UART/控制线E/BLOCKED |
-| CT1–7 | 作者完整迁移与真实UML通过，独立审阅进行中；真实MCU为E，不用host-sim代签 |
-| JS编辑配套 | 四标签真实TextMate/TS语言服务/Prettier/VSIX实施中；旧Lua扩展只读；桌面GUI不可用单列E |
+| CT1–7 | 独立242/242已放行，含17自写/223回归/2真UML矩阵；真实MCU为E，不用host-sim代签 |
+| JS编辑配套 | 真实TextMate/TS语言服务/Prettier及VSIX已9/9和42次字节验证通过，最终独立审阅中；旧Lua扩展只读；桌面GUI不可用单列E |
 
 ## E / BLOCKED 与交付边界
 

@@ -1,6 +1,6 @@
 # Jmake 开发状态
 
-更新：2026-12-02。本会话为唯一 Main；正式开发已获授权，父目录/旧工具/真实源工程保持只读。当前 G0/G1、P2、P3 受控环境、P4 与通用失败保旧已通过独立阶段审阅；P5 Firmware/Console/pyOCD软件范围独立83/83通过，正在完成CTest独立审阅、配套JS编辑器及P6统一发行；性能测量已完成。
+更新：2026-12-02。本会话为唯一 Main；正式开发已获授权，父目录/旧工具/真实源工程保持只读。当前 G0/G1、P2、P3 受控环境、P4 与通用失败保旧已通过独立阶段审阅；P5 Firmware/Console/pyOCD软件范围独立83/83通过，CTest独立242/242也已放行，JS编辑器引擎/VSIX已交付，正在完成P6统一发行独立审阅；性能测量已完成。
 
 ## 环境与资源策略
 
@@ -16,8 +16,8 @@
 | G2-C / G2-LINUX | cli、graph 已交付 / Core | C独立10、Linux独立重跑7，p2-review.md；真实6.8.12 UML和7.0.0-44目标ko | P6统一消费 |
 | G3-MODULES/SPM | Main / master | 独立15与取消2 PASS；3b8a27e新增准备态隔离/安装路径保护5 PASS | 本批新增接缝独立3/3复验；私服鉴权E |
 | G3-DTC/PRESERVE | Main、graph / Core | Reviewer03f102c已合5d2f15f；独立35+既有62=97 PASS、六A关闭 | 正式手册与发行消费 |
-| G4-FW | cli已交付 / packages/jmake-firmware | feature/firmware c0f079b；黄金件/真实Boot C互通，作者12项 | 独立软件范围已通过，设备/其它生产版本E |
-| G4-TTY | cli已交付 / packages/jmake-console | feature/console 3ea9b6e；作者PTY16+Git消费1 | 独立软件范围已通过；真实UART E |
+| G4-FW | cli已交付 / packages/jmake-firmware | main c0f079b / tag v0.1.0-dev.1；黄金件/真实Boot C互通，作者12项 | 独立软件范围已通过，设备/其它生产版本E |
+| G4-TTY | cli已交付 / packages/jmake-console | main 3ea9b6e / tag v0.1.0-dev.1；作者PTY16+Git消费1 | 独立软件范围已通过；真实UART E |
 | G4-PY | Main / packages/jmake-pyocd | main55585a6；Python23+Node5，实际pyOCD0.46.1隔离Installer和offline check | 独立软件范围已通过；真实探针E |
 | G4-CTEST | /root/graph / packages/jmake-ctest feature/jmake | 产品3f1ce46冻结；独立17+223回归+真UML矩阵2=242/242，Reviewer3415855已合7bd23f6 | 软件范围放行，原C API/CTP/结果详细参考恢复中，仅改docs；实机MCU E |
 | G5-PERF | /root/cli / .worktrees/performance g5/performance | 真实cmlib fc509b7 core组件快照18库实现+24原测试，固定Cautest runtime | 完成主五轮+补五轮，60构建/24目标83Case；e977be3已合b2faf79，待完整发行独立审阅 |
@@ -34,3 +34,5 @@ scripts/prepare-guest.sh从批准Ubuntu/BusyBox树只读archive，隔离构建AR
 ## 恢复入口
 
 先读本文件和DECISION-LOG.md，再看各工作树git status/log及Agent消息；不要重新派发已在执行的任务。Core npm run build / npm test；包内npm test；研究HTML入口research/product-review/render.sh。所有局部失败证据保留，阶段PASS以独立报告为准，P5/P6整体尚未签收。
+
+最终汇总检查点：Main完整npm test已256/256、0skip、exit0（132.54s），evidence/g5-release/core-final.log；五包/bundle/VSIX初次打包exit0，首次消费组合捕获并修正示例ELF下载段布局，真实ELF/BIN续验exit0；初始失败与manifest留存，完整新候选消费重跑待包内手册docs-only提交后执行。Reviewer已进入最终发行/性能/VSIX审阅，不能在其结束前将整体门写PASS。
