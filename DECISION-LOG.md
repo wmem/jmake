@@ -11,3 +11,7 @@
 ## I003 · 2026-12-01 · G0 · 配置可见性
 
 当前 turn_context 真实值是 gpt-6.1-sol/high；未暴露 Fast。原生 spawn 可显式选模型/effort，未提供 service_tier；按用户最新授权继续，并逐个核对可见记录，未知值明确保留。未修改 Gateway 或全局配置。
+
+## I004 · 2026-12-01 · 全阶段 · 用户追加授权
+
+原合计 jobs≤10 物理核的限制取消。nproc 与进程 affinity 实测可用 20 个逻辑 CPU，Main 可统一分配全部 20；不允许每个并行 Worker 各开满 20。当前 Graph/CLI/Reviewer 各限 -j2，Main 轻量 TS/测试，后续内核构建按剩余预算分配。仿真任务最多 2 个不变。权限现为 unrestricted/never，已直接执行成功，无待批准管理任务。未修改父目录旧文档。
