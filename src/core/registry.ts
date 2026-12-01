@@ -26,6 +26,17 @@ export class Registry {
  }
  get buildRoot():string {return path.resolve(this.projectDir,this.info.buildRoot??'build')}
  async configure():Promise<void>{if(this.configured)return;this.configuring=true;try{if(this.exports.default!==undefined){if(typeof this.exports.default!=='function')throw new Error('default 导出必须是函数');await this.exports.default(this.api)}this.configured=true}finally{this.configuring=false}}
+ forkWithTargets(targets:Record<string,TargetSpec>):Registry {
+  if(!this.configured)throw new Error('临时图只能从已配置工程派生');
+  if(!targets||typeof targets!=='object'||Array.isArray(targets)||!Object.keys(targets).length)throw new Error('buildTransient 需要非空临时Target映射');
+  const fork=new Registry(this.projectDir,this.exports,this.use);
+  fork.info={...this.info};fork.defaultOptions={...this.defaultOptions};
+  for(const [key,value] of this.targets)fork.targets.set(key,value);
+  for(const [key,value] of this.tasks)fork.tasks.set(key,value);
+  fork.publicRules.push(...this.publicRules);fork.configuring=true;
+  try{for(const [key,value] of Object.entries(targets))fork.api.target(key,value)}finally{fork.configuring=false}
+  fork.configured=true;return fork;
+ }
  private identity(ref:Ref):{key:string;name:string;profile:string|null;spec:TargetSpec}{
   let n:string,p:string|null|undefined;
   if(typeof ref==='string'){const parts=ref.split(':');if(parts.length>2)throw new Error(`非法实例引用: ${ref}`);n=parts[0];p=parts.length===2?(parts[1]||null):undefined}
@@ -42,7 +53,7 @@ export class Registry {
   const target=(ref:Ref)=>{const key=this.identity(ref).key;if(!allowed.has(key))throw new Error(`${instance.key} 未声明实例依赖 ${key}`);return this.get(ref)};
   if(this.contextFactory)return {...this.contextFactory(instance,phase),target};
   const unavailable=()=>{throw new Error(`${phase} 阶段不可执行此操作`)};
-  return {paths:instance.paths,name:instance.name,profile:instance.profile,config:instance.config,spec:instance.spec,defaults:this.defaultOptions,options:{},args:[],signal:new AbortController().signal,target,withProjectLock:unavailable,use:this.use,log:()=>{},build:unavailable,managed:unavailable,exec:unavailable};
+  return {paths:instance.paths,name:instance.name,profile:instance.profile,config:instance.config,spec:instance.spec,defaults:this.defaultOptions,options:{},args:[],signal:new AbortController().signal,target,withProjectLock:unavailable,use:this.use,log:()=>{},build:unavailable,buildTransient:unavailable,managed:unavailable,exec:unavailable};
  }
  async select(refs?:Ref[]):Promise<Instance[]> {
   this.instances=new Map(); const result:Instance[]=[];const visiting:string[]=[];

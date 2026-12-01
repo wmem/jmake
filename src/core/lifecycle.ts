@@ -3,11 +3,12 @@ import {createContext} from './context.js';
 import {prepareGraph,runGraph,recoverGraph} from './graph.js';
 import {withProjectLock} from './lock.js';
 import {BuildError} from './types.js';
-import type {BuildOptions,BuildResult,Context,GraphResult,Instance,InstanceResult,Plan,Ref,Rule} from './types.js';
+import type {BuildOptions,BuildResult,Context,GraphResult,Instance,InstanceResult,Plan,Ref,Rule,TargetSpec} from './types.js';
 
 export interface LifecycleRegistry {
  buildRoot:string;defaultOptions:Record<string,unknown>;
  contextFactory?:(instance?:Instance,phase?:string)=>Context;
+ forkWithTargets?(targets:Record<string,TargetSpec>):LifecycleRegistry;
  select(refs?:Ref[]):Promise<Instance[]>;resolve(instances:Instance[]):Promise<Plan>;get(ref:Ref):Readonly<Instance>;
 }
 export class Lifecycle {
@@ -26,7 +27,13 @@ export class Lifecycle {
      if(!allowed.has(target.key))throw new Error(`${instance.key} cannot read ${target.key}: target is not a declared dependency`);
     }
     return target;
-   },use:name=>this.modules.use(name),build:(refs,opts)=>this.build(refs,opts),managed:(rules,opts)=>this.managed(rules,opts)});
+   },use:name=>this.modules.use(name),build:(refs,opts)=>this.build(refs,opts),buildTransient:(targets,refs,opts)=>this.buildTransient(targets,refs,opts),managed:(rules,opts)=>this.managed(rules,opts)});
+ }
+ async buildTransient(targets:Record<string,TargetSpec>,refs?:Ref[],options:BuildOptions={}):Promise<BuildResult>{
+  if(!this.registry.forkWithTargets)throw new Error('Registry does not support transient targets');
+  const fork=this.registry.forkWithTargets(targets);
+  const lifecycle=new Lifecycle(this.projectDir,this.exports,fork,this.modules,this.json,options.signal??this.signal);
+  return lifecycle.build(refs?.length?refs:Object.keys(targets),options);
  }
  async managed(rules:Rule[],options:{owner?:string;outputs?:string[]}&BuildOptions={}):Promise<GraphResult> {
   const signal=options.signal??this.signal;
@@ -78,7 +85,7 @@ export class Lifecycle {
       const state=states.get(instance.key)!;const graphState=execution.instances?.[instance.key];
       if(graphState) {state.files=graphState.files;if(state.lifecycle==='not-started')state.lifecycle=graphState.lifecycle;if(graphState.error&&!state.error)state.error=graphState.error}
       if(state.lifecycle==='not-started'&&execution.status!=='success')state.lifecycle=signal.aborted?'not-started':'blocked';
-      if(state.files!=='success'||state.lifecycle!=='success')state.artifacts={};
+      if(state.files!=='success'||state.lifecycle!=='success'){state.artifacts={};delete state.metadata}else state.metadata={...instance.metadata};
      }
      if(signal.aborted||execution.status==='cancelled') {result.status='cancelled';throw new Error('Build cancelled')}
      if(execution.status!=='success'||result.instances.some(state=>state.lifecycle!=='success'||state.files!=='success')) throw new Error('File graph or instance lifecycle failed');

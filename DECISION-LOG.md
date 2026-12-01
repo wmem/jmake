@@ -47,3 +47,7 @@ Rule新增可选preserveOnFailure，默认false保持F02。Graph Worker实现原
 ## I012 · 2026-12-02 · 公共插件执行锁 · 实施选择
 
 公开根导出withProjectLock并不能让私有npm树中的插件凭空解析运行CLI的包。Context新增ctx.withProjectLock(fn)，供插件持同一可重入工程锁覆盖managed执行和后续inspect/receipt读取；无需插件私有导入或依赖Node父级偶然解析。字段由Main统一，默认写操作互斥语义不变。
+
+## I013 · 2026-12-02 · CTest 自构建接入 · 实施选择
+
+保留旧Native/Kernel/BusyBox/rootfs等构建算法，采用显式ctx.buildTransient(targets,refs?,options?)提供临时Target完整请求，避免重复default或要求额外配置入口；只在显式Step调用。Main统一实现，和原ctx.build同生命周期/结果/重入限制，临时声明不污染原Registry。当前成功实例metadata随结果交接，动态协议ID可放受管ctest-info角色。两组正式CLI实测覆盖正常/no-op/静态依赖/请求身份、默认一次、隔离、冲突/空映射、Hook递归与after失败无角色。未把ctx.managed成功充作完整请求。

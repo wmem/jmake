@@ -15,3 +15,9 @@ prepareGraph(plan, options) 校验通用图并写独立 Ninja 文件；runGraph(
 模块导出 commands: Record<string, CommandSpec>，CommandSpec={summary, configKey?, options?, run(ctx,config)}。Task 接受函数或同型描述符。Core 保留 install/build/clean/help/version；同名 Task/Command 必须诊断全部来源。Context 提供 paths/use/exec/log/target/build/managed/options/args/signal。ctx.withProjectLock(fn) 允许插件将受管执行及其结果读取包在同一工程锁内，和 build/managed/Installer 持有的锁可重入；从私有模块树加载的插件无需依赖可偶然解析的全局 jmake 包。Hook/Installer 不能递归 build。
 
 BuildResult={requestId,status,projectDir,buildRoot,instances,edges}；status 为 success/failed/cancelled。实例结果分别记录 files 和 lifecycle，artifacts 仅包含本次确认的角色。BuildError.result 保存失败请求结果，测试插件必须同时确认请求、实例生命周期和角色，不允许使用历史路径。
+
+## 显式瞬时构建请求
+
+ctx.buildTransient(targets, refs?, options?) 为保留插件已有自构建步骤提供通用入口。targets 是非空命名 TargetSpec 映射，和已声明目标同域冲突；默认只选临时目标。它从当前已配置声明派生独立 Registry，不再执行 default，不永久修改工程声明，并运行同一 Project/Target before→resolve→统一图→after 完整请求。Hook/Installer 禁止递归，Task/Command 可显式使用；同工程锁可重入。
+
+成功实例结果附带当前已解析 metadata，插件也可把动态业务ID作为受管JSON角色读取。临时目标不注入根 ctx.target 查询域；以当前 BuildResult 的实例、角色和metadata交接。失败总体、after失败或取消均不能签发测试receipt，即使独立实例曾物理成功。ctx.managed 继续没有构建Hook，不能拿它伪装完整构建请求。

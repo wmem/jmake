@@ -1,6 +1,6 @@
 export type Ref = string | {target: string; profile?: string | null};
 export interface Paths {projectDir: string; buildRoot: string; targetDir?: string}
-export interface Rule {inputs?: string[]; outputs: string[]; command: string[]; cwd?: string; env?: Record<string,string>; orderOnly?: string[]; depfile?: string; always?: boolean; restat?: boolean; preserveOnFailure?: boolean; pool?: string | {name:string; depth:number}; description?: string}
+export interface Rule {inputs?: string[]; outputs: string[]; command: string[]; cwd?: string; env?: Record<string,string>; orderOnly?: string[]; depfile?: string; always?: boolean; restat?: boolean; preserveOnFailure?: boolean; producerKey?: string; pool?: string | {name:string; depth:number}; description?: string}
 export interface ExecOptions {cwd?: string; env?: Record<string,string>; stdio?: 'inherit'|'pipe'; signal?: AbortSignal; allowFailure?: boolean}
 export interface ExecResult {code: number; stdout: string; stderr: string}
 export interface OptionSpec {type: 'string'|'boolean'|'number'; default?: string|boolean|number; required?: boolean; description?: string; alias?: string}
@@ -10,6 +10,7 @@ export interface Context {
  options: Record<string,any>; args: string[]; signal: AbortSignal; update?: boolean;
  withProjectLock<T>(fn:()=>Promise<T>|T):Promise<T>;
  target(ref: Ref): Readonly<Instance>; build(refs?: Ref[], options?: BuildOptions): Promise<BuildResult>;
+ buildTransient(targets:Record<string,TargetSpec>,refs?:Ref[],options?:BuildOptions):Promise<BuildResult>;
  managed(rules: Rule[], options?: {owner?:string; outputs?:string[]} & BuildOptions): Promise<GraphResult>;
  use(name:string): Promise<any>; log(message: unknown): void;
  exec(program:string, args?:string[], options?:ExecOptions):Promise<ExecResult>;
@@ -24,7 +25,7 @@ export interface Plan {projectDir:string; buildRoot:string; instances:Instance[]
 export interface BuildOptions {jobs?:number; verbose?:boolean; explain?:boolean; signal?:AbortSignal}
 export interface GraphOptions extends BuildOptions {onInstanceReady?:(key:string)=>Promise<void>}
 export interface EdgeResult {id:string; outputs:string[]; status:'success'|'failed'|'blocked'|'unknown'; error?:string}
-export interface InstanceResult {key:string; name:string; profile:string|null; files:'success'|'failed'|'blocked'|'unknown'; lifecycle:'success'|'failed'|'blocked'|'not-started'|'unknown'; artifacts:Record<string,string>; error?:string}
+export interface InstanceResult {key:string; name:string; profile:string|null; files:'success'|'failed'|'blocked'|'unknown'; lifecycle:'success'|'failed'|'blocked'|'not-started'|'unknown'; artifacts:Record<string,string>; metadata?:Record<string,any>; error?:string}
 export interface GraphResult {status:'success'|'failed'|'cancelled'; edges:EdgeResult[]; instances?:Record<string,{files:InstanceResult['files']; lifecycle:InstanceResult['lifecycle']; error?:string}>; code:number}
 export interface PreparedGraph {plan:Plan; ninjaFile:string; stateDir:string; [key:string]:any}
 export interface BuildResult {requestId:string; status:'success'|'failed'|'cancelled'; projectDir:string; buildRoot:string; instances:InstanceResult[]; edges:EdgeResult[]}

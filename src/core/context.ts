@@ -1,12 +1,13 @@
 import {spawn} from 'node:child_process';
 import {withProjectLock} from './lock.js';
-import type {BuildOptions, BuildResult, Context, ExecOptions, ExecResult, GraphResult, Instance, Paths, Ref, Rule} from './types.js';
+import type {BuildOptions, BuildResult, Context, ExecOptions, ExecResult, GraphResult, Instance, Paths, Ref, Rule, TargetSpec} from './types.js';
 
 export interface ContextServices {
  paths:Paths; instance?:Instance; defaults?:Record<string,unknown>; options?:Record<string,any>; args?:string[];
  signal?:AbortSignal; json?:boolean; phase?:string; update?:boolean;
  target:(ref:Ref)=>Readonly<Instance>; use:(name:string)=>Promise<any>;
  build:(refs?:Ref[],options?:BuildOptions)=>Promise<BuildResult>;
+ buildTransient?:(targets:Record<string,TargetSpec>,refs?:Ref[],options?:BuildOptions)=>Promise<BuildResult>;
  managed:(rules:Rule[],options?:{owner?:string;outputs?:string[]}&BuildOptions)=>Promise<GraphResult>;
 }
 export function createContext(services:ContextServices):Context {
@@ -22,6 +23,11 @@ export function createContext(services:ContextServices):Context {
   build(refs,options) {
    if(services.phase&&services.phase!=='task'&&services.phase!=='command') return Promise.reject(new Error(`ctx.build is not allowed during ${services.phase}`));
    signal.throwIfAborted();return services.build(refs,{...options,signal:options?.signal??signal});
+  },
+  buildTransient(targets,refs,options) {
+   if(services.phase&&services.phase!=='task'&&services.phase!=='command')return Promise.reject(new Error(`ctx.buildTransient is not allowed during ${services.phase}`));
+   if(!services.buildTransient)return Promise.reject(new Error('Transient builds are unavailable in this context'));
+   signal.throwIfAborted();return services.buildTransient(targets,refs,{...options,signal:options?.signal??signal});
   },
   managed(rules,options) {
    signal.throwIfAborted();return services.managed(rules,{...options,signal:options?.signal??signal});
