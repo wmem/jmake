@@ -56,7 +56,8 @@ static int emit_dependencies(const char *path,const char *cwd,const char *id) {
  char *data=malloc((size_t)length+1),*token=malloc((size_t)length+1);
  if(!data||!token) die("depfile allocation");
  int valid=fread(data,1,(size_t)length,f)==(size_t)length&&!ferror(f);
- if(valid&&memchr(data,0,(size_t)length))valid=0;fclose(f);data[length]=0;
+ if(valid&&memchr(data,0,(size_t)length)) valid=0;
+ fclose(f);data[length]=0;
  size_t used=0;int dependencies=0,target=0,rules=0;
  for(long i=0;valid&&i<=length;i++) {
   int c=(unsigned char)data[i];
