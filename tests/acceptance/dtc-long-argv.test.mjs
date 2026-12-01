@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+const repo=path.resolve(import.meta.dirname,'../..'),cli=process.env.JMAKE_LONG_CLI??path.join(repo,'bin/jmake.mjs');
+const evidence=path.join(repo,'evidence/ky3134-dtc-argv'),phase=process.env.DTC_LONG_EVIDENCE??'fixed';
+await fs.mkdir(path.join(evidence,'scratch'),{recursive:true});
+const run=(root,args)=>spawnSync(process.execPath,[cli,'-P',root,...args],{encoding:'utf8',maxBuffer:32*1024*1024});
+const ok=result=>assert.equal(result.status,0,result.stdout+'\n'+result.stderr);
+const mtime=async file=>(await fs.stat(file,{bigint:true})).mtimeNs.toString();
+test('DTC real graph transports >128KiB config and planned inputs, UTF8 boundaries, no-op/change/failure recovery',async()=>{
+ const root=await fs.mkdtemp(path.join(evidence,'scratch/工程-')),inputs=[];
+ await fs.mkdir(path.join(root,'inputs'));await fs.mkdir(path.join(root,'tpl'));
+ for(let i=0;i<1830;i++){const file=`inputs/依赖_${String(i).padStart(4,'0')}_${'😀'.repeat(20)}_${'路'.repeat(15)}.txt`;inputs.push(file);await fs.writeFile(path.join(root,file),'7')}
+ await fs.writeFile(path.join(root,'guard'),'ok');inputs.push('guard');
+ await fs.writeFile(path.join(root,'data.mjs'),`import {readFileSync} from 'node:fs';export default {board:{enable:true,match:'*.tpl',value:Number(readFileSync(new URL(${JSON.stringify('./'+inputs[0])},import.meta.url),'utf8'))}};`);
+ await fs.writeFile(path.join(root,'tpl/value.h.tpl'),'#define VALUE {{ value }}\n');
+ await fs.writeFile(path.join(root,'main.c'),'#include "value.h"\n#include <stdio.h>\nint main(void){printf("%d\\n",VALUE);return 0;}\n');
+ await fs.writeFile(path.join(root,'after-publish.mjs'),`import {spawnSync} from 'node:child_process';import {readFileSync} from 'node:fs';const [program,...args]=process.argv.slice(2);const result=spawnSync(program,args,{stdio:'inherit'});if(result.error)throw result.error;if(result.status!==0)process.exit(result.status??1);if(readFileSync(new URL('./guard',import.meta.url),'utf8')==='fail'){console.error('injected DTC after-publish failure');process.exit(7)};`);
+ const config={data:'data.mjs',inputs,tpl:[{files:['tpl/*.tpl'],out:'build/gen/value.h'}],debugDataOut:'build/gen/data.json'};
+ await fs.writeFile(path.join(root,'jmake.js'),`export const dtc=${JSON.stringify(config)};export default async({use,rule,target})=>{const d=await use('@jmake/dtc'),c=await use('@jmake/c');const rules=await d.dtcRules(dtc,{projectDir:import.meta.dirname});for(const r of rules)rule({...r,inputs:[...r.inputs,import.meta.dirname+'/after-publish.mjs'],command:[process.execPath,import.meta.dirname+'/after-publish.mjs',...r.command]});target('generated',{outputs:rules.flatMap(r=>r.outputs)});target('app',c.binary({deps:['generated'],files:['main.c'],includes:['build/gen'],headers:['build/gen/value.h']}));};`);
+ const directPlan=run(root,['dtc','--plan','--json']);ok(directPlan);await assert.rejects(fs.access(path.join(root,'build')));
+ const plan=run(root,['build','app','--plan','--json']);ok(plan);await fs.writeFile(path.join(root,'query.json'),plan.stdout);await assert.rejects(fs.access(path.join(root,'build')));
+ const parsed=JSON.parse(plan.stdout),producer=parsed.rules.find(rule=>rule.outputs.some(file=>file.endsWith('/gen/value.h')));
+ const commandArgBytes=producer.command.map(value=>Buffer.byteLength(value,'utf8'));
+ const configBytes=Buffer.byteLength(JSON.stringify({...config,metadata:undefined}),'utf8');
+ const plannedInputsBytes=Buffer.byteLength(JSON.stringify(producer.inputs.filter(file=>file.startsWith(root+path.sep)&&file!==path.join(root,'after-publish.mjs'))),'utf8');
+ assert.ok(configBytes>128*1024);assert.ok(plannedInputsBytes>128*1024);
+ const first=run(root,['build','app','-j','2','--json']);
+ const summary={phase,root,cli,version:run(root,['--version']).stdout.trim(),configBytes,plannedInputsBytes,commandArgBytes,maxArgumentBytes:Math.max(...commandArgBytes),plan:{code:plan.status,directCommandCode:directPlan.status,writes:false},first:{program:process.execPath,args:[cli,'-P',root,'build','app','-j','2','--json'],code:first.status,stdout:first.stdout,stderr:first.stderr}};
+ await fs.writeFile(path.join(evidence,phase+'.json'),JSON.stringify(summary,null,2)+'\n');ok(first);
+ assert.ok(commandArgBytes.every(bytes=>bytes<=32*1024));
+ for(const argument of producer.command){assert.ok(!/[\uD800-\uDBFF]$/.test(argument));assert.ok(!/^[\uDC00-\uDFFF]/.test(argument))}
+ const app=path.join(root,'build/app/base/app'),header=path.join(root,'build/gen/value.h');assert.equal(spawnSync(app,{encoding:'utf8'}).stdout,'7\n');
+ const before={app:await mtime(app),header:await mtime(header)};const noop=run(root,['build','app','-j','2','--json']);ok(noop);assert.deepEqual({app:await mtime(app),header:await mtime(header)},before);
+ await fs.writeFile(path.join(root,inputs[0]),'8');const changed=run(root,['build','app','-j','2','--json']);ok(changed);assert.equal(spawnSync(app,{encoding:'utf8'}).stdout,'8\n');
+ const oldApp=await mtime(app);await fs.writeFile(path.join(root,inputs[0]),'9');await fs.writeFile(path.join(root,'guard'),'fail');const failed=run(root,['build','app','-j','2','--json']);assert.equal(failed.status,1);assert.match(failed.stderr,/injected DTC after-publish failure/);const rejected=JSON.parse(failed.stdout);assert.equal(rejected.status,'failed');assert.ok(rejected.instances.every(instance=>Object.keys(instance.artifacts).length===0));assert.equal(await mtime(app),oldApp);
+ await fs.writeFile(path.join(root,'guard'),'ok');const recovered=run(root,['build','app','-j','2','--json']);ok(recovered);assert.equal(spawnSync(app,{encoding:'utf8'}).stdout,'9\n');
+ summary.result='success';summary.noop={code:noop.status,mtimeUnchanged:true};summary.changed={code:changed.status,stdout:'8\n'};summary.failure={code:failed.status,stdout:failed.stdout,stderr:failed.stderr,consumerMtimeUnchanged:true};summary.recovered={code:recovered.status,stdout:'9\n'};
+ await fs.writeFile(path.join(evidence,phase+'.json'),JSON.stringify(summary,null,2)+'\n');
+});

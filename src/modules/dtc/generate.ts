@@ -1,6 +1,7 @@
 import {prepareGeneration,publishGeneration} from './generator.js';
-const [raw,projectDir,planned]=process.argv.slice(2);
+import {readGenerationArguments} from './transport.js';
 try{
+ const {raw,projectDir,planned}=readGenerationArguments(process.argv.slice(2));
  const generation=await prepareGeneration(JSON.parse(raw),{projectDir});
  const allowed=new Set<string>(JSON.parse(planned));
  const extra=generation.inputs.filter(p=>!allowed.has(p));

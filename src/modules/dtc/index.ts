@@ -2,6 +2,7 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {prepareGeneration,runtimeFiles} from './generator.js';
 import {query} from './data.js';
+import {generationArguments} from './transport.js';
 import type {DTCConfig,DataOptions} from './types.js';
 import type {Context,Rule,TargetSpec,CommandSpec} from '../../core/types.js';
 export * from './types.js';
@@ -14,7 +15,7 @@ export async function dtcRules(config:DTCConfig,options:DataOptions={}):Promise<
  const absolute=(p:string|undefined)=>p===undefined?undefined:path.resolve(projectDir,p);
  const producerKey='@jmake/dtc:'+JSON.stringify({data:absolute(config.data),metadata:config.metadata!==false,inputs:config.inputs?.map(absolute),tpl:config.tpl?.map(task=>({files:task.files.map(absolute),out:absolute(task.out),escape:(task.escape??config.escape)===true,input_template:absolute(task.input_template)})),debugDataOut:absolute(config.debugDataOut),debugMatchOut:absolute(config.debugMatchOut)});
 
- return [{producerKey,inputs,outputs:generation.outputs,command:[process.execPath,fileURLToPath(new URL('./generate.js',import.meta.url)),JSON.stringify(config),projectDir,JSON.stringify(generation.inputs)],restat:true,description:'DTC 生成 '+generation.outputs.join(', ')}];
+ return [{producerKey,inputs,outputs:generation.outputs,command:[process.execPath,fileURLToPath(new URL('./generate.js',import.meta.url)),...generationArguments(config,projectDir,generation.inputs)],restat:true,description:'DTC 生成 '+generation.outputs.join(', ')}];
 }
 export function dtcTarget(config:DTCConfig|((ctx:Context)=>DTCConfig|Promise<DTCConfig>)):TargetSpec{return {async resolve(ctx){const effective=typeof config==='function'?await config(ctx):config,rules=await dtcRules(effective,{projectDir:ctx.paths.projectDir,signal:ctx.signal});return {outputs:rules.flatMap(r=>r.outputs),rules,artifacts:Object.fromEntries(rules.flatMap(r=>r.outputs).map((p,i)=>[i===0?'primary':`output${i+1}`,p]))}}}}
 const command:CommandSpec={summary:'从同步 JS 数据与四标签模板生成受管文件',configKey:'dtc',options:{query:{type:'string'},plan:{type:'boolean'}},async run(ctx,config:DTCConfig){
