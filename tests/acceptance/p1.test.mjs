@@ -270,3 +270,18 @@ test('P1 omitted declared depfile fails before releasing a file consumer', {conc
   bad(await f.run(['build','a','-j','2']));assert.equal(f.exists('build/a/base/end'),false);assert.deepEqual(await f.lines('actions'),[]);
   await rm(path.join(f.root,'omit-d'));ok(await f.run(['build','a','-j','2']));assert.equal(await f.text('build/a/base/end'),'depfile\n');assert.equal((await f.lines('actions')).length,1);
 });
+
+test('P1 interrupted outputs are invalidated before the next resolve scans files', {concurrency: false}, async t => {
+  const f=await fixture(t,'recovery-before-scan',{'source':'complete\n','pause':'','jmake.js':`import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+ const here=rel=>new URL(rel,import.meta.url);
+ export default({target})=>target('a',{resolve(){
+   if(existsSync(here('check-recovery'))){const saw=existsSync(here('build/a/base/one'));writeFileSync(here('scan-state'),String(saw));if(saw)throw new Error('RECOVERY_MUST_PRECEDE_SCAN');}
+   return {outputs:['build/a/base/one','build/a/base/two'],rules:[{inputs:['source'],outputs:['build/a/base/one','build/a/base/two'],command:['sh','-ec','mkdir -p build/a/base; echo torn > build/a/base/one; echo started > started; if test -e pause; then sleep 30; fi; cp source build/a/base/one; cp source build/a/base/two']}]};
+ }});`});
+  const active=f.start(['build','a','-j','2']);const deadline=Date.now()+6000;
+  while(!f.exists('started')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
+  if(!f.exists('started')){try{process.kill(-active.child.pid,'SIGKILL');}catch{}const r=await active.done;assert.fail('writer did not start: '+r.stderr);}
+  active.child.kill('SIGKILL');const killed=await active.done;assert.equal(killed.signal,'SIGKILL');
+  await rm(path.join(f.root,'pause'));await f.put('check-recovery','');
+  ok(await f.run(['build','a','-j','2']));assert.equal(await f.text('scan-state'),'false');assert.equal(await f.text('build/a/base/one'),'complete\n');
+});

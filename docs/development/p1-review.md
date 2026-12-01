@@ -37,5 +37,10 @@ CLI Owner 已确认 `build --list/--show/--plan/--generate` 的拼写；四种�
 | 项 | 分类/状态 | 合同、证据与影响 |
 | --- | --- | --- |
 | R1 旁支实例读取 | A，已修复并独立复验 | p1-api 规定 ctx.target 只读取已解析依赖。67ab87d 的 consumer 无 deps 仍可读取先选中的 sibling；`evidence/g1-review/registry-boundary.mjs` 预期拒绝但实际成功，原始失败见 registry-boundary-output.txt。d5acfe1 为默认/外部 ContextFactory 统一加依赖闭包约束。同一复现现 exit0，Registry 4 项与 modules 2 项单测独立重跑均通过。此结论仅覆盖该边界修复。 |
+| R2 恢复晚于扫描 | A，待修复复验 | c8a086a 正式 CLI 被 SIGKILL 后留下 pending 与 torn 输出；下一请求先执行 resolve，再在 prepareGraph 中恢复，因此 resolve 读到了未确认半成品。execution 明确要求“在新扫描前按上次 pending 的路径组作废未确认输出”。新 fixture `interrupted outputs are invalidated before the next resolve scans files` 失败于 RECOVERY_MUST_PRECEDE_SCAN；完整命令、PID、退出状态与路径见 recovery-before-scan-c8a086a/result.json 及同名 log。必须在请求锁内、扫描/准备 Hook 前恢复。 |
 
-完整 CLI/Graph 尚待交付，因此没有 P1 PASS。尚未开展 ACK/IPC 断连、主进程/Ninja/runner 分别被杀、恢复中二次中断、并发 clean、裸 Ninja 导出执行与相对 depfile 特殊路径验证；这些是既有 P1 合同覆盖缺口，不能由基础 fixture 通过替代。
+## c8a086a 独立集成回归
+
+独立工作树合并 c8a086a 后 `npm run build` exit0；16 项验收 14 PASS、2 FAIL、0 skip，原始日志为 `evidence/g1-review/independent-c8a086a.log`，每项配置/命令/状态在同名目录。失败为 `build a --list` 的过滤拼写（CLI Owner 接受此选择后正在支持，属于接口协调，不据此新增产品门槛），以及缺包声明变化未指出包名（commands 合同要求缺失模块与修复提示，Main 正在修复）。另增第17项恢复扫描顺序负例独立复现 R2。基础增量、多输出/depfile阻断、失败独立分支、Task请求结果、SIGINT恢复及历史清理正反例均真实执行通过。
+
+尚无 P1 PASS。独立黑盒尚未覆盖 ACK/IPC 断连、Ninja/runner 分别被杀、恢复中二次中断、并发 clean、裸 Ninja 导出执行与相对 depfile 特殊路径验证；主进程 SIGKILL 已由 R2 fixture 覆盖。实现者的故障注入自测可以作为实现证据，不能替代独立验收；这些既有 P1 合同覆盖缺口不能由基础 fixture 通过替代。
