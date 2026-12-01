@@ -6,7 +6,7 @@
 
 ## 协议与复跑
 
-先在独立工作树执行 `node scripts/benchmark-prepare.mjs`。它核验快照、独立编译 Core 并 npm pack，在私有目录安装冻结 tarball，生成两个工具共用的源树与配置，再用 `-j2` 做功能冒烟。随后执行 `node scripts/benchmark.mjs --smoke` 验证五场景。冒烟数据明确标记 `measurements:false`，不参与结果统计。
+首次创建版本时在独立工作树执行 `node scripts/benchmark-prepare.mjs`。它核验快照、独立编译 Core 并 npm pack，在私有目录安装冻结 tarball，生成两个工具共用的源树与配置，再用 `-j2` 做功能冒烟。历史版本复跑执行 `node scripts/benchmark-prepare.mjs --frozen`，核验并安装已提交的 `frozen-core.tar.gz`，不重新构建 Core。随后执行 `node scripts/benchmark.mjs --smoke` 验证五场景。冒烟数据明确标记 `measurements:false`，不参与结果统计。
 
 正式测量在 Main 协调暂停其它编译后单独运行 `node scripts/benchmark.mjs --rounds 5 --jobs 20`。两工具在同一主机、源路径、工具版本、20 逻辑 CPU affinity 下串行执行；逐轮交替 Jmake/Xmake 先后。Core 使用已安装的冻结 npm 包，不从正在变化的 Main dist 加载。报告同时记录 Core 原提交、tar SHA/完整内容清册、脚本提交及脚本哈希。环境继承相同，显式移除 CC/CXX/AR/LD/CFLAGS/CXXFLAGS/CPPFLAGS/LDFLAGS；直接 exec 真实 GCC，Xmake `build.ccache=false`，并设 `CCACHE_DISABLE=1`、`SCCACHE_DISABLE=1`。不复用隐藏对象或编译内容缓存。
 

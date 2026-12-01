@@ -7,15 +7,25 @@ const args=new Set(process.argv.slice(2));
 await fs.mkdir(path.join(evidence,'scratch'),{recursive:true});
 await fs.mkdir(path.join(evidence,'smoke'),{recursive:true});
 if(!args.has('--reuse-runtime')) {
- await execute('npm',['run','build'],{cwd:repo,log:path.join(evidence,'smoke/core-build.json')});
- const packDir=path.join(evidence,'scratch/pack');await fs.mkdir(packDir,{recursive:true});
- const packed=await execute('npm',['pack','--json','--pack-destination',packDir],{cwd:repo,log:path.join(evidence,'smoke/core-pack.json')});
- const details=JSON.parse(packed.stdout)[0],tar=path.join(packDir,details.filename);
+ let tar,details;
+ if(args.has('--frozen')) {
+  tar=path.join(evidence,'frozen-core.tar.gz');
+  const record=JSON.parse(await fs.readFile(path.join(evidence,'frozen-core.json'),'utf8'));
+  assert.equal(sha(await fs.readFile(tar)),record.sha256,'Frozen tarball identity');
+ } else {
+  await execute('npm',['run','build'],{cwd:repo,log:path.join(evidence,'smoke/core-build.json')});
+  const packDir=path.join(evidence,'scratch/pack');await fs.mkdir(packDir,{recursive:true});
+  const packed=await execute('npm',['pack','--json','--pack-destination',packDir],{cwd:repo,log:path.join(evidence,'smoke/core-pack.json')});
+  details=JSON.parse(packed.stdout)[0];tar=path.join(packDir,details.filename);
+  await fs.copyFile(tar,path.join(evidence,'frozen-core.tar.gz'));
+ }
  const runtime=path.join(evidence,'scratch/runtime');await fs.mkdir(runtime,{recursive:true});
  await fs.writeFile(path.join(runtime,'package.json'),JSON.stringify({name:'frozen-benchmark-runtime',version:'1.0.0',private:true,type:'module'}));
  await execute('npm',['install','--ignore-scripts','--no-audit','--no-fund',tar],{cwd:runtime,log:path.join(evidence,'smoke/core-install.json')});
- const git=await execute('git',['rev-parse','HEAD'],{cwd:repo});
- await writeJSON(path.join(evidence,'frozen-core.json'),{sourceCommit:git.stdout.trim(),filename:details.filename,sha256:sha(await fs.readFile(tar)),integrity:details.integrity,files:details.files.map(file=>file.path),runtime:frozen});
+ if(details) {
+  const git=await execute('git',['rev-parse','HEAD'],{cwd:repo});
+  await writeJSON(path.join(evidence,'frozen-core.json'),{sourceCommit:git.stdout.trim(),filename:details.filename,sha256:sha(await fs.readFile(tar)),integrity:details.integrity,files:details.files.map(file=>file.path),runtime:frozen});
+ }
 }
 await fs.rm(fixture,{recursive:true,force:true});await fs.mkdir(fixture,{recursive:true});
 for(const entry of manifest.files) {
