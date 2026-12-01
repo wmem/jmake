@@ -87,3 +87,7 @@ G4 Reviewer锁FW c0f079b / TTY 3ea9b6e / PY55585a6，以24自设计+59作者例�
 ## I022 · 2026-12-02 · P6交叉联调夹具 · 实施选择
 
 examples/firmware-pipeline使用真实arm-none-eabi GCC生成Cortex-M4 ELF，公开objcopy文件Rule输出BIN，Firmware Rule填offset1024/capacity128运行头再生成LZ4升级包，完整统一图实际exit0，产物CRC/还原验证通过。测试EXAMPLE平台不声称在役板兼容，不接设备。最终发行夹具将直接消费该ELF/BIN做pyOCD离线范围校验，和DTC C/H/SV、原生CTest及四包Git安装同工程联调。首次Main冒烟有一次fixture跨命令环境变量未保持导致声明变化被正确拒绝，统一环境后通过；不记产品缺陷。
+
+## I023 · 2026-12-02 · CTest空Case退出分类 · D类建议已按最新授权采纳
+
+原合同强调保留旧测试行为。Reviewer实际只读运行旧cautest b9cce34确认：旧CLI只承诺空Job退出4；真实CTP目录完成但显式Case无匹配时旧实现记selection_error、零Case、退出2。此前新commands.md/I016把Case也描述为4，不能用新作者文档倒推旧合同缺陷。Main建议新插件仅在纯空Case选择、没有协议/构建/清理/collector等基础设施故障且零Case执行时返回4，其它真实ERROR仍2。理由：与空Job统一，调用脚本可区分未选中和运行失败；影响：此窄场景退出码2→4，报告仍保留selection_error与零Case事实。已向用户说明，并按其最新“需要修改需求时给出建议、记录并按建议完成”授权采纳；Reviewer分类D，不能冒称旧Case4行为或未批准新增验收门。原对照日志由Reviewer保留old-contrast.log。

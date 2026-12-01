@@ -16,6 +16,8 @@
 
 ## 10900k 本地盘点及准备成本
 
+以下盘点是正式开发启动前的历史状态。当前Main已在隔离Git archive副本实际构建release=6.8.12的ARCH=um kernel/modules/Module.symvers、静态BusyBox和rootfs，并真实启动；CTest Kernel Case与Driver read/ioctl及负例另有实际运行。当前配置/来源见evidence/kernel-prep，独立结论见[阶段记录](../development/index.mdoc)，不把下面历史“尚缺”列当成现在未完成。
+
 | 项目 | 实际观察 | 到验收尚缺 |
 | --- | --- | --- |
 | Ubuntu 源 | `/home/mem/work/src/linux/ubuntu/ubuntu-kernel-src-6.8.0-138`，干净本地快照 `90712410ee81b39c3aae7f6ff140d15b22441876`；debian.master/changelog 为 noble 6.8.0-138.138，Makefile/kernelversion 为 6.8.12。不是已经测得的 kernel.release | 含 include/linux/module.h、arch/um/Kconfig、debian.master/config/annotations；无 .config、generated/autoconf.h、config/auto.conf、kernel.release、Module.symvers、linux 或 vmlinux。annotations 是发行配置来源，并非已生成的 flavour .config |
