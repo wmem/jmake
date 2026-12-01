@@ -5,6 +5,8 @@ import {mkdtemp,mkdir,writeFile,readFile,readdir,lstat,rm,rename} from 'node:fs/
 import {existsSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import http from 'node:http';
+import {createHash} from 'node:crypto';
 const repo=path.resolve(import.meta.dirname,'../..'),cli=path.join(repo,'bin/jmake.mjs');
 const evidence=path.resolve(process.env.JMAKE_G2_EVIDENCE??path.join(repo,'evidence/g2-review/p3',new Date().toISOString().replaceAll(':','-')));
 await mkdir(evidence,{recursive:true});
@@ -74,4 +76,40 @@ test('P3 review Installer declaration order is serial and failure revokes readin
  await f.put('fail','');await f.put('jmake.js',`import {appendFileSync} from 'node:fs';export const install={modules:{first:'file:./first',second:'file:./second'},beta:{fail:true},alpha:{},after:ctx=>appendFileSync(ctx.paths.projectDir+'/events','after\\n')};export default()=>{throw Error('DEFAULT_MUST_NOT_RUN')};export const beforeBuild=()=>{throw Error('HOOK_MUST_NOT_RUN')};`);
  const failure=await f.run(['install']);bad(failure);assert.match(failure.stderr,/INJECTED_INSTALLER/);assert.equal(await f.text('events'),'alpha\nbeta\n');assert.equal(f.exists('.jmake/modules/ready.json'),false);
  await rm(path.join(f.root,'fail'));ok(await f.run(['install']));assert.equal(await f.text('events'),'alpha\nbeta\nalpha\nbeta\nafter\n');assert.equal(f.exists('.jmake/modules/ready.json'),true);
+});
+
+test('P3 review real npm registry aliases, required peers, optional absence and two-project locked updates',async t=>{
+ const f=await fixture(t,'registry-matrix'),catalog=new Map(),tarballs=new Map(),requests=[];let address='';
+ const server=http.createServer((req,res)=>{const name=decodeURIComponent(req.url.split('?')[0]);requests.push(name);if(tarballs.has(name)){res.end(tarballs.get(name));return}const versions=catalog.get(name.slice(1));if(!versions){res.statusCode=404;res.end('{"error":"not found"}');return}const keys=[...versions.keys()].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));res.setHeader('content-type','application/json');res.end(JSON.stringify({name:name.slice(1),'dist-tags':{latest:keys.at(-1)},versions:Object.fromEntries([...versions].map(([version,m])=>[version,{...m.manifest,dist:{tarball:address+m.route,shasum:m.shasum}}]))}))});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));address=`http://127.0.0.1:${server.address().port}`;t.after(()=>new Promise(resolve=>server.close(resolve)));
+ async function pack(name,version,body,extra={}){const base=`registry/${name}-${version}`,manifest={name,version,type:'module',exports:{'.':{import:'./index.js',default:'./wrong.cjs'}},...extra};await f.put(base+'/package.json',JSON.stringify(manifest));await f.put(base+'/index.js',body);await f.put(base+'/wrong.cjs',`throw Error('WRONG_EXPORT_CONDITION');`);const r=await f.run(['pack','--ignore-scripts','--json'],{program:'npm',cwd:path.join(f.root,base)});ok(r);const [meta]=JSON.parse(r.stdout),bytes=await readFile(path.join(f.root,base,meta.filename)),route=`/${name}/-/${meta.filename}`;tarballs.set(route,bytes);if(!catalog.has(name))catalog.set(name,new Map());catalog.get(name).set(version,{manifest,route,shasum:createHash('sha1').update(bytes).digest('hex')});}
+ await pack('leaf','1.0.0',`export const value='leaf-one';`);await pack('peerhost','1.0.0',`export const value='peer';`);
+ const plugin=marker=>`import {value as leaf} from 'leaf';import {value as peer} from 'peerhost';export const value={marker:'${marker}',leaf,peer};`;
+ const dependencies={dependencies:{leaf:'1.0.0'},peerDependencies:{peerhost:'^1.0.0','absent-peer':'^1.0.0'},peerDependenciesMeta:{'absent-peer':{optional:true}},optionalDependencies:{'absent-optional':'1.0.0'}};
+ await pack('real-plugin','1.0.0',plugin('one'),dependencies);await pack('real-plugin','2.0.0',plugin('two'),dependencies);
+ const env={npm_config_registry:address,npm_config_cache:path.join(f.root,'empty-cache')};
+ for(const [project,range,expected]of [['one','^1','one'],['two','^2','two']]){await f.put(project+'/package.json','{"type":"module"}');await f.put(project+'/jmake.js',`export const install={modules:{alias:'npm:real-plugin@${range}'}};export default async({use,task})=>{const {value}=await use('alias');task('probe',()=>value);};`);ok(await f.run(['-P',path.join(f.root,project),'install'],{env}));const r=await f.run(['-P',path.join(f.root,project),'probe','--json'],{env});ok(r);assert.deepEqual(JSON.parse(r.stdout),{marker:expected,leaf:'leaf-one',peer:'peer'});}
+ const lock=await f.text('one/.jmake/modules/package-lock.json');await f.put('lock-before.json',lock);await pack('real-plugin','1.1.0',plugin('one-new'),dependencies);
+ ok(await f.run(['-P',path.join(f.root,'one'),'install'],{env}));assert.equal(await f.text('one/.jmake/modules/package-lock.json'),lock);
+ const before=requests.length;ok(await f.run(['-P',path.join(f.root,'one'),'probe','--json'],{env}));ok(await f.run(['-P',path.join(f.root,'one'),'install','--list','--json'],{env}));assert.equal(requests.length,before,'query/Task unexpectedly accessed registry');
+ ok(await f.run(['-P',path.join(f.root,'one'),'install','--update'],{env}));const updated=await f.run(['-P',path.join(f.root,'one'),'probe','--json'],{env});ok(updated);assert.equal(JSON.parse(updated.stdout).marker,'one-new');assert.notEqual(await f.text('one/.jmake/modules/package-lock.json'),lock);
+ const other=await f.run(['-P',path.join(f.root,'two'),'probe','--json'],{env});ok(other);assert.equal(JSON.parse(other.stdout).marker,'two');await f.put('registry-requests.json',JSON.stringify(requests,null,2));await f.put('lock-after.json',await f.text('one/.jmake/modules/package-lock.json'));
+});
+
+test('P3 review Git prepare runs on isolated sources and moving refs require explicit update',async t=>{
+ const f=await fixture(t,'git-prepare');const prepare=marker=>`import {mkdirSync,writeFileSync,appendFileSync} from 'node:fs';mkdirSync('dist',{recursive:true});writeFileSync('dist/index.js',${JSON.stringify("export const marker='" )}+${JSON.stringify(marker)}+"';");if(process.env.JMAKE_PREPARE_TRACE)appendFileSync(process.env.JMAKE_PREPARE_TRACE,'${marker}\\n');`;
+ const origin=await source(f,'plugin-git',{'package.json':JSON.stringify({name:'prepared',version:'1.0.0',type:'module',exports:'./dist/index.js',files:['dist'],scripts:{prepare:'node prepare.mjs'}}),'prepare.mjs':prepare('one')});
+ await f.put('package.json','{"type":"module"}');await f.put('jmake.js',`export const install={modules:{prepared:${JSON.stringify('git+file://'+origin+'#main')}}};export default async({use,task})=>{const {marker}=await use('prepared');task('probe',()=>({marker}));};`);
+ const env={npm_config_cache:path.join(f.root,'cache'),JMAKE_PREPARE_TRACE:path.join(f.root,'prepare-trace')};ok(await f.run(['install'],{env}));let r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).marker,'one');assert.equal(f.exists('plugin-git/dist/index.js'),false);
+ const lock=await f.text('.jmake/modules/package-lock.json');await f.put('git-lock-before.json',lock);await f.put('plugin-git/prepare.mjs',prepare('two'));await commit(f,'plugin-git','two');ok(await f.run(['install'],{env}));r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).marker,'one');assert.equal(await f.text('.jmake/modules/package-lock.json'),lock);
+ ok(await f.run(['install','--update'],{env}));r=await f.run(['probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).marker,'two');assert.notEqual(await f.text('.jmake/modules/package-lock.json'),lock);assert.match(await f.text('prepare-trace'),/one/);assert.match(await f.text('prepare-trace'),/two/);
+});
+
+test('P3 review old Lua child-first initialization, failure-safe v1 lock and legacy status in an isolated copy',async t=>{
+ const f=await fixture(t,'lua-legacy-diff');const hook=name=>`function on_install(ctx)\n assert(ctx.name and ctx.rootdir and ctx.projectdir and ctx.commit and ctx.source and ctx.ref and ctx.path, "missing ctx field")\n assert(os.curdir()==ctx.projectdir,"wrong cwd")\n if "${name}"=="parent" then assert(not os.isfile(path.join(ctx.projectdir,"fail-parent")),"PARENT_FAULT") end\n local f=io.open(path.join(ctx.projectdir,"events"),"a");f:write("${name}\\n");f:close()\nend\n`;
+ const child=await source(f,'child',{'source':'child','xspm.lua':hook('child')}),parent=await source(f,'parent',{'xspm.json':JSON.stringify({dependencies:{child:child+'#main'}}),'xspm.lua':hook('parent')});
+ const config={version:1,dependencies:{parent:parent+'#main'}};await spmConfig(f,config);await f.put('fail-parent','');let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/PARENT_FAULT/);assert.equal(f.exists('xspm-lock.json'),false);assert.equal(await f.text('events'),'child\n');
+ await rm(path.join(f.root,'fail-parent'));ok(await f.run(['install']));assert.equal(await f.text('events'),'child\nparent\n');const lock=JSON.parse(await f.text('xspm-lock.json'));assert.equal(lock.version,1);assert.ok(lock.packages['deps/parent/deps/child']);
+ ok(await f.run(['clone','--no-local','/home/mem/work/project/common/tools/xmake/xspm',path.join(f.root,'legacy-tool')],{program:'git'}));await f.put('xspm.json',JSON.stringify(config));await f.put('xmake.lua',`includes(${JSON.stringify(path.join(f.root,'legacy-tool/xmake.lua'))})\n`);
+ r=await f.run(['xspm','--status'],{program:'xmake',env:{XMAKE_GLOBALDIR:path.join(f.root,'isolated-xmake')}});ok(r);assert.match(r.stdout,/ok/);const before=await f.text('xspm-lock.json');ok(await maintain(f,{action:'status'}));assert.equal(await f.text('xspm-lock.json'),before);
 });
