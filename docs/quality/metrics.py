@@ -3,7 +3,9 @@
 import json, subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-base=json.loads((ROOT/'.cache/docs-quality/baseline.json').read_text())
+baseline=ROOT/'.cache/docs-quality/baseline.json'
+if not baseline.is_file(): baseline=ROOT/'docs/quality/review/baseline-protection.json'
+base=json.loads(baseline.read_text())
 records=[]
 for before in base['repositories']:
     repo=ROOT/before['path']

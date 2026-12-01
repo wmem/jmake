@@ -35,8 +35,10 @@ Root当前源码无需再次设计；恢复先读HANDOFF.md、DECISION-LOG.md、
 
 最终封存：Core源码/标签425ede2/v0.1.0-dev.2，最终归档只改变11文档、全部非文档字节/mode/type/link及package.json与已验002相同。独立新前缀五JSON与最终两HTML36页116链接通过；root发布副本/finalization双摘要一致。不因新增封存报告再重打已签归档。后续仅在用户新任务/具备实机或私服窗口时继续，不能把E自动转PASS。
 
-## 文档质量整改 · 2026-12-02 · 当前独立任务
+## 文档质量整改 · 2026-12-02 · 已完成
 
 产品发行保持封存。本轮仅整改中文用户路径、当前 API 权威、独立包手册与 Agent 路由；不重开产品实现和验收标准。Main 维护 reference/agent 与验证工具，cli 在 docs/user 工作树改主用户路径，graph 在四独立仓 docs/quality 分支改插件路径，review 在 docs/review 工作树独立审阅。
 
 实施保护基线位于忽略的 `.cache/docs-quality/baseline.json`，包含63个release文件与598个实现/分发/元数据文件。新预览仅写 docs/preview，各包同名目录；旧签收HTML和原证据不覆盖。恢复时先查 docs/quality/，用文档检查和隔离读者任务复验，禁止为此直接重跑写原证据的发行套件。
+
+文档整改最终通过独立审阅：作者与Main/Reviewer各自真实验证首次Hello及Native，八类Agent任务两跳定位当前API/实现/单测，交叉10页50命令正反例，五份离线预览（163次页面访问、590次链接点击）和660个源链接/87个示例语法通过。准确最终链接/页数见docs/quality/main，细节与Git版本见docs/quality/report.md。新版主预览docs/preview/index.html，四包各有docs/preview/index.html；这些是未签收的现行文档更新。63个release与598个实现/分发文件、旧两份源码HTML均保持字节；I023/E与Core after通用诊断的局限没有静默改变。

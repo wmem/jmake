@@ -121,3 +121,9 @@ Main封存脚本exit0，final manifest SHA00401262a1cf43bdac2711ffc87729ac80b893
 本轮独立文档任务保持API、CLI、协议、退出码及产品测试标准不变。当前接口说明集中在 docs/reference；阶段API页改作兼容入口，原正文保存在 docs/development/history/interfaces 并标明历史。README首先服务发行版消费者，源码开发是第二条路径。四包手册由各独立仓维护，根预览显式组合，不凭空提供远端Git地址。
 
 Agent按任务从AGENTS/routes读取对应API、源码和单测，历史、证据、发行与生成物按需展开。新预览明确未签收，与封存HTML不同；63个release和598个实现/分发资源按字节保护。独立审阅分A–E，不把C建议或D新需求变成产品阻断；既有I023空Case 2→4与实机E继续明确。
+
+## DOC002 · 2026-12-02 · 文档整改放行 · 独立复验
+
+Reviewer fc53428独立确认首次Hello/Native、8类两跳路由、五HTML的160页583链接/19跨项目及63/598保护，开放A/严重B为零；后续仅添加交付报告和最终预览快照。Graph交叉10页50条命令关闭4项有证据的文档问题，负例非零与脚手架预期纠正原样保留。发现Core after失败的人类CLI不展开原异常，本轮仅说明BuildError.result排障入口，不扩大产品开发。四独立包文档按各自Git提交合入main，版本和协议不变。
+
+DOC002补证：最终报告加入后，Main五份预览163次页面访问/590次链接点击通过；Reviewer9edbcd9追加111页联合产物的10入口/62点击，SHA014aacdb5c996d1fda00a1454d8fb417b00c6f6be4aa732ec999b906c2d3524b。四包HTML与先前全量检查相同，补证只归档不触发再渲染封存或当前预览；独立文档门完整关闭。
