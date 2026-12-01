@@ -31,3 +31,5 @@ P1按批准范围通过，记录 docs/development/p1-acceptance.md；P2–P6、A
 - CPU/仿真无项目额外上限；guest准备已结束，当前编译预算可由两个实现Worker按-j4分配，必要时Main协调全部20线程。
 
 2026-12-02 G1 阶段门：Reviewer 69a4f90 独立39/39、0skip，三A两B原反例全部关闭；Main当前全套94/94。下一动作：合Kbuild、P2-C补测并交独立审阅；扩展P3安装/旧spm差分；Main实现DTC数据/模板/托管生成。
+
+2026-12-02 新批次：Main DTC 首实现（data worker/四标签/Command+Rule/实际C-H-SV）已自测11组，等待独立P4审阅。四个独立Git仓已建：packages/jmake-firmware 6c461bb、jmake-pyocd d66c55d、jmake-console eab574c、jmake-ctest 106f3f2（从只读cautest b9cce34直接导入原实现/测试/许可证，尚未适配）。/root/cli 在firmware feature分支实现，算法首轮与旧tag黄金件字节相同；/root/graph 暂先实现G3-PRESERVE真实final保旧，随后接CTest；/root/review独立P2/P3，已发现的安装取消新A由Main修ModuleManager/lock/context，等待原fixture复验。

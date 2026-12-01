@@ -1,0 +1,22 @@
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {prepareGeneration,runtimeFiles} from './generator.js';
+import {query} from './data.js';
+import type {DTCConfig,DataOptions} from './types.js';
+import type {Context,Rule,TargetSpec,CommandSpec} from '../../core/types.js';
+export * from './types.js';
+export {evaluate,evaluateDetailed,query} from './data.js';
+export {compile,render} from './template.js';
+export {prepareGeneration,discover,matchSegment} from './generator.js';
+export async function dtcRules(config:DTCConfig,options:DataOptions={}):Promise<Rule[]>{
+ const projectDir=path.resolve(options.projectDir??process.cwd()),generation=await prepareGeneration(config,{...options,projectDir}),inputs=[...new Set([...generation.inputs,...await runtimeFiles()])];
+ return [{inputs,outputs:generation.outputs,command:[process.execPath,fileURLToPath(new URL('./generate.js',import.meta.url)),JSON.stringify(config),projectDir,JSON.stringify(generation.inputs)],restat:true,description:'DTC 生成 '+generation.outputs.join(', ')}];
+}
+export function dtcTarget(config:DTCConfig|((ctx:Context)=>DTCConfig|Promise<DTCConfig>)):TargetSpec{return {async resolve(ctx){const effective=typeof config==='function'?await config(ctx):config,rules=await dtcRules(effective,{projectDir:ctx.paths.projectDir,signal:ctx.signal});return {outputs:rules.flatMap(r=>r.outputs),rules,artifacts:Object.fromEntries(rules.flatMap(r=>r.outputs).map((p,i)=>[i===0?'primary':`output${i+1}`,p]))}}}}
+const command:CommandSpec={summary:'从同步 JS 数据与四标签模板生成受管文件',configKey:'dtc',options:{query:{type:'string'},plan:{type:'boolean'}},async run(ctx,config:DTCConfig){
+ if(!config)throw Error('工程缺少顶层 export const dtc 配置');
+ if(ctx.options.query!==undefined){const value=await query(config,ctx.options.query,{projectDir:ctx.paths.projectDir,signal:ctx.signal});if(!ctx.options.json)ctx.log(typeof value==='string'?value:JSON.stringify(value,null,2));return value}
+ const rules=await dtcRules(config,{projectDir:ctx.paths.projectDir,signal:ctx.signal});if(ctx.options.plan){if(!ctx.options.json)ctx.log(JSON.stringify(rules,null,2));return {rules}}
+ return ctx.managed(rules,{owner:'dtc-command',signal:ctx.signal});
+}};
+export const commands={dtc:command};
