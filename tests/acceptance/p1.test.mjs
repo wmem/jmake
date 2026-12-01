@@ -66,7 +66,7 @@ async function fixture(t, name, files = {}) {
     }
     await walk(root);
     await writeFile(path.join(evidence, 'result.json'), JSON.stringify({root, commands, changes, state}, null, 2));
-    for (const file of ['events', 'actions', 'results.json', 'received.json']) {
+    for (const file of ['events', 'actions', 'results.json', 'received.json', 'handlers']) {
       if (existsSync(path.join(root, file))) await writeFile(path.join(evidence, file), await readFile(path.join(root, file)));
     }
   });
@@ -76,7 +76,7 @@ async function fixture(t, name, files = {}) {
     mtime: async rel => String((await stat(path.join(root, rel), {bigint: true})).mtimeNs)};
 }
 const ok = r => assert.equal(r.code, 0, `${r.argv.join(' ')}\n${r.stdout}\n${r.stderr}`);
-const bad = r => assert.notEqual(r.code, 0, `unexpected success: ${r.argv.join(' ')}\n${r.stdout}`);
+const bad = r => {assert.equal(r.signal,null,`request terminated by ${r.signal}: ${r.argv.join(' ')}`);assert.ok(Number.isInteger(r.code)&&r.code!==0,`unexpected success: ${r.argv.join(' ')}\n${r.stdout}`);};
 const eventPrelude = `import {appendFileSync, existsSync, writeFileSync} from 'node:fs';
 const log = s => appendFileSync(new URL('./events', import.meta.url), s+'\\n');
 export const beforeBuild = () => log('project.before');
@@ -186,15 +186,18 @@ test('P1 Task calls two builds and returns separate request results, including n
 });
 
 test('P1 Command conflicts report sources before handlers; missing package help does not prepare it', {concurrency: false}, async t => {
-  const module = name => `export const commands={report:{summary:'${name}',run(){throw new Error('HANDLER_MUST_NOT_RUN')}}};`;
+  const module = name => `import {appendFileSync} from 'node:fs';export const commands={report:{summary:'${name}',configKey:'reports',options:{name:{type:'string',required:true}},run(ctx,config){appendFileSync(ctx.paths.projectDir+'/handlers',JSON.stringify({source:'${name}',args:ctx.args,options:ctx.options,config})+'\\n');return {source:'${name}'}}}};`;
   const f=await fixture(t,'command-conflicts',{'plugin-one/package.json':'{"name":"plugin-one","version":"1.0.0","type":"module","exports":"./index.js"}', 'plugin-one/index.js':module('one'),
     'plugin-two/package.json':'{"name":"plugin-two","version":"1.0.0","type":"module","exports":"./index.js"}', 'plugin-two/index.js':module('two'),
     'jmake.js':`export const install={modules:{'plugin-one':'file:./plugin-one','plugin-two':'file:./plugin-two'}}; export default()=>{};`});
   ok(await f.run(['install']));
-  let r=await f.run(['report']);bad(r);assert.match(r.stderr+r.stdout,/plugin-one/);assert.match(r.stderr+r.stdout,/plugin-two/);assert.doesNotMatch(r.stderr+r.stdout,/HANDLER_MUST_NOT_RUN/);
+  let r=await f.run(['report']);bad(r);assert.match(r.stderr+r.stdout,/plugin-one/);assert.match(r.stderr+r.stdout,/plugin-two/);assert.equal(f.exists('handlers'),false);
   await f.put('jmake.js',`export const install={modules:{'plugin-one':'file:./plugin-one'}}; export default({task})=>task('report',()=>{throw new Error('TASK_MUST_NOT_RUN')});`);
   ok(await f.run(['install']));
-  r=await f.run(['report']);bad(r);assert.match(r.stderr+r.stdout,/report/);assert.doesNotMatch(r.stderr+r.stdout,/HANDLER_MUST_NOT_RUN|TASK_MUST_NOT_RUN/);
+  r=await f.run(['report']);bad(r);assert.match(r.stderr+r.stdout,/report/);assert.doesNotMatch(r.stderr+r.stdout,/TASK_MUST_NOT_RUN/);assert.equal(f.exists('handlers'),false);
+  await f.put('jmake.js',`export const install={modules:{'plugin-one':'file:./plugin-one'}};export const reports={directory:'reports'};export default()=>{};`);
+  r=await f.run(['report','--name','two words','--json','--','-forwarded']);ok(r);assert.deepEqual(JSON.parse(r.stdout),{source:'one'});
+  const handlers=(await f.lines('handlers')).map(line=>JSON.parse(line));assert.equal(handlers.length,1);assert.equal(handlers[0].options.name,'two words');assert.deepEqual(handlers[0].args,['-forwarded']);assert.deepEqual(handlers[0].config,{directory:'reports'});
   await f.put('jmake.js',`export default({task})=>task('build',()=>{throw new Error('TASK_MUST_NOT_RUN')});`);
   r=await f.run(['build','--plan']);bad(r);assert.match(r.stderr+r.stdout,/build/);assert.doesNotMatch(r.stderr+r.stdout,/TASK_MUST_NOT_RUN/);
   await f.put('jmake.js',`export const install={modules:{'unprepared-plugin':'git+https://invalid.example/no-network.git'}}; export default()=>{};`);
