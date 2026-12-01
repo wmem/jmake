@@ -1,1 +1,31 @@
-{"name":"jmake","version":"0.1.0-dev.1","type":"module","engines":{"node":">=24"},"bin":{"jmake":"bin/jmake.mjs"},"exports":{".":{"types":"./dist/index.d.ts","import":"./dist/index.js"}},"files":["dist","bin","native","docs"],"scripts":{"build":"tsc && cc -std=c11 -O2 -Wall -Wextra native/runner.c -o dist/jmake-runner","test":"node --test --test-concurrency=1 tests/acceptance/*.test.mjs"},"devDependencies":{"@types/node":"24.3.0","typescript":"5.9.2"}}
+{
+  "name": "jmake",
+  "version": "0.1.0-dev.1",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "jmake": "bin/jmake.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "bin",
+    "native",
+    "docs"
+  ],
+  "scripts": {
+    "build": "tsc && cc -std=c11 -O2 -Wall -Wextra native/runner.c -o dist/jmake-runner",
+    "test": "node --test --test-concurrency=1 tests/unit/*.test.mjs tests/graph/*.test.mjs tests/cli/*.test.mjs tests/acceptance/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "typescript": "5.9.2"
+  }
+}
