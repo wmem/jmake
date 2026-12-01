@@ -3,7 +3,7 @@ import type {CommandSpec, Hook, OptionSpec} from './types.js';
 export const CORE_COMMANDS=['install','build','clean','help','version'] as const;
 export const coreOptions:Record<string,Record<string,OptionSpec>>={
  build:{jobs:{type:'number',alias:'j',description:'Maximum parallel actions'},verbose:{type:'boolean',alias:'v'},explain:{type:'boolean'},list:{type:'boolean'},show:{type:'boolean'},plan:{type:'boolean'},generate:{type:'boolean'},output:{type:'string'},json:{type:'boolean'}},
- clean:{all:{type:'boolean'},json:{type:'boolean'}},
+ clean:{all:{type:'boolean'},'all-profiles':{type:'boolean'},json:{type:'boolean'}},
  install:{list:{type:'boolean'},update:{type:'boolean'},json:{type:'boolean'}},help:{},version:{json:{type:'boolean'}}
 };
 export interface RegisteredCommand {name:string; source:string; spec:CommandSpec}

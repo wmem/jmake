@@ -100,11 +100,15 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
   if(command==='clean') {
    const {options,args:refs}=parseOptions(tail,coreOptions.clean);
    if(options.all&&refs.length)throw new Error('clean --all does not accept target arguments');
-   const keys=refs.length?refs.map(ref=>{
+   if(options.all&&options['all-profiles'])throw new Error('--all and --all-profiles are mutually exclusive');
+   const selected=refs.length?refs:[...registry.targets].filter(([,spec])=>spec.default!==false).map(([name])=>name);
+   const keys=selected.map(ref=>{
     if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]*(?::[A-Za-z0-9_.-]*)?$/.test(ref)||ref.split(':').some(part=>part==='.'||part==='..'))throw new Error(`Invalid clean target ${ref}`);
+    if(options['all-profiles'])return ref.split(':')[0];
     if(ref.includes(':'))return ref;
     return `${ref}:${registry.targets.get(ref)?.defaultProfile??''}`;
-   }):undefined;
+   });
+   if(!options.all&&!keys.length){if(options.json)print([]);return 0}
    const result=await withProjectLock(project.projectDir,()=>cleanGraph(project.projectDir,registry.buildRoot,keys,!!options.all),controller.signal);
    if(options.json)print(result??{status:'success'});return 0;
   }
