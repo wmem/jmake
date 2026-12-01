@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
+import {withProjectLock} from '../../index.js';
 import type {Context} from '../../core/types.js';
 export interface Manifest {version?:1;package?:string;installDir?:string;dependencies?:Record<string,string|{source?:string;git?:string;url?:string;ref?:string;path?:string}>;devDependencies?:Manifest['dependencies']}
 export interface Options {update?:boolean;selector?:string;noDev?:boolean;force?:boolean;action?:'sync'|'list'|'status'|'clean'|'prune'|'reinit';xmake?:string}
@@ -32,15 +33,15 @@ function dependencies(data:Manifest,base:string,parent:string,development:boolea
  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)if(all[i].repo===all[j].repo||all[i].dev!==all[j].dev&&(under(all[i].repo,all[j].repo)||under(all[j].repo,all[i].repo)))throw Error(`spm 依赖路径重叠 ${all[i].name}/${all[j].name}`);
  return all.filter(n=>includeDev||!Object.hasOwn(data.devDependencies??{},n.name)).sort((a,b)=>a.name.localeCompare(b.name,'en'));
 }
-export async function syncDependencies(config:Manifest,ctx:Context,options:Options={}){
+async function execute(config:Manifest,ctx:Context,options:Options={}){
  const root=path.resolve(ctx.paths.projectDir),lockFile=path.join(root,'xspm-lock.json'),stateFile=path.join(root,'.xspm/state/packages.json');
  const data=manifest(config),lockRaw=await read(lockFile,null),lock=lockRaw?document(lockRaw,'锁'):null,state=document(await read(stateFile,{version:1,packages:{}}),'状态');
  const desired=new Map<string,Node>(),order:Node[]=[],resolved:Record<string,Entry>={};const update=options.update??ctx.update??false;let matched=false;
  const git=async(repo:string,args:string[],allow=false)=>{const r=await ctx.exec('git',['-C',repo,...args],{stdio:'pipe',allowFailure:allow});return {ok:r.code===0,out:r.stdout.trim(),error:r.stderr}};
  const must=async(repo:string,...args:string[])=>{const r=await git(repo,args);return r.out};
  if(data.package!==undefined){if(!data.package||data.package==='HEAD'||data.package.startsWith('-'))throw Error('spm package 须为合法分支');await must(root,'check-ref-format','refs/heads/'+data.package)}
- const roots=dependencies(data,root,'',false,true);const isDev=(key:string,entry?:Entry)=>!!entry?.dev||roots.some(n=>n.dev&&under(key,path.relative(root,n.repo)));
- for(const [key,entry] of Object.entries(state.packages))if(isDev(key,entry))entry.dev=true;
+ const roots=dependencies(data,root,'',false,true);const isDev=(key:string,entry?:Entry)=>{const current=roots.find(n=>under(key,path.relative(root,n.repo)));return current?current.dev:!!entry?.dev};
+ for(const [key,entry] of Object.entries(state.packages))if(isDev(key,entry))entry.dev=true;else delete entry.dev;
  const register=(node:Node)=>{node.key=relative(path.relative(root,node.repo),'安装路径');if(desired.has(node.key))throw Error(`spm 路径碰撞 ${node.key}`);desired.set(node.key,node);order.push(node)};
  const children=async(repo:string)=>{const child=await read(path.join(repo,'xspm.json'),null);return child?dependencies(manifest(child),repo,'',false,false):[]};
  const dirty=async(repo:string)=>{const exclusions=(await children(repo)).flatMap(n=>{const rel=path.relative(repo,n.repo);return [':(exclude)'+rel,':(exclude)'+rel+'/**']});return must(repo,'status','--porcelain','--untracked-files=all','--','.',...exclusions)};
@@ -111,5 +112,9 @@ export async function syncDependencies(config:Manifest,ctx:Context,options:Optio
  // 首次全部 spm 初始化成功才发布成功锁；失败保留此前成功锁。
  if(!lock||update)await save(lockFile,{version:1,packages:resolved});await save(stateFile,state);
  return {status:'success',packages:resolved};
+}
+export async function syncDependencies(config:Manifest,ctx:Context,options:Options={}){
+ if(options.action==='list'||options.action==='status')return execute(config,ctx,options);
+ return withProjectLock(ctx.paths.projectDir,()=>execute(config,ctx,options),ctx.signal);
 }
 export const installers={spm:(config:Manifest,ctx:Context)=>syncDependencies(config,ctx)};

@@ -1,6 +1,6 @@
 export type Ref = string | {target: string; profile?: string | null};
 export interface Paths {projectDir: string; buildRoot: string; targetDir?: string}
-export interface Rule {inputs?: string[]; outputs: string[]; command: string[]; cwd?: string; env?: Record<string,string>; orderOnly?: string[]; depfile?: string; always?: boolean; restat?: boolean; pool?: string | {name:string; depth:number}; description?: string}
+export interface Rule {inputs?: string[]; outputs: string[]; command: string[]; cwd?: string; env?: Record<string,string>; orderOnly?: string[]; depfile?: string; always?: boolean; restat?: boolean; preserveOnFailure?: boolean; pool?: string | {name:string; depth:number}; description?: string}
 export interface ExecOptions {cwd?: string; env?: Record<string,string>; stdio?: 'inherit'|'pipe'; signal?: AbortSignal; allowFailure?: boolean}
 export interface ExecResult {code: number; stdout: string; stderr: string}
 export interface OptionSpec {type: 'string'|'boolean'|'number'; default?: string|boolean|number; required?: boolean; description?: string; alias?: string}

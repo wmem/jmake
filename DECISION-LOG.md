@@ -35,3 +35,7 @@
 ## I009 · 2026-12-02 · G1/P2 动态依赖 · 实施选择
 
 Ninja 1.11.1 的 GCC depfile parser 把头文件名中的单引号拆开，导致 no-op 重编。不是改变文件名要求或目录前缀别名：原生 runner 读取 GCC Make 转义，转换为 Ninja 已支持的 deps=msvc 依赖行接口，以完整真实绝对路径记录 .ninja_deps。编译器 argv 不变、不逐边启动 Node、不默认内容 hash。真实含空格/单引号/美元头的首编、no-op、改头重编 fixture 已过；Reviewer 保留原反例独立复验。旧 .d 在工具启动前删除，防止成功退出却复用历史 depfile。
+
+## I010 · 2026-12-02 · P3 API 写锁 · 合同修复
+
+独立Reviewer实测spm维护API可绕过install持有的工程锁删除在途包。Main公开导出既有withProjectLock（同一ALS重入/原生flock），spm普通写API和Installer同样包住整个操作；只读list/status仍不写状态。当前根清单的依赖scope优先历史dev位，与旧xspm同义。另修Command返回字符串时--json必须JSON编码，防机器输出成为裸文本。均为已批准语义的缺陷修复，不改变产品能力。

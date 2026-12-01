@@ -8,7 +8,7 @@ Registry(projectDir, moduleExports, use) 提供 api，configure() 调用一次 d
 
 ## 图执行与生命周期
 
-prepareGraph(plan, options) 校验通用图并写独立 Ninja 文件；runGraph(graph, options) 返回文件边状态。GraphOptions 包含 signal/jobs/verbose/explain，以及可选 onInstanceReady(key)；在线图必须在文件和依赖实例就绪时调用一次此回调，回调异常阻断消费者 after，不能阻断仅消费文件的编译。裸图没有 JS Hook。recoverGraph(projectDir, buildRoot, signal?) 在 before 与最终扫描前恢复未确认输出，validateGraph(plan) 只读校验。withProjectLock(projectDir, fn, signal) 为所有写操作共锁，cleanGraph 按持久所有权清理。ctx.managed(rules, options) 使用同一执行器且不调用构建 Hook。
+prepareGraph(plan, options) 校验通用图并写独立 Ninja 文件；runGraph(graph, options) 返回文件边状态。GraphOptions 包含 signal/jobs/verbose/explain，以及可选 onInstanceReady(key)；在线图必须在文件和依赖实例就绪时调用一次此回调，回调异常阻断消费者 after，不能阻断仅消费文件的编译。裸图没有 JS Hook。recoverGraph(projectDir, buildRoot, signal?) 在 before 与最终扫描前恢复未确认输出，validateGraph(plan) 只读校验。withProjectLock(projectDir, fn, signal) 为所有写操作共锁，并从 jmake 根模块公开导出供独立插件/API 使用，cleanGraph 按持久所有权清理。ctx.managed(rules, options) 使用同一执行器且不调用构建 Hook。
 
 ## 命令与结果
 

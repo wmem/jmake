@@ -120,7 +120,7 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
   const parsed=parseOptions(tail,{json:{type:'boolean'},...selected.spec.options});
   const context=lifecycle.context(selected.source.startsWith('Task')?'task':'command',undefined,parsed.options,parsed.args);
   const result=await selected.spec.run(context,selected.spec.configKey===undefined?undefined:project.exports[selected.spec.configKey]);
-  if(json)print(result===undefined?{status:'success'}:result);
+  if(json)originalWrite(JSON.stringify(result===undefined?{status:'success'}:result)+'\n');
   return interrupted?130:0;
  } catch(error) {
   if(error instanceof BuildError) {if(json)print(error.result);process.stderr.write(`${error.message}\n`)}
