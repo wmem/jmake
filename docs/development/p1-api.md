@@ -12,6 +12,6 @@ prepareGraph(plan, options) 校验通用图并写独立 Ninja 文件；runGraph(
 
 ## 命令与结果
 
-模块导出 commands: Record<string, CommandSpec>，CommandSpec={summary, configKey?, options?, run(ctx,config)}。Task 接受函数或同型描述符。Core 保留 install/build/clean/help/version；同名 Task/Command 必须诊断全部来源。Context 提供 paths/use/exec/log/target/build/managed/options/args/signal。Hook/Installer 不能递归 build。
+模块导出 commands: Record<string, CommandSpec>，CommandSpec={summary, configKey?, options?, run(ctx,config)}。Task 接受函数或同型描述符。Core 保留 install/build/clean/help/version；同名 Task/Command 必须诊断全部来源。Context 提供 paths/use/exec/log/target/build/managed/options/args/signal。ctx.withProjectLock(fn) 允许插件将受管执行及其结果读取包在同一工程锁内，和 build/managed/Installer 持有的锁可重入；从私有模块树加载的插件无需依赖可偶然解析的全局 jmake 包。Hook/Installer 不能递归 build。
 
 BuildResult={requestId,status,projectDir,buildRoot,instances,edges}；status 为 success/failed/cancelled。实例结果分别记录 files 和 lifecycle，artifacts 仅包含本次确认的角色。BuildError.result 保存失败请求结果，测试插件必须同时确认请求、实例生命周期和角色，不允许使用历史路径。

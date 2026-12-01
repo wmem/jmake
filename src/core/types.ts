@@ -8,6 +8,7 @@ export interface Context {
  paths: Paths; name?: string; profile?: string|null; artifacts?: Record<string,string>;
  defaults?: Record<string,unknown>; config?: Record<string,any>; spec?: TargetSpec;
  options: Record<string,any>; args: string[]; signal: AbortSignal; update?: boolean;
+ withProjectLock<T>(fn:()=>Promise<T>|T):Promise<T>;
  target(ref: Ref): Readonly<Instance>; build(refs?: Ref[], options?: BuildOptions): Promise<BuildResult>;
  managed(rules: Rule[], options?: {owner?:string; outputs?:string[]} & BuildOptions): Promise<GraphResult>;
  use(name:string): Promise<any>; log(message: unknown): void;

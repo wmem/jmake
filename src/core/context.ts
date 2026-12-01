@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process';
+import {withProjectLock} from './lock.js';
 import type {BuildOptions, BuildResult, Context, ExecOptions, ExecResult, GraphResult, Instance, Paths, Ref, Rule} from './types.js';
 
 export interface ContextServices {
@@ -16,6 +17,7 @@ export function createContext(services:ContextServices):Context {
   artifacts:instance?.resolved?{...instance.artifacts}:undefined,defaults:services.defaults,
   config:instance?.config,spec:instance?.spec,options:services.options??{},args:services.args??[],signal,update:services.update,
   target:services.target,use:services.use,
+  withProjectLock(fn){return withProjectLock(services.paths.projectDir,fn,signal)},
   log(message) {const line=typeof message==='string'?message:JSON.stringify(message);(services.json?process.stderr:process.stdout).write(`${line}\n`)},
   build(refs,options) {
    if(services.phase&&services.phase!=='task'&&services.phase!=='command') return Promise.reject(new Error(`ctx.build is not allowed during ${services.phase}`));

@@ -39,3 +39,11 @@ Ninja 1.11.1 的 GCC depfile parser 把头文件名中的单引号拆开，导�
 ## I010 · 2026-12-02 · P3 API 写锁 · 合同修复
 
 独立Reviewer实测spm维护API可绕过install持有的工程锁删除在途包。Main公开导出既有withProjectLock（同一ALS重入/原生flock），spm普通写API和Installer同样包住整个操作；只读list/status仍不写状态。当前根清单的依赖scope优先历史dev位，与旧xspm同义。另修Command返回字符串时--json必须JSON编码，防机器输出成为裸文本。均为已批准语义的缺陷修复，不改变产品能力。
+
+## I011 · 2026-12-02 · FW4 通用保旧输出 · 实施中
+
+Rule新增可选preserveOnFailure，默认false保持F02。Graph Worker实现原生完整备份提交、失败/恢复时幂等还原及显式失效代次，真实final文件仍在Core所有权/验证内。Firmware本身仍同目录临时生成和校验后原子发布。待中断窗口和独立审阅通过才签FW4，不用只托管staging绕过最终产物合同。
+
+## I012 · 2026-12-02 · 公共插件执行锁 · 实施选择
+
+公开根导出withProjectLock并不能让私有npm树中的插件凭空解析运行CLI的包。Context新增ctx.withProjectLock(fn)，供插件持同一可重入工程锁覆盖managed执行和后续inspect/receipt读取；无需插件私有导入或依赖Node父级偶然解析。字段由Main统一，默认写操作互斥语义不变。
