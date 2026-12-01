@@ -1,0 +1,17 @@
+{% section id="jmake:home" title="Jmake 产品方案、使用与实施手册" %}
+
+{% directory-order items=["guide/","spec/","plan/"] /%}
+
+Jmake 面向需要把源码、生成文件、库与最终交付物放在同一张依赖图里管理的工程。用一个 jmake.js 声明 Target、Profile 和文件 Rule，由 Ninja 调度；安装依赖、运行测试、打开串口各有主动入口。普通工程用内置标准库，工程专用流程可写 Task，独立 Git 插件享有与内置模块相同的接口。
+
+**阅读状态（2026-12-01）**　这是整体方案评审稿。已批准的 Core 合同继续生效，用户本轮确认了四个内置模块、四个新 Git 项目和统一命令扩展方向。[最终产品决策](plan/decisions.md)记录本轮明确的语义调整；[Agent 编排方案](plan/agent-orchestration.md)仍供最后审核。[本次研究](plan/research.md)与[既有 P0](plan/evidence.md)记录实际验证；手册中的正式 CLI、API 和各阶段验收仍待实现。
+
+| 阅读目的 | 路线 |
+| --- | --- |
+| 从一个工程开始使用 | [使用手册](guide/index.mdoc)从最小 C 程序走到同一份 jmake.js 中的工具、测试和设备配置 |
+| 评审产品与接口 | 先从[核心与模块分工](spec/index.mdoc)理解文件图、执行和安装，再看[统一 Command](spec/commands.md)、[DTC](spec/dtc.md)、[交付与设备](spec/tools.md)和[CTest](spec/ctest.md) |
+| 决定是否批准整个实施范围 | 先读[最终决策](plan/decisions.md)，再核对[实际目标内核与 UML](plan/kernel.md)和[调查证据](plan/research.md)，按[完整任务书](plan/stages.md)审 P1–P6 交付门槛，最后评审[Agent 调度组织](plan/agent-orchestration.md) |
+
+Core 提供 Rule/Target/Profile/Graph/Ninja、Task/Hook/CLI、模块/Installer 机制；@jmake/c、@jmake/linux、@jmake/spm、@jmake/dtc 随发行交付。jmake-firmware、jmake-pyocd、jmake-console、jmake-ctest 可按工程安装并锁定。所有阶段的签收共同引用同一份 [A01–A20 索引](plan/evidence.md)。出版与实现授权分开，当前尚无已发布产品。
+
+{% /section %}

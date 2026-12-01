@@ -1,0 +1,35 @@
+# 工程级模块加载与 Installer 协议
+
+已批准 D02/D08 约束准备、锁和 Installer 次序。新命令发现仅增加消费已准备包的途径，签名待决。本轮验证了[冷配置求值](../plan/research.md)，完整 npm 矩阵待验。
+
+npm 为项目准备可以导入的 JS 包；只有工程的 `install` 对象与已发现的处理器匹配时，Jmake 才会调用相应 Installer。纯函数包、规则库和源码依赖管理器由此可以复用同一个加载入口。
+
+## 找到正确的包
+
+| 来源 | 定位和恢复合同 |
+| --- | --- |
+| 随发行版的内置模块 | 从 Jmake 安装位置按固定版本解析，内置保留名不可被外部包覆盖 |
+| npm 或 Git 工具包 | `install.modules` 的键是可加载的包名，值为版本范围或 Git URL/ref。两个工程可以选不同版本 |
+| 本地目录 | 相对于工程根定位，转为安装根相对 file: 来源。默认按普通包准备。源码更新需显式 install 重备；外部绝对路径有可移植条件 |
+
+工程保留 `.jmake/modules/package-lock.json`；旁边的 package.json、loader.mjs、node_modules 和就绪状态由工具生成。工程根已有 Node 工程不受污染。`use(name)` 只接受内置或直接声明的模块；外部模块由工程私有 loader 使用原生 `import.meta.resolve` / `import()` 加载。求值前检查实际入口和必需安装树。拒绝缺直接包、缺必需传递依赖、解析到未声明的外部位置或向父目录同名包回退。插件内部依赖仍由 npm/Node 处理，无全局自定义 loader 或 NODE_PATH 注入。配置及插件为受信任代码。
+
+配置模块顶层在 ESM 求值时会运行，应保持轻量；不能静态 import 尚待此工程 install 安装的包。alias、复杂 peer/optional 与条件 exports 的完整矩阵待 P3 验收。
+
+## 一个安装请求的顺序
+
+1. 读取可省略的顶层命名导出 `install`。若提供则必须为普通对象，`modules` 为可选普通对象，`after` 为可选函数。省略 install 或仅含 after 均合法。
+2. 匹配锁时按锁恢复，缺件可用 `npm ci`，它会替换现有 node_modules。清单新增或修改时只解析必要变化，尽量保留其余版本。显式 `--update` 才主动刷新允许移动的范围/分支。应记录实际锁 diff；保留 npm 自身 integrity 与 Git commit 的原生语义。
+3. 准备完成后导入声明的包，发现其 `installers` 命名导出。映射建议形态为 `{ name: async (config, ctx) => … }`。执行处理器前检查同名冲突、占用 modules/after、install 中出现无处理器的配置。未知顶层导出不参与匹配。旧提案中的独立顶层 modules/xspm、install 函数不作为隐式兼容入口。
+4. 仅执行存在同名配置的处理器。内置按发行版固定顺序，外部按 install.modules 声明顺序，同一包按 installers 定义顺序。每个 await 成功后再调用下一个，最后调用可选的 install.after 一次。ctx.update 表示显式更新。Installer 发现不依赖 plugin 注册。
+5. 任一阶段失败即停止后续处理，不能提前标就绪。不承诺全工程事务回滚，各插件保留可恢复的锁与状态。install 不调用 default、构建 Hook，也不递归 build。
+
+例如甲、乙两包分别导出 alpha 和 beta。即使工程把 `install.beta` 写在 `install.alpha` 前，只要 modules 中甲在前，外置处理顺序仍是 alpha → beta → after。若 beta 报错，本次不会执行 after。需要特殊次序的工程可以省略相应匹配配置，在 install.after 中显式组织插件普通 API。
+
+## 读状态与写状态
+
+- **install --list** 显示声明、锁及可识别的配置键。缺模块应标“待安装，无法验证 Installer”，不下载、不调用处理器或 after。
+- **正常 build/Task** 只用已准备模块。发现缺件、不一致、安装失败，指明工程、包和 install 修复入口。存在锁不等于安装完整。
+- **Git/npm 生命周期脚本** 可在安装时运行受信任的 prepare 等代码。记录来源、版本、实际 npm 命令与异常阶段，保护凭据。P0 用回环 registry 和真实 Git prepare 验证了样本。
+
+源码 checkout 使用另一份锁，见[spm 规范](spm.md)。

@@ -1,0 +1,17 @@
+{% section id="plan:home" title="开发任务书与阶段验收" %}
+
+{% directory-order items=["decisions.md","kernel.md","research.md","stages.md","p1.md","p3.md","agent-orchestration.md","evidence.md"] /%}
+
+正式实现的目标工作树是 `/home/mem/work/project/common/tools/jmake/work`。当前交付为文档和隔离机制调查。先阅读[已确定的产品变更](decisions.md)，核对[内核版本专项](kernel.md)以及[本次验证与限制](research.md)，再确定是否批准完整阶段计划。下列正式 CLI 命令尚未作为产品测试执行。
+
+先确定签收对象，再安排工作。P1 的对象是一次正式 CLI 构建请求，P3 的对象是一个工程从声明到可用模块、可恢复源码树的准备周期。P2 的语言库可以使用 P1 的图；P3 的 Git/包格式研究不需要先实现 P2 的编译器逻辑。
+
+1. [P1 Core 任务书](p1.md)从无标准库的文件规则开始，一直验证到失败请求和中断恢复。
+2. [P3 安装与 spm 任务书](p3.md)把可独立预研的 npm/Git 行为与必须等待 P1 的正式集成入口分开。
+3. [可持续实施任务书](stages.md)说明 C/Linux、内置 DTC、四个独立 Git 工具和最终发布分别需要哪些上游结果。
+4. [Agent 编排提案](agent-orchestration.md)说明一个 Main、多个 Worker、独立审阅与持续状态管理；这一组织方式仍待用户最终批准。
+5. [证据与 A01–A20 索引](evidence.md)列出原型已回答的问题及正式签收责任。审核历史与 P0 报告的适用范围也在此查询。
+
+各项验收应保留环境、命令、输入、预期、实际退出码、文件/状态观测及未覆盖范围。实测与预期不符记 FAIL，缺真实前提记 BLOCKED，仅部分场景有证据记 PARTIAL。每阶段经自检、独立审阅及修正后复验。变更已批准语义时单列原要求、拟改要求、理由、影响与备选方案，并等待决定。阶段目录不触发自动执行。
+
+{% /section %}

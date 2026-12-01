@@ -1,0 +1,21 @@
+# Jmake 开发状态
+
+2026-12-01：正式开发已由用户授权；本会话为唯一 Main，未创建替代 Main。当前 G0 → G1，P1 尚未签收。工作目录是唯一正式仓库；父目录、旧工具和真实工程只读。
+
+## 环境与执行权限
+
+会话 01a2323b-58f3-7bb1-9e6c-0fb36dcce412 的 turn_context 显示 gpt-6.1-sol / high；service_tier 未暴露，用户已设置 Fast，不修改全局配置。Node 24.15.0、npm 11.12.1、Ninja 1.11.1；10 物理核。首轮每个验证 jobs=2，合计不超过 10，仿真并发最多 2。无远程 push、系统包安装、宿主 insmod 或设备动作授权。
+
+## 任务与下一动作
+
+| ID | Owner / 分支 | 范围 | 状态 / 下一动作 |
+| --- | --- | --- | --- |
+| G0-BASE | Main / master | 阅读、配置核对、Git 基线、API v0 | 正在冻结并提交 |
+| G1-GRAPH | Worker A / g1/graph | 文件图、Ninja、原生 runner、互斥恢复和清理 | 待启动；只修改图与执行器范围 |
+| G1-CLI | Worker B / g1/cli | 定位/CLI、Command、Hook 请求执行器 | 待启动；使用冻结 planner/graph 接口 |
+| G1-REVIEW | 独立 Reviewer / g1/review | 黑盒 CLI fixture、A–E 审阅 | 待启动；不实现被审代码 |
+| G1-PLAN | Main / master | 公共类型、注册、实例选择与延迟规划 | 实现中 |
+
+## 阶段门与未测
+
+P1–P6、A01–A20、DTC/FW/PY/TTY/CT 均未签收。最先运行正式入口的输入集合增删、多输出缺件、Profile/依赖、Command 冲突和 Hook 负例。实机项须另获授权；实际目标 ABI、UML/BusyBox 完整构建还待准备。研发记录和证据按阶段更新，不用 P0 结果代签。

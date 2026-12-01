@@ -1,0 +1,16 @@
+{% section id="spec:home" title="开发者规范：从工程声明到执行结果" %}
+
+{% directory-order items=["core.md","execution.md","install.md","spm.md","commands.md","dtc.md","tools.md","ctest.md"] /%}
+
+build 需要知道每个文件从哪里来；install 需要知道谁负责准备哪一种依赖。二者读同一个 JS 模块，却拥有不同的回调、状态和成功条件。内置标准库与独立插件使用同一套公开接口。编译器参数、源码包策略、数据生成和设备协议由相应库解释。
+
+| 正在实现或审阅的对象 | 阅读路线 |
+| --- | --- |
+| P1 Core、规则库、Task | 先读[配置与实例](core.md)确定谁参与，再读[文件边与请求执行](execution.md)确定何时允许运行、何时能声称成功 |
+| P3 加载器、Installer、源码包 | 先读[模块加载与分派](install.md)确定谁负责恢复，再读[spm 工作区与旧格式](spm.md)确定哪些数据可写 |
+| 独立扩展 | 阅读[Command 与顶层导出](commands.md)，区分工程 Task、可发现命令和 Installer；具体工程写法见[使用示例](../guide/tools.md) |
+| 内置 DTC 与 Git 业务包 | 从[同步数据与文件生成](dtc.md)、[固件和设备](tools.md)进入，再看[CTest 构建凭据与五类测试](ctest.md) |
+
+“合同”约束可观察行为；“建议形态”给出基线或原型采用的拼写，最终类型、错误字段和 helper 协议仍可评审。“P0 实测”只适用于记录过的样本。本轮隔离样本见[研究记录](../plan/research.md)，正式入口尚未验证。各阶段能否签收，见[依据与证据](../plan/evidence.md)。
+
+{% /section %}

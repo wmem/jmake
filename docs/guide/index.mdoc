@@ -1,0 +1,17 @@
+{% section id="guide:home" title="从一个工程开始使用 Jmake" %}
+
+{% directory-order items=["start.md","targets-rules.md","requests.md","dependencies.md","tools.md"] /%}
+
+工程作者首先要回答“我要交付什么文件”。一个命名的 Target 可以有多个 Profile，例如为同一程序生成两个参数不同的版本。文件如何产生由 Rule 描述，Jmake 汇总这些关系交给 Ninja。安装工具或运行主动操作各有自己的时机。
+
+1. [建立并检查一个 C 工程](start.md)。先用一个已有源文件和内置库走通配置、查询、构建和运行。
+2. [给目标添加变体和生成文件](targets-rules.md)。把配置差异放在 Profile，把必须先生成的文件接到真正读取它的边上。
+3. [发起、诊断与恢复构建请求](requests.md)。选择 Task 或 Hook，判断失败后哪些结果还能使用，再按实例清理。
+4. [准备工具模块与源码依赖](dependencies.md)。工程开始使用外部 Git 插件或第三方源码时，再引入 install 和相应锁文件。
+5. [在一个配置中使用测试、生成与控制台](tools.md)。看到顶层导出、延迟工厂、.env 和显式命令怎样配合。
+
+本手册采用已确认的工程与插件范围；示例拼写待批准，正式 CLI 尚未验证。本轮实际运行的样本见[验证记录](../plan/research.md)。
+
+若已经知道要查的命令，可直接打开[命令与故障查阅](requests.md)；签名是否已固定见[开发者规范](../spec/index.mdoc)。
+
+{% /section %}
