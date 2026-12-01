@@ -1,0 +1,35 @@
+# P6 真实性能对照
+
+主测采用 MCU cmlib `fc509b73302a752b094e80d2ff5166f183cbf29d` 的实际 core 子组件：base、algorithm、container、memory 共 18 个库实现文件及全部 24 个现有单元测试目标，合计 83 个原测试用例。每个目标沿用原 `test/ctest.lua` 和分组 `ctest.lua` 的源码、额外依赖和链接脚本。保留各目标独立编译的边界，冷构建实际产生 141 次编译和 24 次链接。
+
+完整来源、原路径、逐文件 SHA-256、目标清册和差异在 `examples/performance/cmlib-core/manifest.json`。原工程只读；仅对复制快照操作。最初检查的 driver/cmoe cmlib 直接依赖 Linux 内核；MCU 完整 Linux 示例依赖旧 Addon/DTC 及无限启动循环。因此选择现有可运行 core 测试子组件，不将它称作完整 73 TU 固件或内核工程的测量。固定旧 Cautest C runtime `b9cce34100f903c82ea5b0356e5ae350846870b2` 和 MIT LICENSE 一同复制，两个工具共享极小的 registry/main 分派适配；原库及测试字节不改。适配不含 CTP/POSIX 隔离、Addon 或新 CTest 构建凭据，不能替代其验收。
+
+## 协议与复跑
+
+先在独立工作树执行 `node scripts/benchmark-prepare.mjs`。它核验快照、独立编译 Core 并 npm pack，在私有目录安装冻结 tarball，生成两个工具共用的源树与配置，再用 `-j2` 做功能冒烟。随后执行 `node scripts/benchmark.mjs --smoke` 验证五场景。冒烟数据明确标记 `measurements:false`，不参与结果统计。
+
+正式测量在 Main 协调暂停其它编译后单独运行 `node scripts/benchmark.mjs --rounds 5 --jobs 20`。两工具在同一主机、源路径、工具版本、20 逻辑 CPU affinity 下串行执行；逐轮交替 Jmake/Xmake 先后。Core 使用已安装的冻结 npm 包，不从正在变化的 Main dist 加载。报告同时记录 Core 原提交、tar SHA/完整内容清册、脚本提交及脚本哈希。环境继承相同，显式移除 CC/CXX/AR/LD/CFLAGS/CXXFLAGS/CPPFLAGS/LDFLAGS；直接 exec 真实 GCC，Xmake `build.ccache=false`，并设 `CCACHE_DISABLE=1`、`SCCACHE_DISABLE=1`。不复用隐藏对象或编译内容缓存。
+
+每轮从原快照、`-O0` 开始，场景依次为：
+
+| 场景 | 时钟外准备 | 实际预期工作 |
+| --- | --- | --- |
+| cold | 删除该工具全部输出；Xmake 也删除工程 `.xmake` | 141 编译、24 链接；包括正常 CLI 自动配置 |
+| noop | 无改动 | 0 编译、0 链接 |
+| single-source | 真实 `cm_crc.c` 追加注释 | 1 编译、1 链接 |
+| public-header | 真实公共 `cm_def.h` 追加注释 | 60 编译、24 链接，由实际包含关系决定 |
+| flags | 同时将实际优化参数 `-O0` 改为 `-O2` | 141 编译、24 链接 |
+
+源码变化采用无语义注释来隔离增量成本，未将手造 TU 或 touch 样本冒充真实工程。时钟覆盖用户执行的整个 build CLI（spawn 前至 close），包括 Node/Xmake 启动、配置、图、编译和收尾。构建后运行 24 个 ELF，核对真实结果及定义符号，在时钟外完成。没有清 OS 页缓存、GCC 程序缓存或 Xmake 全局工具探测缓存，因此 cold 是项目输出/配置冷，主机缓存可热；不会称作冷机器。
+
+## 参数与成本证据
+
+共享语义参数是 `-m64 -std=gnu99 -O0/-O2 -g -Wall -Wextra -ffunction-sections -fdata-sections`；四个 include 目录次序固定，无额外项目宏，链接 `-m64`，cm_export 保留实际 section 脚本。原生 C 仪器逐 argv 记录后直接 exec 同一 GCC，无每次编译 Node 启动。比较移除仅输出/depfile 参数、分离 include 语法并保留有序 flags/include；逐目标将真实 `.o` 映射回来源，比较有序链接输入和 flags。Xmake `-Wl,-T,script` 与 Jmake `-T script` 明确等义归一。源码、头文件、链接顺序、目标及实际运行值必须一致，差异中止本轮。
+
+Ninja 仪器 fork/等待真实 Ninja 并保留原始起止时间，记录每个 Jmake 请求的 Ninja 时长。整个 CLI 减 Ninja 得到“引擎外侧成本”，包含启动、配置、图生成、恢复和 JS 收尾，不能误称纯图算法时间。另单列 `--plan --json` 只读校验与 `--generate --output ... --json` 图生成请求成本；它们不编译，生成会写图状态，二者不混入用户 build 数字。Ninja 进度逐动作拆分 CC/LINK、C metadata 和实例就绪动作，编译器查询/特征探测单列。Xmake 的编译/链接数来自同一原生仪器。
+
+`evidence/g5-performance/scenario-smoke.json` 可直接读；完整原 argv、进程 stdout/stderr、逐目标结果与符号存入 `scenario-smoke.tar.gz`。正式结果将写 `results.json`（毫秒原数组、中位数、四分位、最小/最大、动作数和负载）及 `runs.tar.gz`。没有预设性能胜负阈值，异常按原结果分析。四独立包发行/消费测试由 Main 的 release 测试另行记录，未完成门不借性能冒烟签 PASS。
+
+## 当前状态与边界
+
+A：五场景真实功能冒烟通过，两边每个目标运行值及 ELF 定义符号一致。B：正式五轮安静窗口测量待执行。C：工具/脚本/源码均固定并有清册。D：完整原应用、内核驱动、设备和新 CTest 分派成本未由本子组件覆盖。E：没有设备操作、系统安装、远程发布或向旧源码仓写入。

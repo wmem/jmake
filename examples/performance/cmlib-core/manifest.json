@@ -1,0 +1,1172 @@
+{
+  "selection": "actual cmlib core/base+algorithm+container+memory and all 24 existing module unit targets",
+  "sources": {
+    "cmlib": {
+      "path": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib",
+      "commit": "fc509b73302a752b094e80d2ff5166f183cbf29d",
+      "status": "",
+      "license": "No standalone LICENSE in this user-owned source snapshot; original headers retained, internal benchmark only"
+    },
+    "cautest": {
+      "path": "/home/mem/work/project/common/tools/xmake/cautest",
+      "commit": "b9cce34100f903c82ea5b0356e5ae350846870b2",
+      "license": "MIT copied"
+    }
+  },
+  "files": [
+    {
+      "file": "cmlib/src/include/cm_adc.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_adc.h",
+      "project": "cmlib",
+      "bytes": 6290,
+      "sha256": "6b2ec23b88623ef211a5913c8b652d7371b6cce03187bdd6bc61f31bee237ea9"
+    },
+    {
+      "file": "cmlib/src/include/cm_attr.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_attr.h",
+      "project": "cmlib",
+      "bytes": 2880,
+      "sha256": "5d29a3d9e2ab0f5af7f5d27053c7726b031ade89486e0fa46a61ccb7cbf2aae3"
+    },
+    {
+      "file": "cmlib/src/include/cm_base64.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_base64.h",
+      "project": "cmlib",
+      "bytes": 1182,
+      "sha256": "79eca1b3a111315d9930765f78e9860ce4c06a7af318c7d1cebf14767ed59523"
+    },
+    {
+      "file": "cmlib/src/include/cm_bitops.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_bitops.h",
+      "project": "cmlib",
+      "bytes": 2817,
+      "sha256": "fce822a58ad3e0c7cd038e078d0b3f2d26b04857051ca46e2b5e08299ad059ed"
+    },
+    {
+      "file": "cmlib/src/include/cm_blk.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_blk.h",
+      "project": "cmlib",
+      "bytes": 5149,
+      "sha256": "57783271ab856417d29b57d62c271cd25dc36a3c9dad62931dd6fcc75f1fcab2"
+    },
+    {
+      "file": "cmlib/src/include/cm_buf.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_buf.h",
+      "project": "cmlib",
+      "bytes": 2058,
+      "sha256": "620403501281aea3d9d6b353233d4c292c77d8a1a16bd225af0c9aa17b8285c4"
+    },
+    {
+      "file": "cmlib/src/include/cm_color.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_color.h",
+      "project": "cmlib",
+      "bytes": 466,
+      "sha256": "f53c79a1ed438b1c7d864881e0ab453fa8cd8c08b2949e61b331b3b50c896d6d"
+    },
+    {
+      "file": "cmlib/src/include/cm_compiler.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_compiler.h",
+      "project": "cmlib",
+      "bytes": 1325,
+      "sha256": "dfc0431540f3d07ddfe3cb9f4ee68671db6dae06e665f2b8b2506f97267d893d"
+    },
+    {
+      "file": "cmlib/src/include/cm_crc.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_crc.h",
+      "project": "cmlib",
+      "bytes": 4643,
+      "sha256": "788b2a2001ddb583c3a3d388445fa672d363ac45573e2bac6d15c1f1bd9e3790"
+    },
+    {
+      "file": "cmlib/src/include/cm_dcp.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_dcp.h",
+      "project": "cmlib",
+      "bytes": 6939,
+      "sha256": "ac5209230235a916699a61eedf42d2f40a30534426e0d2652c0e43cee1835b43"
+    },
+    {
+      "file": "cmlib/src/include/cm_def.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_def.h",
+      "project": "cmlib",
+      "bytes": 2692,
+      "sha256": "45f78147721657505c66f99f0b780e732e97e4ab474733630463c0261ad269e1"
+    },
+    {
+      "file": "cmlib/src/include/cm_dev.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_dev.h",
+      "project": "cmlib",
+      "bytes": 3804,
+      "sha256": "1111bee825c550dd3f583e2a71554350942790c8c07e2e9348c933f143d9c99b"
+    },
+    {
+      "file": "cmlib/src/include/cm_dev_gpio.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_dev_gpio.h",
+      "project": "cmlib",
+      "bytes": 1182,
+      "sha256": "1c1a8cfd2a6c2c96b7604a3b621b68db02838a41a2f915d96fff4549a6b55bd5"
+    },
+    {
+      "file": "cmlib/src/include/cm_dev_mux.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_dev_mux.h",
+      "project": "cmlib",
+      "bytes": 1652,
+      "sha256": "5b8413915b7229f758f1b169df69b15a76de23a667f99d258b11ac06110ed843"
+    },
+    {
+      "file": "cmlib/src/include/cm_dev_serial.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_dev_serial.h",
+      "project": "cmlib",
+      "bytes": 1425,
+      "sha256": "210ddfd613995267815cd3b7ce16b39cc30f3e94948c49a8a99008cc2eaea56e"
+    },
+    {
+      "file": "cmlib/src/include/cm_dev_spid.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_dev_spid.h",
+      "project": "cmlib",
+      "bytes": 1192,
+      "sha256": "d9dc122ff05dadaa13571315ee60694238c3955c761f4bf123f109ad4d93123f"
+    },
+    {
+      "file": "cmlib/src/include/cm_eth.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_eth.h",
+      "project": "cmlib",
+      "bytes": 3462,
+      "sha256": "e11ec69abcf5191bb1b920c582aee4a88111107fc996fd12829a8638d8d983b5"
+    },
+    {
+      "file": "cmlib/src/include/cm_eth_frame_queue_regs.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_eth_frame_queue_regs.h",
+      "project": "cmlib",
+      "bytes": 3094,
+      "sha256": "1ed923296f5e4f50ec997d5026e349f99f58f135fdc9ab52b19c51f3a87ae2bc"
+    },
+    {
+      "file": "cmlib/src/include/cm_event.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_event.h",
+      "project": "cmlib",
+      "bytes": 2799,
+      "sha256": "951287057d9b91bcacd7b6e97990b65b782f70f06cc0d1f73084290463d84f0e"
+    },
+    {
+      "file": "cmlib/src/include/cm_export.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_export.h",
+      "project": "cmlib",
+      "bytes": 1690,
+      "sha256": "1928e88e0e1ed1f9497a1c4eb47b6006056390e1c35087fb00be61e778fe60d7"
+    },
+    {
+      "file": "cmlib/src/include/cm_flash.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_flash.h",
+      "project": "cmlib",
+      "bytes": 5187,
+      "sha256": "45082550a1c8bc8338298e0452d7cf6dfc3c1e42cc70e8ea9b3d236500eab4a2"
+    },
+    {
+      "file": "cmlib/src/include/cm_flash_map.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_flash_map.h",
+      "project": "cmlib",
+      "bytes": 3266,
+      "sha256": "e2f5eb342dd112c62ed8dd1ed2ad84a72bb850e66262c84cdb800da9ab4fab2e"
+    },
+    {
+      "file": "cmlib/src/include/cm_fpga.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_fpga.h",
+      "project": "cmlib",
+      "bytes": 6523,
+      "sha256": "66697fa8ea7cdf20391e20f48e71db7cc3f9ebc15f210a48d29e43c8d8cdeb31"
+    },
+    {
+      "file": "cmlib/src/include/cm_fpga_frame.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_fpga_frame.h",
+      "project": "cmlib",
+      "bytes": 3996,
+      "sha256": "8d0bad6f345fea41ed6142477890ca452ea44e4ebe3122aef7a8f0fae326ddaa"
+    },
+    {
+      "file": "cmlib/src/include/cm_hash_str.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_hash_str.h",
+      "project": "cmlib",
+      "bytes": 3480,
+      "sha256": "07282ed5d1e5eadf0a9879148fd6c2515e5ab969883f2f5689b2e3ba357d4135"
+    },
+    {
+      "file": "cmlib/src/include/cm_heap.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_heap.h",
+      "project": "cmlib",
+      "bytes": 3099,
+      "sha256": "dda88f4fbc909bbc9eb7585f5b027857d2a1de808532d5437560c2abd732a87a"
+    },
+    {
+      "file": "cmlib/src/include/cm_hlist.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_hlist.h",
+      "project": "cmlib",
+      "bytes": 4194,
+      "sha256": "02b3d2897c568067eeece5db2c29bb30c10ed91a752a39e821eb9e0e3ca975f9"
+    },
+    {
+      "file": "cmlib/src/include/cm_htimer.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_htimer.h",
+      "project": "cmlib",
+      "bytes": 3312,
+      "sha256": "ecd9d2e152404e04a0eddaeedb8f9eeb5efe58c5396f37f3752e1dd780b760e7"
+    },
+    {
+      "file": "cmlib/src/include/cm_i2c.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_i2c.h",
+      "project": "cmlib",
+      "bytes": 3083,
+      "sha256": "e2f72241c7cf0a79304ec6083d3cb5d4d61c3c8abadf0df697e72c7a03c36f9c"
+    },
+    {
+      "file": "cmlib/src/include/cm_init.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_init.h",
+      "project": "cmlib",
+      "bytes": 2452,
+      "sha256": "1aeb7d3634067056dd0681947a9d3bbe25ab429f6f22acb8db917bf3d5c212f9"
+    },
+    {
+      "file": "cmlib/src/include/cm_key.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_key.h",
+      "project": "cmlib",
+      "bytes": 4020,
+      "sha256": "ad43059bd8e927d514840390be9b998c584bafebfb4a3932b4003550f5fa08e1"
+    },
+    {
+      "file": "cmlib/src/include/cm_key_ev.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_key_ev.h",
+      "project": "cmlib",
+      "bytes": 7584,
+      "sha256": "a4555deeb40650b602cab4789812116dd08c3ba03a71b0d686590a1df288bbdc"
+    },
+    {
+      "file": "cmlib/src/include/cm_led.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_led.h",
+      "project": "cmlib",
+      "bytes": 6241,
+      "sha256": "504293d85ed496b2133cbeebf3e8ee6aedfebee0f5358d471652a9df5a2fd655"
+    },
+    {
+      "file": "cmlib/src/include/cm_led_com.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_led_com.h",
+      "project": "cmlib",
+      "bytes": 1232,
+      "sha256": "fd9e629210022c8cb2c96ac57fe69f9be92e09af5cb6c962a766da7f72064d71"
+    },
+    {
+      "file": "cmlib/src/include/cm_led_gpio.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_led_gpio.h",
+      "project": "cmlib",
+      "bytes": 3268,
+      "sha256": "fd965774967c4701cdd041bedf72ee764437a68aad8e0641d21bbc98260ba329"
+    },
+    {
+      "file": "cmlib/src/include/cm_list.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_list.h",
+      "project": "cmlib",
+      "bytes": 5418,
+      "sha256": "49e4e8fa61345574e8548f1b2a805330083b0d21e34030169d367dd6cee10843"
+    },
+    {
+      "file": "cmlib/src/include/cm_malloc.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_malloc.h",
+      "project": "cmlib",
+      "bytes": 1760,
+      "sha256": "a6fe865ae5ecd643b3bcd2d304820c7194b659146c52ea9ebf8e6b96096b5d14"
+    },
+    {
+      "file": "cmlib/src/include/cm_mdio.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_mdio.h",
+      "project": "cmlib",
+      "bytes": 3286,
+      "sha256": "398dc4f9fb4ad1b93dede55165603d1f00039c91a7074569140d21b4994ec2cb"
+    },
+    {
+      "file": "cmlib/src/include/cm_mdio_fpga.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_mdio_fpga.h",
+      "project": "cmlib",
+      "bytes": 969,
+      "sha256": "847333157ea73fe0acb912db3598dbb19427f8ee665a36e15d2aeb667201996d"
+    },
+    {
+      "file": "cmlib/src/include/cm_mem.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_mem.h",
+      "project": "cmlib",
+      "bytes": 1866,
+      "sha256": "ca7c40099425d8089a3ca3b9e57f9fd988582dbbefb6a2fca392dc42b8d02f27"
+    },
+    {
+      "file": "cmlib/src/include/cm_mem_heap.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_mem_heap.h",
+      "project": "cmlib",
+      "bytes": 3462,
+      "sha256": "84e962f0f36b77ffca3082798e4a5c06fd806959dfb7aac5108451c1b5ffd584"
+    },
+    {
+      "file": "cmlib/src/include/cm_mem_pool.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_mem_pool.h",
+      "project": "cmlib",
+      "bytes": 1372,
+      "sha256": "db4478f382c24d9560ba955ef18765f25d5f089d68a109be852820f39145b9e4"
+    },
+    {
+      "file": "cmlib/src/include/cm_msg_queue.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_msg_queue.h",
+      "project": "cmlib",
+      "bytes": 5600,
+      "sha256": "cc5e08bf02174c24d2eff6502c5e94d287787c20fe3ad15331e98e93dd3e4be7"
+    },
+    {
+      "file": "cmlib/src/include/cm_net.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_net.h",
+      "project": "cmlib",
+      "bytes": 4633,
+      "sha256": "28a6007bd1b14a57f9d6d45750c4ed035d146c6874008b1ccaabad34ccbc83e6"
+    },
+    {
+      "file": "cmlib/src/include/cm_netdev.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_netdev.h",
+      "project": "cmlib",
+      "bytes": 9646,
+      "sha256": "27948a0e782f60d2790de2abf332179c02e11d1d7e9ab99059cfeeb2c716b621"
+    },
+    {
+      "file": "cmlib/src/include/cm_obj.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_obj.h",
+      "project": "cmlib",
+      "bytes": 2929,
+      "sha256": "8e6c0a8370ce716fd972c43bbe0febcc0d4d70a12b48484920fdcb41aadfad5f"
+    },
+    {
+      "file": "cmlib/src/include/cm_pack.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_pack.h",
+      "project": "cmlib",
+      "bytes": 1615,
+      "sha256": "7254bc3349b2177918b389a241f93730adff85ae57ae5d0911634eb34fe1197b"
+    },
+    {
+      "file": "cmlib/src/include/cm_pdev.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_pdev.h",
+      "project": "cmlib",
+      "bytes": 4591,
+      "sha256": "581f5e014e7e8b0ddc3e7b7b747253c452941a8a8245e1ca94fe369412ca1304"
+    },
+    {
+      "file": "cmlib/src/include/cm_pdev_gpio.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_pdev_gpio.h",
+      "project": "cmlib",
+      "bytes": 1694,
+      "sha256": "60f471ef5cf71cde08ca57e3839cd4d7bdaa8488d17aab8b43d7ab028c446b70"
+    },
+    {
+      "file": "cmlib/src/include/cm_phy.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_phy.h",
+      "project": "cmlib",
+      "bytes": 3684,
+      "sha256": "a361829659e3dbfb68e2798044ce1566abf4add4de98370f291d9f7c7f5a1ccd"
+    },
+    {
+      "file": "cmlib/src/include/cm_pwm.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_pwm.h",
+      "project": "cmlib",
+      "bytes": 2975,
+      "sha256": "08fe91608c01bae5282cf33fbbd56e861e0ff2cb16adbecec2b04fde7614fb5b"
+    },
+    {
+      "file": "cmlib/src/include/cm_queue.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_queue.h",
+      "project": "cmlib",
+      "bytes": 3161,
+      "sha256": "8a4e06f59265850013406bc770027071bcebd5ee5e0e0ffa621530a0d110c004"
+    },
+    {
+      "file": "cmlib/src/include/cm_ringbuf.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_ringbuf.h",
+      "project": "cmlib",
+      "bytes": 3623,
+      "sha256": "53b95a8672a8dcdf1008c4577bc3a7724b0818016cf374d6fbb6e68c821dd84c"
+    },
+    {
+      "file": "cmlib/src/include/cm_service.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_service.h",
+      "project": "cmlib",
+      "bytes": 2203,
+      "sha256": "a20be69b27914c8ecc7231b943dde01ffd82fb969b78f0ef4a8cc7c419d043b4"
+    },
+    {
+      "file": "cmlib/src/include/cm_sfdog.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_sfdog.h",
+      "project": "cmlib",
+      "bytes": 1630,
+      "sha256": "b628240769cde841f6f9184bdd2d50b3af3e09c33fa39dcc124eeb2fbb14cbfe"
+    },
+    {
+      "file": "cmlib/src/include/cm_sh.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_sh.h",
+      "project": "cmlib",
+      "bytes": 3955,
+      "sha256": "53af0b3eefb98d9315cae30601511f4fff9f576da4ef4d62b9282feb18fca993"
+    },
+    {
+      "file": "cmlib/src/include/cm_spi.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_spi.h",
+      "project": "cmlib",
+      "bytes": 4813,
+      "sha256": "ceecab6d8b6343095cadcd45b93bb5ff9ad40b21da6331fff8960a7cda0787e1"
+    },
+    {
+      "file": "cmlib/src/include/cm_spid.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_spid.h",
+      "project": "cmlib",
+      "bytes": 5101,
+      "sha256": "cecdb5f208375aa7e1c64f8fbc97fd6000b6ac5ba16210f169e0bee3099f9700"
+    },
+    {
+      "file": "cmlib/src/include/cm_str.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_str.h",
+      "project": "cmlib",
+      "bytes": 2141,
+      "sha256": "7a700bc61ebec3a175995696f40878c68d29e095f3c061ab704dd796f7df34de"
+    },
+    {
+      "file": "cmlib/src/include/cm_terminal.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cm_terminal.h",
+      "project": "cmlib",
+      "bytes": 4835,
+      "sha256": "40cd0d17524f439a55b837ab6dcd5a67e8c5a6b83605653b0b9df530537ed563"
+    },
+    {
+      "file": "cmlib/src/include/cprint.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/cprint.h",
+      "project": "cmlib",
+      "bytes": 12763,
+      "sha256": "f8cd7fb263108081bd09ef393e1b093ebba6c857d1676416bc9c0bad110ff8b8"
+    },
+    {
+      "file": "cmlib/src/include/platform/cm_cpu.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/platform/cm_cpu.h",
+      "project": "cmlib",
+      "bytes": 3284,
+      "sha256": "c8c1f2e9b7ac20ff026bbe3282828250f6a778f5eecbe9f6e8dc1bacae23096e"
+    },
+    {
+      "file": "cmlib/src/include/platform/cm_gpio.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/platform/cm_gpio.h",
+      "project": "cmlib",
+      "bytes": 5194,
+      "sha256": "7aa684315823878fac10ebe5003ea1667cb3191ed52428c0abbbaeccffdadfe4"
+    },
+    {
+      "file": "cmlib/src/include/platform/cm_os.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/platform/cm_os.h",
+      "project": "cmlib",
+      "bytes": 10150,
+      "sha256": "1566ef1b7ae405270ce10f011fec9b02b89575ede4158e7d924ea353318b0522"
+    },
+    {
+      "file": "cmlib/src/include/platform/cm_os_rtthread.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/platform/cm_os_rtthread.h",
+      "project": "cmlib",
+      "bytes": 382,
+      "sha256": "89839ab78a78f91f5647f066bba29804411b332c680456bae4384556551ef5c1"
+    },
+    {
+      "file": "cmlib/src/include/regs/cm_mdio_regs.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/include/regs/cm_mdio_regs.h",
+      "project": "cmlib",
+      "bytes": 3692,
+      "sha256": "3590063c3eb362ef13059ad2ef0acbc2dcf09583b22f2c0cf9f3d04a9f929c46"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/algorithm/cm_base64.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/algorithm/cm_base64.c",
+      "project": "cmlib",
+      "bytes": 3296,
+      "sha256": "1f6b0b7141d3035ddac6487fb4f8fca36181a19d123dc4ff9b1b6bc99930b8df"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/algorithm/cm_crc.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/algorithm/cm_crc.c",
+      "project": "cmlib",
+      "bytes": 6249,
+      "sha256": "449a38f4db06ee7295f7c3818e3d3eb4309031b1b7aa8fb8e62b91481bbefc22"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/algorithm/cm_crctable.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/algorithm/cm_crctable.c",
+      "project": "cmlib",
+      "bytes": 31288,
+      "sha256": "91676cf33849d22c712124f0a95840d15ad0f8352ebc5e355eab4986c1374a99"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/algorithm/cm_dcp.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/algorithm/cm_dcp.c",
+      "project": "cmlib",
+      "bytes": 8056,
+      "sha256": "d9039a1c5b4f2858facda558edd98077d23795dc69f05045262e248abedf51ea"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/base/cm_base.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/base/cm_base.c",
+      "project": "cmlib",
+      "bytes": 337,
+      "sha256": "e9558ca3a6d4159e6d86b00aed9f66dd9e7f38cd516207dc4981b271bfc54091"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/base/cm_bitops.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/base/cm_bitops.c",
+      "project": "cmlib",
+      "bytes": 1083,
+      "sha256": "16891cee2e3e28d11c80aa06797f59a8514c7a9cb2a83d394aff3b6d1198d184"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/base/cm_list.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/base/cm_list.c",
+      "project": "cmlib",
+      "bytes": 1639,
+      "sha256": "f0f10544991cbc614a4b55b7c1dd5834d8fe4655147b354bcfe7d39af7e20670"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/base/cm_obj.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/base/cm_obj.c",
+      "project": "cmlib",
+      "bytes": 2723,
+      "sha256": "18d0c5e17097eee8e855d623fad29f3f5bd1acc740100a22091bfc817581d7b9"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/base/cm_str.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/base/cm_str.c",
+      "project": "cmlib",
+      "bytes": 5518,
+      "sha256": "4f8120e2de0625759a13c7f91c9c2466b3c1f5f6c4a573c96bd17e9b775842ed"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/container/cm_buf.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/container/cm_buf.c",
+      "project": "cmlib",
+      "bytes": 1622,
+      "sha256": "ae6e7398bf8ed557fa18854a15b9ecfbff1bfe8e67c763cb8af7829b699ed873"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/container/cm_hash_str.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/container/cm_hash_str.c",
+      "project": "cmlib",
+      "bytes": 10523,
+      "sha256": "a2f0d610764f6906e3b59b9f6afb54b68563b367ce6aaf4de29068a74676421d"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/container/cm_heap.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/container/cm_heap.c",
+      "project": "cmlib",
+      "bytes": 4849,
+      "sha256": "ceb3b1d94a98ab90ba2ab29c7dfb628ccd1cda20c01581f0fb16593906adbb40"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/container/cm_msg_queue.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/container/cm_msg_queue.c",
+      "project": "cmlib",
+      "bytes": 9735,
+      "sha256": "2e7ece72e5d110d0f9b89b1633f8269fd2f76fd68f9fc77c47d25b17814d5f48"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/container/cm_pack.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/container/cm_pack.c",
+      "project": "cmlib",
+      "bytes": 1110,
+      "sha256": "907dc10afc3e183366fd1a8d702e2e8861002f033a0c336751116a1878c9abc5"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/container/cm_queue.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/container/cm_queue.c",
+      "project": "cmlib",
+      "bytes": 3615,
+      "sha256": "783e80d379b00f29fa955c1160a1ae11cd631be813ea7535a5ee147f2b3b408d"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/container/cm_ringbuf.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/container/cm_ringbuf.c",
+      "project": "cmlib",
+      "bytes": 4687,
+      "sha256": "2ee1d4a7807befedab9957add704ca7bfced974153dbb9fb367323740a028333"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/memory/cm_mem_heap.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/memory/cm_mem_heap.c",
+      "project": "cmlib",
+      "bytes": 21976,
+      "sha256": "3af93a8f9edc579e9dc222b3a002c5f5d059a372d4861ebbba02a6a2154541d1"
+    },
+    {
+      "file": "cmlib/src/cmlib/core/memory/cm_mem_pool.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/cmlib/core/memory/cm_mem_pool.c",
+      "project": "cmlib",
+      "bytes": 1431,
+      "sha256": "08455f624eff45aa2dabd6cfc8e9f9362aa051795b85222812ec017c1d47f625"
+    },
+    {
+      "file": "cmlib/test/modules/core/algorithm/cm_base64_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/algorithm/cm_base64_test.c",
+      "project": "cmlib",
+      "bytes": 2026,
+      "sha256": "769937fa53691bc3760ce26dcda288646fa60c0385f303f017b3691ce828b847"
+    },
+    {
+      "file": "cmlib/test/modules/core/algorithm/cm_crc_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/algorithm/cm_crc_test.c",
+      "project": "cmlib",
+      "bytes": 3476,
+      "sha256": "538ffaef814843475f9c1aa5644c06100f81b58c04fc21149b0350c79d26d251"
+    },
+    {
+      "file": "cmlib/test/modules/core/algorithm/cm_crctable_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/algorithm/cm_crctable_test.c",
+      "project": "cmlib",
+      "bytes": 2280,
+      "sha256": "cf79b2d737a30b27d72ced9ed94d7a7ddf25f8bf99356f17c8ab66953bdc5233"
+    },
+    {
+      "file": "cmlib/test/modules/core/algorithm/cm_dcp_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/algorithm/cm_dcp_test.c",
+      "project": "cmlib",
+      "bytes": 9710,
+      "sha256": "b9e4024b68c2c22e545c63a6c41e174460a91b9f4a1968c010a1b6e3b611287a"
+    },
+    {
+      "file": "cmlib/test/modules/core/algorithm/ctest.lua",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/algorithm/ctest.lua",
+      "project": "cmlib",
+      "bytes": 982,
+      "sha256": "6f2e182f4b39e169394f9969290969fa38017f8cf0f1c1f31580ef17bb257191"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_base_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_base_test.c",
+      "project": "cmlib",
+      "bytes": 402,
+      "sha256": "08ece51448298b820620fd3ef9e381143c8dd3e180c11de3ce20604d74caad2f"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_bitops_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_bitops_test.c",
+      "project": "cmlib",
+      "bytes": 2571,
+      "sha256": "514d49f7d6e9c0bfd72d0180f1190ce7794da64d113cb1b9a395958857dab4fa"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_color_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_color_test.c",
+      "project": "cmlib",
+      "bytes": 669,
+      "sha256": "734741d0fb9d2e4deff6964631b2721eb5e96fd95c795f951b81d9b2229af202"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_compiler_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_compiler_test.c",
+      "project": "cmlib",
+      "bytes": 856,
+      "sha256": "441c88c5d73d7a3d57b868248ef01c390d6a5c39fce3dea7dd78df53511d4487"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_def_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_def_test.c",
+      "project": "cmlib",
+      "bytes": 1755,
+      "sha256": "cf7d53a35393b0eb3fc15bb8f11e7150f28e77a4470486f8b51e32851a3bec8d"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_export_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_export_test.c",
+      "project": "cmlib",
+      "bytes": 1284,
+      "sha256": "24e5ba4414a1c68943f1e1887bf7a138cf08cdb82a1052d06e95e35c35060c4a"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_hlist_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_hlist_test.c",
+      "project": "cmlib",
+      "bytes": 1493,
+      "sha256": "54774ee4b3d48056a27697247b32541916cda58ec21a58979b0dfcc3eca0b145"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_list_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_list_test.c",
+      "project": "cmlib",
+      "bytes": 3491,
+      "sha256": "bf4b2f6e3163ddbb2f3f27d2cb58e092104bf4539628e96d497e24de4fd378d3"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_obj_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_obj_test.c",
+      "project": "cmlib",
+      "bytes": 1210,
+      "sha256": "d94159da182ddc0add1a01795fe058622d2b5440337c6643f4a9cf05894ad19c"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/cm_str_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/cm_str_test.c",
+      "project": "cmlib",
+      "bytes": 4277,
+      "sha256": "76ad7a2e264265eb7b6d93255cb65210958c8e3e0032a9ed8c9101ab07d1c0f0"
+    },
+    {
+      "file": "cmlib/test/modules/core/base/ctest.lua",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/base/ctest.lua",
+      "project": "cmlib",
+      "bytes": 1101,
+      "sha256": "3ef296e616cdc0d742634bb7c3c8e7dc91f72007f57428228b6555d7f53d5f93"
+    },
+    {
+      "file": "cmlib/test/modules/core/container/cm_buf_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/container/cm_buf_test.c",
+      "project": "cmlib",
+      "bytes": 1892,
+      "sha256": "7d44d28e6d5adeb3998cb8d71f138d5a3f5fc7e57a19d63b74e894b557ec3bf4"
+    },
+    {
+      "file": "cmlib/test/modules/core/container/cm_hash_str_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/container/cm_hash_str_test.c",
+      "project": "cmlib",
+      "bytes": 4784,
+      "sha256": "6419d2137546b22aec56d610e6f21b4e64912a9b630d9ead4452527c525eaba9"
+    },
+    {
+      "file": "cmlib/test/modules/core/container/cm_heap_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/container/cm_heap_test.c",
+      "project": "cmlib",
+      "bytes": 5125,
+      "sha256": "304e1fe34288d964a8104ad31d8e917371356e79d0465de24cc579e9e84de78b"
+    },
+    {
+      "file": "cmlib/test/modules/core/container/cm_msg_queue_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/container/cm_msg_queue_test.c",
+      "project": "cmlib",
+      "bytes": 8815,
+      "sha256": "81700cfbbea70a3d06c9701b8800d34bc0bb8371ed6b23d2c96e220b9276bd98"
+    },
+    {
+      "file": "cmlib/test/modules/core/container/cm_pack_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/container/cm_pack_test.c",
+      "project": "cmlib",
+      "bytes": 1268,
+      "sha256": "463dd03f6fb7b54872bc7cc6d112708439c42081e3060fd0baf7642eca04aec2"
+    },
+    {
+      "file": "cmlib/test/modules/core/container/cm_queue_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/container/cm_queue_test.c",
+      "project": "cmlib",
+      "bytes": 4029,
+      "sha256": "05e43106255bec46f0a08efd1e952ecb7034a5be709f88774cf1f15f53dbf81f"
+    },
+    {
+      "file": "cmlib/test/modules/core/container/cm_ringbuf_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/container/cm_ringbuf_test.c",
+      "project": "cmlib",
+      "bytes": 4473,
+      "sha256": "7283750246261b6d302150bc1c41204f6f9dad2441c5e501375272bd62267a4b"
+    },
+    {
+      "file": "cmlib/test/modules/core/container/ctest.lua",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/container/ctest.lua",
+      "project": "cmlib",
+      "bytes": 1260,
+      "sha256": "89bcc5551c0284288dc5ed45a20046fdf711a8c83a9d70374451662351c06080"
+    },
+    {
+      "file": "cmlib/test/modules/core/memory/cm_malloc_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/memory/cm_malloc_test.c",
+      "project": "cmlib",
+      "bytes": 703,
+      "sha256": "1de0d359a818d5eaf5f8233efdda0e09715907a54e268fe979e6d12b6dba8281"
+    },
+    {
+      "file": "cmlib/test/modules/core/memory/cm_mem_heap_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/memory/cm_mem_heap_test.c",
+      "project": "cmlib",
+      "bytes": 4981,
+      "sha256": "4d59682e6516ad154e24dfcba4e801adb4dfd1edf4a450237d1a2f40f6eb8557"
+    },
+    {
+      "file": "cmlib/test/modules/core/memory/cm_mem_pool_test.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/memory/cm_mem_pool_test.c",
+      "project": "cmlib",
+      "bytes": 1867,
+      "sha256": "34f7031a206344eb2c5783e25a1288422c32c5b60f86b0b1e778206089af0257"
+    },
+    {
+      "file": "cmlib/test/modules/core/memory/ctest.lua",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/modules/core/memory/ctest.lua",
+      "project": "cmlib",
+      "bytes": 853,
+      "sha256": "d12fa98bb4cb9b757f3602eb052e68a4ca6ebffcaebb8fe67be8804835b02625"
+    },
+    {
+      "file": "cmlib/test/support/test_common.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/support/test_common.h",
+      "project": "cmlib",
+      "bytes": 420,
+      "sha256": "844d73fe6944ed33bb607fa25bc70e475c10f95e456d5fd619277f16568d49c1"
+    },
+    {
+      "file": "cmlib/test/support/test_allocator.c",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/support/test_allocator.c",
+      "project": "cmlib",
+      "bytes": 1759,
+      "sha256": "93535d697914c24f5b2092c30d5315bfbd84f72f338ce39f0717b2530b4d5506"
+    },
+    {
+      "file": "cmlib/test/support/test_allocator.h",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/support/test_allocator.h",
+      "project": "cmlib",
+      "bytes": 410,
+      "sha256": "199ed916caa4f61eea2e9ceedce721deae9f3c8592fada25e28ed2b221165545"
+    },
+    {
+      "file": "cmlib/test/support/export-sections.ld",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/support/export-sections.ld",
+      "project": "cmlib",
+      "bytes": 389,
+      "sha256": "63669bf19d2aeca7695a298b9cc7e8545566238e5ed79f15b055f01bf0363a32"
+    },
+    {
+      "file": "cmlib/src/xmake.lua",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/src/xmake.lua",
+      "project": "cmlib",
+      "bytes": 3133,
+      "sha256": "af2a1a92dc79a1c0bd822dca31456a8e6eb12084a8aaf5fdbc3c0d248436d9f7"
+    },
+    {
+      "file": "cmlib/test/ctest.lua",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/ctest.lua",
+      "project": "cmlib",
+      "bytes": 2045,
+      "sha256": "b1329899d9b7a08b0c90541fb9b45542dc90508f08b459fc828bb77bae3ab3e4"
+    },
+    {
+      "file": "cmlib/test/xmake.lua",
+      "source": "/home/mem/work/project/kunyi/ky3134-v01/device/mcu/deps/cmlib/test/xmake.lua",
+      "project": "cmlib",
+      "bytes": 402,
+      "sha256": "b50e551be73defcc864dda46475f6d68c20431c46511c2f4372c0cd67f660b34"
+    },
+    {
+      "file": "cautest/core/cautest.c",
+      "source": "/home/mem/work/project/common/tools/xmake/cautest/assets/cautest-c/core/cautest.c",
+      "project": "cautest",
+      "bytes": 48501,
+      "sha256": "6d2db84b2ad38a6474bcddd45bfb8d748d2137297ba1803098827b7f4fdebf4e"
+    },
+    {
+      "file": "cautest/include/cautest/cautest.h",
+      "source": "/home/mem/work/project/common/tools/xmake/cautest/assets/cautest-c/include/cautest/cautest.h",
+      "project": "cautest",
+      "bytes": 23243,
+      "sha256": "137ebb95cfcc42d0ebc6799954c73346874d20fdf8bf0564236054ed55248b3d"
+    },
+    {
+      "file": "cautest/include/cautest/version.h",
+      "source": "/home/mem/work/project/common/tools/xmake/cautest/assets/cautest-c/include/cautest/version.h",
+      "project": "cautest",
+      "bytes": 557,
+      "sha256": "c56ac567ee53c7665ae6125d8baa565103cbc388279557da406719a7b9f4d243"
+    },
+    {
+      "file": "cautest/LICENSE",
+      "source": "/home/mem/work/project/common/tools/xmake/cautest/assets/cautest-c/LICENSE",
+      "project": "cautest",
+      "bytes": 1060,
+      "sha256": "7cccbb79ac1e29a9ae461b93776e1272a813bc94263f30d3b57d94ac9b41dfdd"
+    }
+  ],
+  "targets": [
+    {
+      "name": "test.cm_base64",
+      "suite": "cm_base64",
+      "group": "core/algorithm",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/algorithm/cm_base64_test.c",
+        "vendor/cmlib/src/cmlib/core/algorithm/cm_base64.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/algorithm/ctest.lua"
+    },
+    {
+      "name": "test.cm_crc",
+      "suite": "cm_crc",
+      "group": "core/algorithm",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/algorithm/cm_crc_test.c",
+        "vendor/cmlib/src/cmlib/core/algorithm/cm_crc.c",
+        "vendor/cmlib/src/cmlib/core/algorithm/cm_crctable.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/algorithm/ctest.lua"
+    },
+    {
+      "name": "test.cm_crctable",
+      "suite": "cm_crctable",
+      "group": "core/algorithm",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/algorithm/cm_crctable_test.c",
+        "vendor/cmlib/src/cmlib/core/algorithm/cm_crctable.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/algorithm/ctest.lua"
+    },
+    {
+      "name": "test.cm_dcp",
+      "suite": "cm_dcp",
+      "group": "core/algorithm",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/algorithm/cm_dcp_test.c",
+        "vendor/cmlib/src/cmlib/core/algorithm/cm_dcp.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/algorithm/ctest.lua"
+    },
+    {
+      "name": "test.cm_base",
+      "suite": "cm_base",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_base_test.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_bitops",
+      "suite": "cm_bitops",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_bitops_test.c",
+        "vendor/cmlib/src/cmlib/core/base/cm_bitops.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_color",
+      "suite": "cm_color",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_color_test.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_compiler",
+      "suite": "cm_compiler",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_compiler_test.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_def",
+      "suite": "cm_def",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_def_test.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_export",
+      "suite": "cm_export",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_export_test.c"
+      ],
+      "linkerScript": "vendor/cmlib/test/support/export-sections.ld",
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_hlist",
+      "suite": "cm_hlist",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_hlist_test.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_list",
+      "suite": "cm_list",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_list_test.c",
+        "vendor/cmlib/src/cmlib/core/base/cm_list.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_obj",
+      "suite": "cm_obj",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_obj_test.c",
+        "vendor/cmlib/src/cmlib/core/base/cm_obj.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_str",
+      "suite": "cm_str",
+      "group": "core/base",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/base/cm_str_test.c",
+        "vendor/cmlib/src/cmlib/core/base/cm_str.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/base/ctest.lua"
+    },
+    {
+      "name": "test.cm_buf",
+      "suite": "cm_buf",
+      "group": "core/container",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/container/cm_buf_test.c",
+        "vendor/cmlib/src/cmlib/core/container/cm_buf.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/container/ctest.lua"
+    },
+    {
+      "name": "test.cm_heap",
+      "suite": "cm_heap",
+      "group": "core/container",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/container/cm_heap_test.c",
+        "vendor/cmlib/src/cmlib/core/container/cm_heap.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/container/ctest.lua"
+    },
+    {
+      "name": "test.cm_msg_queue",
+      "suite": "cm_msg_queue",
+      "group": "core/container",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/container/cm_msg_queue_test.c",
+        "vendor/cmlib/src/cmlib/core/container/cm_msg_queue.c",
+        "vendor/cmlib/src/cmlib/core/container/cm_ringbuf.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/container/ctest.lua"
+    },
+    {
+      "name": "test.cm_pack",
+      "suite": "cm_pack",
+      "group": "core/container",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/container/cm_pack_test.c",
+        "vendor/cmlib/src/cmlib/core/container/cm_pack.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/container/ctest.lua"
+    },
+    {
+      "name": "test.cm_queue",
+      "suite": "cm_queue",
+      "group": "core/container",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/container/cm_queue_test.c",
+        "vendor/cmlib/src/cmlib/core/container/cm_queue.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/container/ctest.lua"
+    },
+    {
+      "name": "test.cm_ringbuf",
+      "suite": "cm_ringbuf",
+      "group": "core/container",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/container/cm_ringbuf_test.c",
+        "vendor/cmlib/src/cmlib/core/container/cm_ringbuf.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/container/ctest.lua"
+    },
+    {
+      "name": "test.cm_hash_str",
+      "suite": "cm_hash_str",
+      "group": "core/container",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/container/cm_hash_str_test.c",
+        "vendor/cmlib/src/cmlib/core/container/cm_hash_str.c",
+        "vendor/cmlib/test/support/test_allocator.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/container/ctest.lua"
+    },
+    {
+      "name": "test.cm_malloc",
+      "suite": "cm_malloc",
+      "group": "core/memory",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/memory/cm_malloc_test.c",
+        "vendor/cmlib/test/support/test_allocator.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/memory/ctest.lua"
+    },
+    {
+      "name": "test.cm_mem_heap",
+      "suite": "cm_mem_heap",
+      "group": "core/memory",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/memory/cm_mem_heap_test.c",
+        "vendor/cmlib/src/cmlib/core/memory/cm_mem_heap.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/memory/ctest.lua"
+    },
+    {
+      "name": "test.cm_mem_pool",
+      "suite": "cm_mem_pool",
+      "group": "core/memory",
+      "files": [
+        "vendor/cmlib/src/cmlib/core/base/cm_base.c",
+        "vendor/cmlib/test/modules/core/memory/cm_mem_pool_test.c",
+        "vendor/cmlib/src/cmlib/core/memory/cm_mem_pool.c"
+      ],
+      "linkerScript": null,
+      "upstreamConfig": "test/modules/core/memory/ctest.lua"
+    }
+  ],
+  "differences": [
+    "No kernel driver, hardware HAL/platform/device/framework or infinite Linux startup loop is claimed tested.",
+    "The source selections and 24 module target boundaries follow existing core ctest.lua records.",
+    "Fixed standalone Cautest core plus tiny generated registry/main replace old Addon/CTP/POSIX dispatch; no library algorithm or existing test is modified.",
+    "The complete 73-TU MCU/Linux application and original Kernel cmlib are outside this representative runnable subset."
+  ]
+}
