@@ -38,7 +38,12 @@ const editorMeta=JSON.parse(await fs.readFile(path.join(root,'integrations/vs-xt
 const editorFile='vs-xtpl-js-'+editorMeta.version+'.vsix';
 await fs.copyFile(path.join(root,'integrations/vs-xtpl-js/artifacts',editorFile),path.join(out,editorFile));
 const editor={id:editorMeta.publisher+'.'+editorMeta.name,version:editorMeta.version,filename:editorFile,sha256:createHash('sha256').update(await fs.readFile(path.join(out,editorFile))).digest('hex'),sourceCommit:records[0].commit,gui:'E/BLOCKED: no desktop Extension Host; provider and unpacked VSIX verified'};
-const manifest={format:1,createdAt:new Date().toISOString(),node:process.version,npm:command(root,'npm',['--version']),platform:process.platform,arch:process.arch,kernel:os.release(),artifacts:records,editor,
+const manuals=[];
+for(const [name,source,filename] of [['jmake','docs/jmake-review.html','jmake-manual.html'],['jmake-ctest','packages/jmake-ctest/evidence/jmake/manual/index.html','jmake-ctest-manual.html']]){
+ await fs.copyFile(path.join(root,source),path.join(out,filename));
+ manuals.push({name,filename,sourceCommit:records.find(record=>record.name===name).commit,sha256:createHash('sha256').update(await fs.readFile(path.join(out,filename))).digest('hex')});
+}
+const manifest={format:1,createdAt:new Date().toISOString(),node:process.version,npm:command(root,'npm',['--version']),platform:process.platform,arch:process.arch,kernel:os.release(),artifacts:records,editor,manuals,
  notes:['本地候选发行；未创建远端或push','源bundle含各独立Git仓历史/ref；npm tarball为消费入口','硬件/私服E项以验收报告为准；新临时前缀安装不代表跨宿主兼容']};
 await fs.writeFile(path.join(out,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
 process.stdout.write(JSON.stringify({directory:out,manifest:path.join(out,'manifest.json'),packages:records.map(r=>({name:r.name,version:r.version,commit:r.commit,tarball:r.tarball}))},null,2)+'\n');

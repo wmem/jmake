@@ -95,3 +95,7 @@ examples/firmware-pipeline使用真实arm-none-eabi GCC生成Cortex-M4 ELF，公
 ## I024 · 2026-12-02 · 发行组合首次回归 · 示例链接修复
 
 五个npm包、五个独立Git bundle与JS模板VSIX已真实打包exit0，源提交/完整性/文件清单保存在初始preflight-manifest。新前缀/空npm cache四Git消费成功，DTC/程序/固件运行到实际ARM ELF时pyOCD正确拒绝：GNU ld默认PT_LOAD包含ELF文件头，起始物理地址0x08000000早于APP允许0x08004000。修复示例app.ld显式PHDRS，排除下载段前文件头；未放宽pyOCD范围校验。实际重链接readelf为非空LOAD0x08004000+0x484、空LOAD忽略，ELF和填好运行头的BIN离线check均exit0。初始失败日志/manifest完整保留，待新候选包完整重跑，不从手工续跑冒称发行门已过。
+
+## I025 · 2026-12-02 · 完整离线手册与独立版本 · 发行准备
+
+CTest docs-only1de6a2b恢复/适配完整27页usage与33个实际可读正文文件，产品src/assets/package/scripts相对冻结3f1ce46为空差分；完整HTML已入独立Git。Main真实Chromium打开Core48页/点击151内部链接、CTest33页/点击100链接，均零pageerror；首次child浏览夹具预期忽略了合法anchor字段，修正夹具并保留失败后全过。三工具本地main与v0.1.0-dev.1、CTest main/v0.1.0均本地集成，无远端。统一发行另附两个可打开HTML及JS VSIX，清单记录独立提交与校验，候选组固定后供最终Reviewer消费。

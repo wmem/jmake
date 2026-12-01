@@ -1,6 +1,6 @@
 # 从本地发行物恢复与验证
 
-发行在work内产生，远程仓库创建、push和公共npm发布不在本次授权内。release/manifest.json固定Core及四个独立包各自版本、Git提交、npm完整性、SHA-256与文件清单。每包同时交付npm tgz和独立Git bundle，配套JS模板编辑器另附VSIX；完整验收状态另见阶段报告，不能由“打包成功”推断设备通过。
+发行在work内产生，远程仓库创建、push和公共npm发布不在本次授权内。release/manifest.json固定Core及四个独立包各自版本、Git提交、npm完整性、SHA-256与文件清单。每包同时交付npm tgz和独立Git bundle，配套JS模板编辑器另附VSIX；jmake-manual.html和jmake-ctest-manual.html可直接离线打开；完整验收状态另见阶段报告，不能由“打包成功”推断设备通过。
 
 ## 消费已经取得的包
 

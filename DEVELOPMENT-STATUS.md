@@ -19,7 +19,7 @@
 | G4-FW | cli已交付 / packages/jmake-firmware | main c0f079b / tag v0.1.0-dev.1；黄金件/真实Boot C互通，作者12项 | 独立软件范围已通过，设备/其它生产版本E |
 | G4-TTY | cli已交付 / packages/jmake-console | main 3ea9b6e / tag v0.1.0-dev.1；作者PTY16+Git消费1 | 独立软件范围已通过；真实UART E |
 | G4-PY | Main / packages/jmake-pyocd | main55585a6；Python23+Node5，实际pyOCD0.46.1隔离Installer和offline check | 独立软件范围已通过；真实探针E |
-| G4-CTEST | /root/graph / packages/jmake-ctest feature/jmake | 产品3f1ce46冻结；独立17+223回归+真UML矩阵2=242/242，Reviewer3415855已合7bd23f6 | 软件范围放行，原C API/CTP/结果详细参考恢复中，仅改docs；实机MCU E |
+| G4-CTEST | /root/graph / packages/jmake-ctest feature/jmake | 产品3f1ce46冻结；独立17+223回归+真UML矩阵2=242/242，Reviewer3415855已合7bd23f6 | 软件范围放行，docs-only1de6a2b已交27页完整手册/已归档HTML，产品src/assets差分为空；实机MCU E |
 | G5-PERF | /root/cli / .worktrees/performance g5/performance | 真实cmlib fc509b7 core组件快照18库实现+24原测试，固定Cautest runtime | 完成主五轮+补五轮，60构建/24目标83Case；e977be3已合b2faf79，待完整发行独立审阅 |
 | G4/G5-REVIEW | /root/review / .worktrees/review g1/review | 既有P1/P2/P3/P4各批均已分类归档 | FW/PY/TTY及新接缝83/83已合069fb7c；CTest242已放行；现完整发行/性能/VSIX独立审阅 |
 | G5-EDITOR | /root/cli / .worktrees/editor g5/editor | 只读旧vs-xtpl，JS独立扩展不覆盖Lua | a991481已合主仓，9引擎/42字节对照/独立VSIX解包通过；最终独立审阅中，GUI E |

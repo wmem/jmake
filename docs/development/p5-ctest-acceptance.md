@@ -1,6 +1,6 @@
 # P5 CTest 本地软件验收
 
-2026-12-02，独立Reviewer3415855已合主仓7bd23f6。产品冻结于独立仓3f1ce463ba48cb9305edea1ff25717727381a9d9；后续完整参考手册与证据为文档批次，需以发行清单核对实际包提交。
+2026-12-02，独立Reviewer3415855已合主仓7bd23f6。产品冻结于独立仓3f1ce463ba48cb9305edea1ff25717727381a9d9；完整参考手册与证据为docs-only提交1de6a2b；相对3f1ce46的src/assets/package/scripts差分为空，需以发行清单核对实际包提交。27页使用手册和可打开HTML均已归档，edoc validate/outline/read/build各exit0，文档测试5/5。
 
 独立17个正式fixture、隔离clone完整npm test223项和同ref真UML矩阵2项，共242/242 PASS、0skip。build、公开类型、C runtime均exit0。17项为Reviewer设计，223+2为作者样本的独立重跑，不能混称242个独立设计。完整命令/状态/角色/资源见[CTest独立报告](ctest-review.md)，数据在evidence/g4-ctest-review。
 
