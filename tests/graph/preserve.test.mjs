@@ -1,4 +1,4 @@
-import {test,before} from 'node:test';
+import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {access,chmod,mkdir,mkdtemp,readFile,readdir,rm,stat,symlink,utimes,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
@@ -11,6 +11,7 @@ const repo=fileURLToPath(new URL('../../',import.meta.url));let preload;
 const exists=async p=>access(p).then(()=>true,()=>false);
 async function exec(argv,options={}) {return new Promise((resolve,reject)=>{const child=spawn(argv[0],argv.slice(1),{cwd:repo,stdio:['ignore','pipe','pipe'],...options});let stdout='',stderr='';child.stdout.on('data',c=>stdout+=c);child.stderr.on('data',c=>stderr+=c);child.once('error',reject);child.once('close',(code,signal)=>resolve({code,signal,stdout,stderr}));});}
 before(async()=>{preload=path.join(await mkdtemp(path.join(tmpdir(),'jmake-preserve-fault-')),'fault.so');const result=await exec(['cc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror',path.join(repo,'tests/graph/preserve-fault.c'),'-ldl','-o',preload]);assert.equal(result.code,0,result.stderr);});
+after(async()=>{if(preload)await rm(path.dirname(preload),{recursive:true,force:true});});
 async function waitFor(fn){for(let i=0;i<1000;i++){if(await fn())return;await delay(5);}throw Error('wait timed out');}
 function instance(p,key,outputs){return {key,name:key,profile:null,spec:{},config:{},paths:{projectDir:p,buildRoot:p+'/build'},dependencies:[],outputs,artifacts:{},metadata:{},resolved:true};}
 function plan(p,rule,shared=false){const instances=[instance(p,'package:',['build/a','build/b'])];if(shared)instances.push(instance(p,'shared:',['build/a','build/b']));instances.push(instance(p,'good:',['build/good']));return {projectDir:p,buildRoot:p+'/build',rules:[rule,{inputs:['source'],outputs:['build/good'],command:['cp','source','build/good']}],instances,outputs:instances.flatMap(i=>i.outputs)};}
@@ -71,4 +72,16 @@ test('legacy specs remain discard-on-failure and their pending records recover w
 
 test('ordinary failure restores old files even when the writer removed their parent directory',async t=>{
  const {p}=await fixture(t),outputs=['build/pkg/a','build/pkg/b'];const previous={projectDir:p,buildRoot:p+'/build',instances:[instance(p,'pkg:',outputs)],rules:[{outputs,command:['python3','-c','from pathlib import Path;Path("build/pkg/a").write_text("old-a");Path("build/pkg/b").write_text("old-b")'],preserveOnFailure:true}],outputs};assert.equal((await runGraph(await prepareGraph(previous),{jobs:2})).status,'success');const next={...previous,rules:[{outputs,command:['python3','-c','import shutil;shutil.rmtree("build/pkg");raise SystemExit(9)'],preserveOnFailure:true}]};assert.equal((await runGraph(await prepareGraph(next),{jobs:2})).status,'failed');assert.equal(await readFile(p+'/build/pkg/a','utf8'),'old-a');assert.equal(await readFile(p+'/build/pkg/b','utf8'),'old-b');
+});
+
+test('a retained historical file cannot release a real Ninja consumer after preservation failure',async t=>{
+ const {p,rule}=await fixture(t);const makePlan=rule=>{const value=plan(p,rule);value.rules.push({inputs:['build/a','build/b'],outputs:['build/consumer'],command:['sh','-ec','echo consumer >> consumed; cp build/a build/consumer']});value.instances.push(instance(p,'consumer:',['build/consumer']));value.outputs.push('build/consumer');return value;};assert.equal((await runGraph(await prepareGraph(makePlan(rule)),{jobs:2})).status,'success');const consumed=await readFile(p+'/consumed','utf8'),before=String((await stat(p+'/build/consumer',{bigint:true})).mtimeNs);await writeFile(p+'/mode','fail');const result=await runGraph(await prepareGraph(makePlan({...rule,always:true})),{jobs:2});assert.equal(result.status,'failed');assert.equal(await readFile(p+'/consumed','utf8'),consumed);assert.equal(String((await stat(p+'/build/consumer',{bigint:true})).mtimeNs),before);assert.equal(result.edges.find(edge=>edge.outputs.includes(p+'/build/consumer')).status,'blocked');assert.equal(result.instances['consumer:'].lifecycle,'blocked');
+});
+
+test('mixed old presence/absence restores exactly the prior output group',async t=>{
+ const {p,rule}=await fixture(t);await initial(p,rule);await rm(p+'/build/b');const old=await snapshot(p);await writeFile(p+'/mode','fail');assert.equal((await run(p,{...rule,always:true})).status,'failed');assert.deepEqual(await snapshot(p),old);await recoverGraph(p,'build');assert.deepEqual(await snapshot(p),old);
+});
+
+test('an old exported Ninja graph retries a restored future-mtime output without dirtying independent success',async t=>{
+ const {p,rule}=await fixture(t);await initial(p,rule);for(const name of ['a','b'])await utimes(p+'/build/'+name,2200000000,2200000000);const offline=await prepareGraph(plan(p,rule)),stable=String((await stat(p+'/build/good',{bigint:true})).mtimeNs);await writeFile(p+'/mode','fail');assert.equal((await run(p,{...rule,always:true})).status,'failed');await recoverGraph(p,'build');await writeFile(p+'/mode','ok');const before=(await readFile(p+'/attempts','utf8')).trim().split('\n').length;let result=await exec(['ninja','-C',p,'-f',offline.ninjaFile,'-j2']);assert.equal(result.code,0,result.stderr);assert.equal((await readFile(p+'/attempts','utf8')).trim().split('\n').length,before+1);result=await exec(['ninja','-C',p,'-f',offline.ninjaFile,'-j2']);assert.equal(result.code,0,result.stderr);assert.equal((await readFile(p+'/attempts','utf8')).trim().split('\n').length,before+1);assert.equal(String((await stat(p+'/build/good',{bigint:true})).mtimeNs),stable);
 });
