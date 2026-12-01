@@ -34,6 +34,21 @@ static char **readspec(const char *path) {
 }
 static int waitcode(int s) {return WIFEXITED(s)?WEXITSTATUS(s):WIFSIGNALED(s)?128+WTERMSIG(s):1;}
 static int regular(const char *p) { struct stat st; return !lstat(p,&st) && S_ISREG(st.st_mode); }
+/* GCC depfiles must at least contain a nonempty target and rule separator.
+ * Ninja performs its complete dependency parser before releasing consumers. */
+static int depfile_header(const char *path) {
+ FILE *f=fopen(path,"rb");if(!f) return 0;
+ int c,escaped=0,target=0,valid=0;
+ while((c=fgetc(f))!=EOF) {
+  if(escaped) {if(c!='\n'&&c!='\r') target=1;escaped=0;continue;}
+  if(c=='\\') {escaped=1;continue;}
+  if(c==':') {valid=target;break;}
+  if(c=='\n'||c=='\r'||c=='#') break;
+  if(c!=' '&&c!='\t') target=1;
+ }
+ if(ferror(f)) valid=0;
+ fclose(f);return valid;
+}
 static int safe_parent(const char *p) {
  char b[PATH_MAX]; if(strlen(p)>=sizeof b || p[0]!='/') return 0; strcpy(b,p);
  for(char *c=b+1;*c;c++) if(*c=='/') { *c=0; struct stat s;
@@ -63,7 +78,7 @@ static int edge(const char *state,const char *spec,const char *id) {
  int status; while(waitpid(child,&status,0)<0) if(errno!=EINTR) die("wait");
  int code=waitcode(status); if(code) return code;
  for(int i=0;i<n;i++) if(!safe_parent(outputs[i]) || !regular(outputs[i])) {fprintf(stderr,"missing regular output: %s\n",outputs[i]); return 65;}
- if(*depfile && (!safe_parent(depfile)||!regular(depfile))) {fprintf(stderr,"missing depfile: %s\n",depfile); return 65;}
+ if(*depfile && (!safe_parent(depfile)||!regular(depfile)||!depfile_header(depfile))) {fprintf(stderr,"missing or invalid GCC depfile: %s\n",depfile); return 65;}
  if(rename(pending,confirmed)) die("confirm");
  return 0;
 }

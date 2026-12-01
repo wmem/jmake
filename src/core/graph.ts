@@ -199,7 +199,8 @@ export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):P
    const pending=await exists(path.join(state,'pending',e.id));
    const confirmed=await exists(path.join(state,'confirmed',e.id));
    const good=confirmed&&!pending&&(await Promise.all(e.outputs.map(exists))).every(Boolean);
-   const result:EdgeResult={id:e.id,outputs:e.outputs,status:good?'success':pending?(cancelled?'unknown':'failed'):cancelled?'unknown':'blocked'};
+   const dependencyBlocked=e.dependencies.some(id=>byId.get(id)?.status!=='success');
+   const result:EdgeResult={id:e.id,outputs:e.outputs,status:pending?(cancelled?'unknown':'failed'):dependencyBlocked?(cancelled?'unknown':'blocked'):good?'success':cancelled?'unknown':'blocked'};
    if(pending&&!cancelled) result.error='Command failed or did not confirm every output';edges.push(result);byId.set(e.id,result);
   }
   const producer=new Map(graph.edges.flatMap(e=>e.outputs.map(p=>[p,e] as const)));

@@ -156,3 +156,13 @@ test('recovery interrupted partway through an output group converges on retry',a
  const child=spawn(process.execPath,['--input-type=module','-e',code,p],{stdio:'ignore'}),closed=new Promise(resolve=>child.on('close',resolve));
  for(let i=0;i<1000&&await has(outputs[0]);i++) await delay(1);assert.equal(await has(outputs[0]),false);assert(await has(marker));child.kill('SIGKILL');await closed;await recoverGraph(p,'build');assert.equal(await has(marker),false);assert.equal(await has(outputs.at(-1)),false);assert.equal(await time(path.join(p,'build/stable')),stable);
 });
+
+test('a historical confirmed consumer is blocked when its producer fails this request',async t=>{
+ const p=await fixture(t),producer={inputs:['source'],outputs:['build/a'],command:['sh','-ec','test ! -e fail; cp source build/a']},consumer={inputs:['build/a'],outputs:['build/end'],command:['cp','build/a','build/end']},instances=[instance(p,'end:',['build/end'])];
+ assert.equal((await run(p,[producer,consumer],instances)).status,'success');const old=await time(path.join(p,'build/end'));await writeFile(path.join(p,'fail'),'');await delay(10);await writeFile(path.join(p,'source'),'new value');const failed=await run(p,[producer,consumer],instances);assert.equal(failed.status,'failed');assert.equal(failed.edges.find(e=>e.outputs.includes(path.join(p,'build/end'))).status,'blocked');assert.equal(await time(path.join(p,'build/end')),old);assert.equal(failed.instances['end:'].files,'failed');
+});
+
+test('malformed declared depfile fails confirmation before releasing a consumer',async t=>{
+ const p=await fixture(t),rules=[{outputs:['build/a'],depfile:'build/a.d',command:['sh','-ec','cp source build/a; echo malformed > build/a.d']},{inputs:['build/a'],outputs:['build/end'],command:['cp','build/a','build/end']}];
+ const result=await run(p,rules,[instance(p,'end:',['build/end'])]);assert.equal(result.status,'failed');assert.equal(await has(path.join(p,'build/end')),false);assert.equal(result.edges[0].status,'failed');
+});
