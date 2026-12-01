@@ -51,6 +51,22 @@ Prettier 3.6.2 格式化完整跨标签程序，只恢复标签内部编辑。�
 | B JS 编辑 | 真实语言服务补全、语法诊断、跨标签/选区格式化及 DTC 字节对照通过；运行时数据类型及宿主 C/SV 语义不由此提供 |
 | C 安装件 | 可独立安装的 VSIX 已生成，真实独立解包资源和 provider 实现验证通过 |
 | D 兼容与来源 | 独立 ID/语言/默认后缀，工程 `.tpl` 显式关联，旧 Lua 文件与只读源未改；MIT/Apache 来源保留 |
-| E GUI | 当前无 `code` / `codium` / 桌面 Extension Host，GUI 安装、键盘触发、状态栏和主题颜色未测，不能签 GUI PASS |
+| E GUI | 已补真实便携 VS Code/Xvfb 的安装/Extension Host/API 验证；人工键盘触发、状态栏目视和主题颜色仍未测，不能泛签所有人工 GUI 行为 |
+
+## 补充：真实隔离 Extension Host
+
+本机现有运行库足够。已从 Microsoft 固定下载 VS Code 1.96.0（桌面提交 `138f619c86f1199955d53b4166bef66ef252935c`），从 Ubuntu 官方源下载 Xvfb `21.1.12-1ubuntu1.9`，仅解包到 `work/.cache/editor-host`；没有系统包安装。压缩包 SHA、URL、ldd 和本地路径在 `evidence/g5-editor/host-prepare.json`。通过新建 profile、扩展、workspace 与 XDG 目录运行私有 Xvfb，未连接或修改用户现有 VS Code/显示服务。
+
+在同一隔离扩展目录真实安装了旧 Lua `xdtc.vs-xtpl@0.1.0` 与已交付新 `jmake.vs-xtpl-js@0.1.0`。新 VSIX SHA 仍为 `84fb94c1795a50350a734ada1a99d5e4c363b88beb9a9929de917c7460425658`，产品代码与安装件没有改。真实 Electron 32.2.6 / Node 20.18.1 的 Extension Host（不是 headless Chromium 或 API stub）检查通过：
+
+- 工程 `**/tpl/*.tpl` 自动成为 `jmake-js-template`，打开文档自动激活已安装扩展；
+- `vscode.executeCompletionItemProvider` 实际返回上下文 `template`、标准库 `Math.max` 和局部 `item.address`；
+- `vscode.executeFormatDocumentProvider` 返回并实际应用编辑，原 literal 与显式 CRLF 文档保持一致；
+- `vscode.languages.getDiagnostics` 返回真实 JS 错误及原模板行，修复后清除；
+- 旧 `.xtpl` 仍为 `xtpl`，旧扩展自动激活，新扩展不污染旧文档诊断。
+
+`scripts/test-host.mjs` 调用桌面 Electron 并等待测试结束，核对当前 runId；`bin/code` 本身会派发后脱离，因此不把 CLI 退出 0 当作 Extension Host 成功。首轮 CRLF 断言暴露测试输入被 VS Code 既有 LF 文档自动归一；测试改为先调用真实 `TextEdit.setEndOfLine(CRLF)`，再断言输入实际为 CRLF、格式化后保持，没有放松产品字节要求。初始失败与最终成功都保留。最终 `evidence/g5-editor/host/result.json` 为 success，桌面进程与安装/枚举命令退出 0；完整 stdout/stderr 在 `host/commands.json`，环境/双包 SHA 在 `host/environment.json`。无桌面 session bus 产生的环境警告也保留，没有当作产品 API 失败或删掉。
+
+复跑：在扩展目录运行 `node scripts/prepare-host.mjs`、`node scripts/test-host.mjs`；工作树用 `JTPL_HOST_CACHE=/绝对路径/work/.cache/editor-host` 明确指定缓存。准备只接受固定 SHA，在本地解包，缺运行库则停止。人工键盘/颜色仍未目视检查，这一边界与已通过的真实软件 API 分开记录。
 
 本会话请求的模型为 `gpt-6.1-sol/high`；工具不暴露实际模型/Fast 参数，Fast 记为 unknown，没有改配置。Core API、root package 和四独立工具仓未改。

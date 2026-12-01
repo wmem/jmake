@@ -60,4 +60,8 @@ VS Code 1.96 或更新版本：在扩展面板选择 **Install from VSIX…**，
 
 `npm run package` 后可执行 `npm run test:package`：解包真实 VSIX 到全新临时目录，断开源码目录偶然解析，在独立进程验证随包 TypeScript 标准库、Prettier 和 providers 的实际实现。MIT 来源和修改见 [THIRD_PARTY.md](THIRD_PARTY.md)。
 
-当前环境没有 `code`/`codium` 或 VS Code 桌面，GUI 安装、真实编辑器键盘触发/状态栏/主题颜色属于未测 E 边界。已经验证真实语法引擎、语言服务、provider 实现及可安装文件，不据此声称桌面 GUI 已验收。宿主 C/SystemVerilog 语义、工程运行时数据类型推断和 Lua 功能属于各自语言/旧扩展，未被本 JS 集成接管。
+初版交付时 PATH 中没有 `code`/`codium`。后续已从官方来源在本仓 `.cache/editor-host` 准备 VS Code 1.96.0 便携版和只解包的 Xvfb，以隔离 `--user-data-dir` / `--extensions-dir` 安装原 VSIX，并通过真实 Extension Host 的自动激活、工程 `.tpl` 关联、补全命令、格式化文本编辑、CRLF 保留、诊断集合/源行与旧 Lua 扩展共存检查。实际宿主为 Node 20.18.1 / Electron 32.2.6；未装系统包、未改全局编辑器，已交付 VSIX 字节不变。
+
+开发者可运行 `node scripts/prepare-host.mjs` 和 `node scripts/test-host.mjs` 复跑；独立工作树需用 `JTPL_HOST_CACHE` 明确指定共享缓存根。准备脚本只下载/校验固定 SHA、解包并检查库，不会系统安装；缺少运行库时明确失败。`test-host` 使用真实 `vscode` 模块而非适配器，每次新建 profile/扩展目录，并核对本轮唯一 runId，不能复用历史报告。
+
+人工键盘触发、状态栏目视、主题颜色仍属于未测 E 边界；真实 Extension Host/API 的软件验证已有证据，不能把它扩称所有人工 GUI 行为通过。宿主 C/SystemVerilog 语义、工程运行时数据类型推断和 Lua 功能属于各自语言/旧扩展，未被本 JS 集成接管。
