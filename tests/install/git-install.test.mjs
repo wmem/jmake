@@ -79,7 +79,8 @@ test('Git CLI: explicit links, bare rejection, repeat/uninstall, tarball, build 
   await absent(cli);
   await absent(installed); // npm owns rollback; preparation never repairs prefix.
 
-  await install(spec, ['--install-links']);
+  const installedJSON = await install(spec, ['--install-links', '--json']);
+  assert.equal(JSON.parse(installedJSON.stdout).added, 1, 'npm install --json must remain one JSON value');
   assert.equal((await fs.lstat(installed)).isSymbolicLink(), false);
   assert.equal((await run(cli, ['--version'])).stdout.trim(), version);
   const project = path.join(scratch, 'hello project');

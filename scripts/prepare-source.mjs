@@ -29,7 +29,9 @@ for (const args of [
 ]) {
   const result = spawnSync(process.execPath, [process.env.npm_execpath, ...args], {
     cwd: root,
-    stdio: 'inherit',
+    // Keep npm pack/install --json stdout machine-readable.
+    // Preparation progress and compiler diagnostics belong on stderr.
+    stdio: ['inherit', 2, 2],
   });
   if (result.error) {
     console.error(`jmake: source preparation failed: ${result.error.message}`);

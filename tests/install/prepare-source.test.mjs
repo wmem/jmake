@@ -16,7 +16,7 @@ test('source preparation: global guard, local dependency install, failures, pack
   await fs.writeFile(path.join(scratch, 'src/cli.ts'), '');
   const log = path.join(scratch, 'calls.jsonl');
   const npm = path.join(scratch, 'npm.cjs');
-  await fs.writeFile(npm, `require('node:fs').appendFileSync(process.env.CALL_LOG, JSON.stringify({args:process.argv.slice(2),cwd:process.cwd()})+'\\n'); process.exit(process.argv[2]===process.env.FAIL_COMMAND?23:0);`);
+  await fs.writeFile(npm, `require('node:fs').appendFileSync(process.env.CALL_LOG, JSON.stringify({args:process.argv.slice(2),cwd:process.cwd()})+'\\n'); console.log(JSON.stringify({sourcePrepareFixture:true})); process.exit(process.argv[2]===process.env.FAIL_COMMAND?23:0);`);
   const run = extra => spawnSync(process.execPath, [path.join(scratch, 'scripts/prepare-source.mjs')], {
     encoding: 'utf8', env: {...process.env, npm_execpath: npm, npm_config_global: 'true', npm_config_install_links: 'true', CALL_LOG: log, ...extra},
   });
@@ -24,7 +24,10 @@ test('source preparation: global guard, local dependency install, failures, pack
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /--install-links/);
   await assert.rejects(fs.access(log));
-  assert.equal(run({}).status, 0);
+  const prepared = run({});
+  assert.equal(prepared.status, 0);
+  assert.equal(prepared.stdout, '', 'source preparation must not pollute npm JSON stdout');
+  assert.match(prepared.stderr, /sourcePrepareFixture/);
   const calls = (await fs.readFile(log, 'utf8')).trim().split('\n').map(JSON.parse);
   assert.equal(calls.length, 2);
   for (const call of calls) {
