@@ -1,0 +1,4 @@
+**/build/
+**/.jmake/
+**/.jmake-lock
+**/node_modules/
