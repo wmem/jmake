@@ -151,3 +151,7 @@ cmlib导出异步sources({modules=['core'],os?,cpu?,adapters=[],integrations=[]}
 ## MCU006 · 2026-12-02 · I023真实迁移出口差异 · 待用户选择
 
 原要求/行为：旧System Job执行--case且没有标准C Test Run Step，真实拒绝exit2，无测试动作。拟保留：现Jmake/CTest纯selection_error返回4，仍无测试动作；不暗改独立插件既有合同。理由：替换前端已存在I023与命令文档差异，保留统一错误类别无需项目私有fork。影响：检查确切2的脚本需认可4，非零拒绝与设备安全不变。任务书M4明确要求获得认可或回退，Main已发异步选择；未以用户沉默代批准，也不阻塞无关构建/测试。真实System Case结果/名字已按原行为修复，不将steps-only中间态签为保留结果。
+
+## MCU007 · 2026-12-02 · 旧App ELF安全封装缺陷 · 技术修复
+
+原Xmake和首次Jmake的App section均从08008000起，但GNU ld自动PT_LOAD把ELF文件头映射到08000000前缀，现行严格PyOCD按实际下载段拒绝；不放宽App允许分区。显式PHDRS只排除该前缀，原flash flags7、data/bss/heap/stack完整tuple保留，额外TCM段为空。Main同objects旧文本重链实证全部27个section字段和字节（含symbols/reloc/debug）、entry/ARMflags、RAW BIN逐字节相同；非作者另树独立重复通过。无MCU运行、存储边界、ABI或协议变化，不是新增产品范围。原27份DTC对照现在明确26份全文byte等同，App LDS仅剥离带标记PHDR封装后原section全文byte等同；不能继续声称27份原始文件全同。实现b11058d，Root73e1bd1接三工具命名导出。
