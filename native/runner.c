@@ -102,6 +102,18 @@ static int safe_parent(const char *p) {
   *c='/'; }
  return 1;
 }
+/* Validate the leaf as well as its parents before any producer can open it.
+ * Checking only after exec is too late for a redirected existing destination. */
+static int safe_destination(const char *p) {
+ struct stat st;if(!safe_parent(p))return 0;
+ if(lstat(p,&st))return errno==ENOENT;
+ return S_ISREG(st.st_mode);
+}
+static int safe_group(int n,char **outputs,const char *depfile) {
+ for(int i=0;i<n;i++)if(!safe_destination(outputs[i])) {fprintf(stderr,"unsafe output destination: %s\n",outputs[i]);return 0;}
+ if(*depfile&&!safe_destination(depfile)) {fprintf(stderr,"unsafe depfile destination: %s\n",depfile);return 0;}
+ return 1;
+}
 #define POLICY_SENTINEL "@jmake-edge-policy-v1"
 static int valid_id(const char *id) {return strlen(id)==24&&strspn(id,"0123456789abcdef")==24;}
 static int managed_path(const char *root,const char *state,const char *file) {
@@ -189,9 +201,9 @@ static int edge(const char *state,const char *spec,const char *id) {
  char **argv=v+k; if(!*argv || n<1) return 64;
  char root[PATH_MAX],backup[PATH_MAX];if(!state_root(state,root)||snprintf(backup,sizeof backup,"%s/backups/%s",state,id)>=(int)sizeof backup)return 64;
  for(int i=0;i<n;i++)if(!managed_path(root,state,outputs[i]))return 65;
+ if(*depfile&&!managed_path(root,state,depfile))return 65;
  if(prctl(PR_SET_CHILD_SUBREAPER,1))die("edge subreaper");
- for(int i=0;i<n;i++) if(!safe_parent(outputs[i])) {fprintf(stderr,"unsafe output parent: %s\n",outputs[i]); return 65;}
- if(*depfile&&!safe_parent(depfile)) {fprintf(stderr,"unsafe depfile parent: %s\n",depfile);return 65;}
+ if(!safe_parent(pending)||!safe_parent(confirmed)||!safe_parent(cancel))return 65;
  char backups[PATH_MAX];if(snprintf(backups,sizeof backups,"%s/backups",state)>=(int)sizeof backups||!safe_parent(backups))return 65;
  if(mkdir(backups,0700)&&errno!=EEXIST)die("backup directory");
  struct stat backup_stat;if(lstat(backups,&backup_stat)||!S_ISDIR(backup_stat.st_mode))return 65;
@@ -200,9 +212,14 @@ static int edge(const char *state,const char *spec,const char *id) {
  if(!safe_parent(backup)||!remove_tree(backup))die("remove stale backup");
  /* pending contains the exact old output group and survives every error. */
  if(link(spec,pending)) {perror("register pending (recover first)"); return 65;}
+ /* Every refused retry remains recoverable, including a late destination alias. */
  if(unlink(confirmed) && errno!=ENOENT) die("unconfirm");
+ if(!safe_group(n,outputs,depfile))return 65;
  if(preserve&&!backup_prepare(backup,id,n,outputs))die("prepare complete output backup");
  if(*depfile&&unlink(depfile)&&errno!=ENOENT) die("remove old depfile");
+ /* Backup/depfile preparation can yield to other processes. Recheck the whole
+  * group immediately before starting the external writer, without a cache. */
+ if(!safe_group(n,outputs,depfile))return 65;
  pid_t child=fork(); if(child<0) die("fork");
  if(!child) {prctl(PR_SET_PDEATHSIG,SIGKILL); if(getppid()==1) _exit(130);
   if(chdir(cwd)) die(cwd);
@@ -256,7 +273,8 @@ static int holder(const char *path,pid_t parent) {
 }
 int main(int argc,char **argv) {
  if(argc>=3&&!strcmp(argv[1],"--stamp")) {
-  for(int i=3;i<argc;i++) if(!regular(argv[i])) {fprintf(stderr,"missing instance output: %s\n",argv[i]);return 65;}
+  for(int i=3;i<argc;i++) if(!safe_parent(argv[i])||!regular(argv[i])) {fprintf(stderr,"missing instance output: %s\n",argv[i]);return 65;}
+  if(!safe_destination(argv[2])) {fprintf(stderr,"unsafe instance marker: %s\n",argv[2]);return 65;}
   int fd=open(argv[2],O_CREAT|O_WRONLY|O_TRUNC|O_NOFOLLOW,0600);if(fd<0) die("stamp");close(fd);return 0;
  }
  if(argc==6&&!strcmp(argv[1],"--restore")) return restore_edge(argv[2],argv[3],argv[4],argv[5]);
