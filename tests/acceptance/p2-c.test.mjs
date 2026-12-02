@@ -6,7 +6,7 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(fileURLToPath(new URL('../../',import.meta.url))),cli=path.join(root,'bin/jmake.mjs');
-const evidence=path.join(root,'evidence/g2-c'),scratch=path.join(evidence,'scratch');
+const evidence=path.resolve(process.env.JMAKE_C_EVIDENCE??path.join(root,'evidence/g2-c')),scratch=path.join(evidence,'scratch');
 await fs.mkdir(scratch,{recursive:true});
 async function write(dir,file,text) {const full=path.join(dir,file);await fs.mkdir(path.dirname(full),{recursive:true});await fs.writeFile(full,text);return full}
 async function fixture(name,source) {const dir=await fs.mkdtemp(path.join(scratch,name+'-'));await write(dir,'package.json','{"type":"module"}');await write(dir,'jmake.js',source);return dir}

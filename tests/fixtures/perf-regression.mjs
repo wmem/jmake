@@ -13,6 +13,8 @@ const evidence=path.join(root,'evidence/perf-p0-p1/regression-docs',phase);
 await fs.mkdir(evidence,{recursive:true});
 const env={...process.env,
  JMAKE_ROOT:root,
+ JMAKE_C_EVIDENCE:path.join(evidence,'c'),
+ JMAKE_LONG_EVIDENCE_DIR:path.join(evidence,'dtc-long-argv'),
  JMAKE_DTC_INPUT_CLI:path.join(root,'bin/jmake.mjs'),
  JMAKE_LONG_CLI:path.join(root,'bin/jmake.mjs'),
  JMAKE_OLD_XSPM:process.env.JMAKE_OLD_XSPM??'/home/mem/work/project/common/tools/xmake/xspm',

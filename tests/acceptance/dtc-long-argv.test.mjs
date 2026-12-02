@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 const repo=path.resolve(import.meta.dirname,'../..'),cli=process.env.JMAKE_LONG_CLI??path.join(repo,'bin/jmake.mjs');
-const evidence=path.join(repo,'evidence/ky3134-dtc-argv'),phase=process.env.DTC_LONG_EVIDENCE??'fixed';
+const evidence=path.resolve(process.env.JMAKE_LONG_EVIDENCE_DIR??path.join(repo,'evidence/ky3134-dtc-argv')),phase=process.env.DTC_LONG_EVIDENCE??'fixed';
 await fs.mkdir(path.join(evidence,'scratch'),{recursive:true});
 const run=(root,args)=>spawnSync(process.execPath,[cli,'-P',root,...args],{encoding:'utf8',maxBuffer:32*1024*1024});
 const ok=result=>assert.equal(result.status,0,result.stdout+'\n'+result.stderr);
