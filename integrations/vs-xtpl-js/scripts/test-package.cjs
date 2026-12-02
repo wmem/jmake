@@ -26,5 +26,6 @@ assert.equal(template.diagnose('{{x+}}').length,1);
 `);
  const result=spawnSync(process.execPath,[child,extension],{cwd:temporary,env:{...process.env,NODE_PATH:''},encoding:'utf8'});assert.equal(result.status,0,result.stdout+'\n'+result.stderr);
  const record={artifact:path.relative(repo,artifact),sha256:createHash('sha256').update(fs.readFileSync(artifact)).digest('hex'),bytes:fs.statSync(artifact).size,code:result.status,...JSON.parse(result.stdout)};
+ fs.mkdirSync(path.join(repo,'evidence/g5-editor'),{recursive:true});
  fs.writeFileSync(path.join(repo,'evidence/g5-editor/packed.json'),JSON.stringify(record,null,2)+'\n');console.log(JSON.stringify(record,null,2));
 }finally{fs.rmSync(temporary,{recursive:true,force:true})}

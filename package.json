@@ -21,10 +21,7 @@
     "docs",
     "examples",
     "README.md",
-    "DEVELOPMENT-STATUS.md",
-    "DECISION-LOG.md",
-    "KNOWN-LIMITATIONS.md",
-    "HANDOFF.md"
+    "docs/guide/limitations.md"
   ],
   "scripts": {
     "build": "tsc && cc -std=c11 -O2 -Wall -Wextra native/runner.c -o dist/jmake-runner",

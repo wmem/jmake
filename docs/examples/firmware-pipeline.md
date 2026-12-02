@@ -1,6 +1,8 @@
 # ARM → BIN → APP运行头 → 升级包
 
-需要arm-none-eabi-gcc/objcopy、Core及jmake-firmware。按实际取得的Git/tgz路径设置JMAKE_FIRMWARE_PACKAGE（仓库内默认相对packages路径）：
+源码在 Core 仓根的 `examples/firmware-pipeline/`；下面命令均从该源码目录执行。
+
+需要arm-none-eabi-gcc/objcopy、Core及jmake-firmware。按实际取得的Git/tgz路径设置JMAKE_FIRMWARE_PACKAGE（使用已取得包的绝对路径，避免依赖工作区布局）：
 
 ```sh
 jmake install

@@ -1,13 +1,13 @@
 # Jmake 任务导航
 
 当前仓库已完成正式发行验收；从实际 API、实现和对应单测判断现状。
-先读 [按任务路由](docs/agent/routes.md) 的一行，再读所指的当前页面。
+先读 [按任务路由](routes.md) 的一行，再读所指的当前页面。
 不要求通读产品合同、阶段历史或所有插件文档。
 
 - 用户安装或配置问题：README → docs/guide/ 对应教程。
 - Target、Rule、Hook、Command、结果：docs/reference/core.md。
 - C/GCC、Kbuild、SPM、DTC：docs/reference/ 同名页面。
-- 独立工具：进入 ../jmake-*/AGENTS.md；各自是独立 Git 仓库。
+- 独立工具：进入 ../jmake-*/docs/agent/maintenance.md；各自是独立 Git 仓库。
 - 行为争议：先核对 docs/spec/ 对应页，再查源码和准确测试。
 - 文档任务：读 /home/mem/.agent/edoc/ 的五份写作指南；使用新版预览。
 

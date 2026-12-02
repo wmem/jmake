@@ -1,6 +1,6 @@
 # 按任务只读需要的资料
 
-从根 `AGENTS.md` 到本页，再选择下面一行。先读当前参考页；只有行为边界不清时才展开规范。源码和测试路径都以**主仓根**为基准，插件路径带 `packages/`，进入独立仓后去掉此前缀。若任务已经明确属于某插件，从根 AGENTS 直接进入该包 AGENTS → routes，不必绕读本页。表中测试是定位线索，不要求每次全量执行。
+从根 README.md 到本页，再选择下面一行。先读当前参考页；只有行为边界不清时才展开规范。Core 源码和测试路径以本仓根为基准；插件的 `../jmake-*` 路径指向相邻独立仓，进入该仓后从其根目录查阅。若任务已经明确属于某插件，从根 README 的链接直接进入该包任务路线，不必绕读本页。表中测试是定位线索，不要求每次全量执行。
 
 | 任务 | 首读页面 | 精确实现/声明 | 精确测试 |
 | --- | --- | --- | --- |
@@ -10,10 +10,10 @@
 | JS 模块安装/隔离/Installer | [安装规范](../spec/install.md)、[依赖教程](../guide/dependencies.md) | `src/core/modules.ts`、`src/cli.ts` | `tests/acceptance/install-readiness.test.mjs`、`tests/acceptance/install-paths.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
 | SPM 源码清单/锁/Lua Hook | [SPM API](../reference/spm.md) | `src/modules/spm/index.ts`、`native/spm-bridge.lua` | `tests/acceptance/p3-spm.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
 | DTC 数据/模板/主动生成/Rule | [DTC API](../reference/dtc.md)，标签行为查[规范](../spec/dtc.md) | `src/modules/dtc/{types,index,data,data-worker,template,generator}.ts` | `tests/unit/dtc-data-template.test.mjs`、`tests/acceptance/p4.test.mjs`、`tests/acceptance/p4-review.test.mjs` |
-| Firmware 升级/差分/产品数据/协议 | `../jmake-firmware/AGENTS.md` → `docs/agent/routes.md` | 在独立仓按其路由定位；不要拿旧 x-firmware 签名代替当前 API | 同包路由指向协议、文件安全和 LZ4/bsdiff 测试 |
-| pyOCD 地址/探针/读回安全 | `../jmake-pyocd/AGENTS.md` → `docs/agent/routes.md` | 同包 JS API 与 Python worker | 同包离线 worker/JS 测试；实机 E 单列 |
-| Console Raw/PTY/退出恢复 | `../jmake-console/AGENTS.md` → `docs/agent/routes.md` | 同包前台 CLI 与终端 worker | 同包 PTY 字节/恢复测试；真人键盘 E 单列 |
-| CTest Native、BuildProvider/receipt、其他场景 | `../jmake-ctest/AGENTS.md` → `docs/agent/routes.md` | 同包 Jmake adapter、Native job、artifacts；以该路由为准 | 同包 Native/BuildProvider 精确测试；不要默认读 95 篇历史页 |
+| Firmware 升级/差分/产品数据/协议 | `../jmake-firmware/docs/agent/maintenance.md` → `docs/agent/routes.md` | 在独立仓按其路由定位；不要拿旧 x-firmware 签名代替当前 API | 同包路由指向协议、文件安全和 LZ4/bsdiff 测试 |
+| pyOCD 地址/探针/读回安全 | `../jmake-pyocd/docs/agent/maintenance.md` → `docs/agent/routes.md` | 同包 JS API 与 Python worker | 同包离线 worker/JS 测试；实机 E 单列 |
+| Console Raw/PTY/退出恢复 | `../jmake-console/docs/agent/maintenance.md` → `docs/agent/routes.md` | 同包前台 CLI 与终端 worker | 同包 PTY 字节/恢复测试；真人键盘 E 单列 |
+| CTest Native、BuildProvider/receipt、其他场景 | `../jmake-ctest/docs/agent/maintenance.md` → `docs/agent/routes.md` | 同包 Jmake adapter、Native job、artifacts；以该路由为准 | 同包 Native/BuildProvider 精确测试；不要默认读 95 篇历史页 |
 | 安装发行版/编辑器/分发验收 | [发行教程](../guide/release.md)、[编辑器](../guide/editor.md) | `scripts/`、`integrations/vs-xtpl-js/`；按实际子任务再查 | `tests/release/installed.test.mjs`、`tests/release/review.test.mjs`（可能写原证据，文档任务禁用） |
 | 文档/链接/示例/预览 | [文档整改说明](../quality/README.md) | `docs/edoc.config.js`、`docs/quality/`；各包 docs 配置 | `python3 docs/quality/check.py`，隔离读者任务和浏览器检查 |
 

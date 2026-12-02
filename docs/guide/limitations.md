@@ -17,6 +17,6 @@
 | 清理 | Core仅删除明确受管输出，Kbuild私有M与CTest业务cache可保留；测试目录用ctest clean范围管理。源码/安装树/锁/未知文件不随普通clean删除。 |
 | 性能 | 真实cmlib core组件已多轮对照；Jmake no-op/单源中位比Xmake约慢47.8/18.1ms。测量冻结Core ba50171，完整固件/其它工程/设备不由该组件数据代表。 |
 
-兼容调整I023：旧Cautest纯空Case选择实际退出2；新插件在零Case、只有selection_error且无基础设施/清理故障时退出4，与空Job一致，真正ERROR仍2。用户最新授权允许建议/记录后推进，原/新/理由/影响与旧实际对照完整保留在 DECISION-LOG.md。
+兼容调整I023：旧Cautest纯空Case选择实际退出2；新插件在零Case、只有selection_error且无基础设施/清理故障时退出4，与空Job一致，真正ERROR仍2。用户最新授权允许建议/记录后推进，原/新/理由/影响与旧实际对照完整保留在 旧 Git 历史中的 DECISION-LOG.md；当前合同以 docs/spec/ctest.md 与插件 docs/usage/commands.md 为准。
 
 本次没有远程push、真实设备动作、宿主insmod或系统级包安装。真实VSCode与Xvfb只下载/解包到work/.cache的隔离环境；Linux/BusyBox和旧工具仅从只读来源复制到隔离副本。

@@ -6,7 +6,7 @@
 
 VS Code 1.96 或更新版本：在扩展面板选择 **Install from VSIX…**，打开 `artifacts/vs-xtpl-js-0.1.0.vsix`。也可在有 VS Code 的环境执行 `code --install-extension artifacts/vs-xtpl-js-0.1.0.vsix`。本交付未发布 Marketplace，没有安装系统组件。
 
-从本目录构建：`npm ci`、`npm test`、`npm run package`。运行时的 TypeScript 和 Prettier 随 VSIX 打包，不要求用户安装 JS Language Server、Node CLI 格式化器或 Jmake 扩展依赖。本项目是编辑器集成，不是第五个 Jmake Git 工具插件；不放进 `install.modules`。
+以下构建和安装命令从 Core 仓根的 `integrations/vs-xtpl-js/` 执行；其中 `artifacts/` 也相对此目录。构建命令：`npm ci`、`npm test`、`npm run package`。运行时的 TypeScript 和 Prettier 随 VSIX 打包，不要求用户安装 JS Language Server、Node CLI 格式化器或 Jmake 扩展依赖。本项目是编辑器集成，不是第五个 Jmake Git 工具插件；不放进 `install.modules`。
 
 ## 现有 .tpl 工程
 
@@ -58,7 +58,7 @@ VS Code 1.96 或更新版本：在扩展面板选择 **Install from VSIX…**，
 
 `npm test` 使用真实 TextMate/Oniguruma 和固定 VS Code 1.96 JavaScript grammar、真实 TS/Prettier。provider 注册、项目 settings 的语言绑定、诊断开关、取消/版本检查通过小型 VS Code API 适配器验证；它不是桌面 Extension Host 的替代证明。渲染测试解包本仓已固定的 Core npm artifact，用真实 DTC 对比 21 份 JS 样本在两种 escape 模式下格式化前后的完整字节，再运行真实 generator 验证现有 `.tpl` 与 wrapper 替换，并检验幂等性和不执行模板。
 
-`npm run package` 后可执行 `npm run test:package`：解包真实 VSIX 到全新临时目录，断开源码目录偶然解析，在独立进程验证随包 TypeScript 标准库、Prettier 和 providers 的实际实现。MIT 来源和修改见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+`npm run package` 后可执行 `npm run test:package`：解包真实 VSIX 到全新临时目录，断开源码目录偶然解析，在独立进程验证随包 TypeScript 标准库、Prettier 和 providers 的实际实现。MIT 来源和修改见 [THIRD_PARTY.md](third-party.md)。
 
 初版交付时 PATH 中没有 `code`/`codium`。后续已从官方来源在本仓 `.cache/editor-host` 准备 VS Code 1.96.0 便携版和只解包的 Xvfb，以隔离 `--user-data-dir` / `--extensions-dir` 安装原 VSIX，并通过真实 Extension Host 的自动激活、工程 `.tpl` 关联、补全命令、格式化文本编辑、CRLF 保留、诊断集合/源行与旧 Lua 扩展共存检查。实际宿主为 Node 20.18.1 / Electron 32.2.6；未装系统包、未改全局编辑器，已交付 VSIX 字节不变。
 
