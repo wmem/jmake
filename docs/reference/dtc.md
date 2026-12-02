@@ -18,6 +18,8 @@
 | evaluateDetailed(...) | {tree, files}，包括实际 import/include 文件 |
 | query(config, dottedPath, options) | 字段值；`.`/`root` 读取整树 |
 | compile(source, options) / render(source, context, options) | 四标签 JS 模板；直接render默认escape=true |
+| prepareGeneration(config, options) | 完整生成准备结果：inputs、outputs、files（path/content）、matches、tree；不写生成物 |
+| prepareDTC(config, options) | {generation, rules}，一次准备同时提供数据树与对应规则；不写生成物 |
 | dtcRules(config, options) | 通用Rule数组，数据/模板/可选wrapper/运行实现均为真实输入 |
 | dtcTarget(config 或 ctx工厂) | 方便的TargetSpec，支持按实例选择不同配置 |
 
@@ -27,9 +29,11 @@
 
 `DTCConfig` 必填 `data: string`；可选 `tpl: TemplateTask[]`、`inputs: string[]`、`debugDataOut`、`debugMatchOut`、`metadata: boolean`、`escape: boolean`。`TemplateTask` 必填 `files: string[]`、`out: string`，可选 `escape: boolean`、`input_template: string`。路径按 options.projectDir 或工程根解释。
 
-`DataOptions` 提供 `projectDir?`、`signal?`、`metadata?`、`escape?`。`evaluate/evaluateDetailed/query` 接受 `DTCConfig | string`（字符串为数据入口）；query 第二参数是 dottedPath。`compile(source, {escape?,filename?,nodePath?})` 返回渲染函数，`render(source, context?, options?)` 直接返回文本。`dtcRules(config, options?)` 返回 `Promise<Rule[]>`；`dtcTarget(config | async ctx => config)` 返回 `TargetSpec`。这些是接口说明，完整数据/模板文件与执行命令在教程中，不把孤立签名当成可运行配置。
+`DataOptions` 提供 `projectDir?`、`signal?`、`metadata?`、`escape?`。`evaluate/evaluateDetailed/query` 接受 `DTCConfig | string`（字符串为数据入口）；query 第二参数是 dottedPath。`compile(source, {escape?,filename?,nodePath?})` 返回渲染函数，`render(source, context?, options?)` 直接返回文本。`prepareGeneration(config, options?)` 返回 `Promise<Generation>`；`prepareDTC(config, options?)` 返回 `Promise<PreparedDTC>`，其中 `PreparedDTC` 为 `{generation: Generation; rules: Rule[]}`。`Generation` 含 `inputs: string[]`、`outputs: string[]`、`files: {path: string; content: string}[]`、`matches` 和 `tree`。`dtcRules(config, options?)` 返回 `Promise<Rule[]>`；`dtcTarget(config | async ctx => config)` 返回 `TargetSpec`。这些是接口说明，完整数据/模板文件与执行命令在教程中，不把孤立签名当成可运行配置。
 
 ## 求值和输出边界
+
+需要同时读取数据字段和创建规则时，可显式调用一次 `prepareDTC`，从 `generation.tree` 读取字段并使用同次准备的 `rules`，避免先 evaluate 再 dtcRules 的重复求值。该函数不接受外部旧 tree，也不跨调用缓存；旧 evaluate、prepareGeneration 和 dtcRules 仍各自重新求值。实际规则执行时仍新建 Worker，并重新检查动态依赖及生成错误。
 
 每个请求新建 Worker，避免 ESM 传递缓存或全局API跨请求污染。同步 require(esm) 支撑嵌套 include，按真实发起脚本解释相对路径；执行链带 top-level await 时明确失败。最终数据中的函数、特殊实例、循环、undefined 等给出字段路径，不通过 JSON 静默丢弃。
 
