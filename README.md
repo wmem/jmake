@@ -1,13 +1,13 @@
 # Jmake Core
 
-Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.2.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
+Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.3.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
 
 ## 安装并使用
 
 npm 包包含原生 runner，已验证的环境为 Linux x86_64（glibc）和 Node.js 24。
 
 ```sh
-npm install --global @wmem/jmake@0.2.0
+npm install --global @wmem/jmake@0.3.0
 jmake --version
 ```
 
