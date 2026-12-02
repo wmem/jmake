@@ -30,11 +30,22 @@ export const install = {
 
 ## 锁与本地状态
 
-成功锁位于 `.jmake/spm/lock.json`，本地安装状态位于 `.jmake/spm/state.json`，两者使用 `version: 1`、`packages` 映射。锁应纳入版本管理；本地状态由工具重新生成。
+成功锁位于工程根目录的 `spm-lock.json`，本地安装状态位于 `.jmake/spm/state.json`，两者使用 `version: 1`、`packages` 映射。将 `spm-lock.json` 提交到 Git；`.jmake/` 可以整体加入 `.gitignore`，本地状态由工具重新生成。
 
 普通安装恢复锁定提交，不随远端 ref 移动。修改依赖声明或请求升级后，使用 `jmake install --update` 重新解析 ref。只有本次全部源码和必要初始化成功后才发布新锁；失败保留此前成功锁。本地已有锁定 Git 对象时，可以离线恢复。
 
 状态记录受管目录及对应提交的初始化结果。子包初始化成功、父包失败时，下次安装可跳过已成功的子包。删除后重新克隆的工作区会重新初始化，不能仅靠复制旧状态宣称准备完成。
+
+### 从旧锁路径迁移
+
+工具只读写根目录的 `spm-lock.json`，不读取或自动迁移 `.jmake/spm/lock.json`。已有工程应在再次安装前移动旧锁，保留原先固定的提交。迁移前确认目标文件不存在；如果两处已有锁，先核对并保留团队采用的版本，不直接覆盖：
+
+```sh
+mv .jmake/spm/lock.json spm-lock.json
+git add spm-lock.json
+```
+
+没有根锁时按首次安装解析配置中的 ref，可能取得已经移动的分支或 tag；`--update` 与安装失败时保留成功锁的规则不变。源码依赖的安装路径不能占用 `spm-lock.json` 或其子路径。
 
 ## 包的 JS 初始化
 

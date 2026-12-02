@@ -34,4 +34,4 @@ npm 为项目准备可以导入的 JS 包；只有工程的 `install` 对象与�
 - **正常 build/Task** 只用已准备模块。发现缺件、不一致、安装失败，指明工程、包和 install 修复入口。存在锁不等于安装完整。
 - **Git/npm 生命周期脚本** 可在安装时运行受信任的 prepare 等代码。记录来源、版本、实际 npm 命令与异常阶段，保护凭据。正式受控 registry/Git prepare 回归见[P3独立审阅](../development/p3-review.md)；私服真实鉴权仍为 E。
 
-源码 checkout 使用 `.jmake/spm/lock.json`；本地安装状态为 `.jmake/spm/state.json`，见[spm 规范](spm.md)。
+源码 checkout 使用 `spm-lock.json`；本地安装状态为 `.jmake/spm/state.json`，见[spm 规范](spm.md)。

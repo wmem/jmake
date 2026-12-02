@@ -96,7 +96,7 @@ export const install = {
 export default function () {}
 ```
 
-执行 `jmake install`，应生成 `deps/hal/include/version.h`、根 `.jmake/spm/lock.json` 和准备状态。用 `git -C deps/hal rev-parse HEAD` 核对它处于实际提交。后续普通 install 恢复锁定提交；只有显式 `jmake install --update` 才请求更新。此示例用环境变量传递本地来源，每个新终端需重新设置；实际工程应固定团队可用的来源并评审锁变化。
+执行 `jmake install`，应生成 `deps/hal/include/version.h`、根 `spm-lock.json` 和准备状态。用 `git -C deps/hal rev-parse HEAD` 核对它处于实际提交。后续普通 install 恢复锁定提交；只有显式 `jmake install --update` 才请求更新。此示例用环境变量传递本地来源，每个新终端需重新设置；实际工程应固定团队可用的来源并评审锁变化。
 
 源包通过自身 Jmake 配置的 `install.spm` 声明递归依赖和可选 JS `init` 函数；初始化先子包、后父包，安装过程不调用 Xmake。脏工作区或清单/锁不匹配应先调查，不能把删除锁或强制清理当作常规恢复步骤。精确配置和维护操作见 [spm API](../reference/spm.md)，保护行为见 [spm 规范](../spec/spm.md)。
 
@@ -105,7 +105,7 @@ export default function () {}
 | 对象 | 应保留的输入 | 成功信号 |
 | --- | --- | --- |
 | 工具模块 | install.modules、`.jmake/modules/package-lock.json`；本地来源文件也必须取得 | 从本工程私有安装树加载成功，父目录同名包不能代替缺件 |
-| Git 源码 | install.spm、`.jmake/spm/lock.json` 及可访问的来源 | 工作区处于锁定提交，必要初始化完成 |
+| Git 源码 | install.spm、`spm-lock.json` 及可访问的来源 | 工作区处于锁定提交，必要初始化完成 |
 | 机器准备状态 | 由 install 再生成，不把 node_modules 当作跨机器凭据 | 本轮 install 正常退出，不能只凭复制过来的锁声明已就绪 |
 
 安装失败先看是 npm、Installer、源包初始化还是 install.after；修复首因后重试。`jmake clean` 管构建产物，不删除依赖工作区。下一页把内置 [DTC 生成文件接入编译](tools.md)，无需安装外部模板工具。

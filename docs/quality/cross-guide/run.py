@@ -95,7 +95,7 @@ env['DOCS_HAL_ORIGIN']=str(origin)
 source=area/'source-deps';source.mkdir();save(source/'jmake.js',js('dependencies.md',2))
 run(['jmake','install'],'spm-install',source)
 assert (source/'deps/hal/include/version.h').read_text()=='#define HAL_VERSION 1\n'
-assert (source/'.jmake/spm/lock.json').exists()
+assert (source/'spm-lock.json').exists()
 assert run(['git','rev-parse','HEAD'],'spm-clone-head',source/'deps/hal').strip()==run(['git','rev-parse','HEAD'],'spm-origin-head',origin).strip()
 # Root Guide complete CTest config, no changes to source/receipt rules.
 ctest=area/'ctest';(ctest/'tools').mkdir(parents=True);shutil.copyfile(release/'jmake-ctest-0.1.0.tgz',ctest/'tools/jmake-ctest-0.1.0.tgz')

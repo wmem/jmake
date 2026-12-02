@@ -62,7 +62,7 @@ test('Core archive installs independently and builds its installed Hello example
   await fs.writeFile(path.join(consumer, 'jmake.js'), `export const install={spm:{dependencies:{sample:{git:${JSON.stringify(origin)},ref:'main'}}}};`);
   assert.equal(JSON.parse(run(cli, ['-P', consumer, 'install', '--json'], scratch)).status, 'success');
   assert.equal(await fs.readFile(path.join(consumer, 'deps/sample/generated'), 'utf8'), 'prepared');
-  await fs.access(path.join(consumer, '.jmake/spm/lock.json'));
+  await fs.access(path.join(consumer, 'spm-lock.json'));
   await fs.access(path.join(consumer, '.jmake/spm/state.json'));
   await assert.rejects(fs.access(path.join(prefix, 'lib/node_modules/@wmem/jmake/native/spm-bridge.lua')));
   assert.equal(JSON.parse(run(cli, ['-P', consumer, 'install', '--json'], scratch)).status, 'success');

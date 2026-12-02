@@ -16,7 +16,7 @@ async function fixture(t,name){
  const put=async(rel,value)=>{await mkdir(path.dirname(path.join(root,rel)),{recursive:true});await writeFile(path.join(root,rel),value);await mkdir(path.dirname(path.join(dir,'fixture',rel)),{recursive:true});await writeFile(path.join(dir,'fixture',rel),value);changes.push({afterCommand:commands.length,path:rel,value})};
  const start=(args,options={})=>{const argv=options.program?[options.program,...args]:[process.execPath,cli,...args],record={argv,cwd:options.cwd??root,env:options.env??{},start:new Date().toISOString()};commands.push(record);const child=spawn(argv[0],argv.slice(1),{cwd:record.cwd,env:{...process.env,NO_COLOR:'1',...options.env},detached:true,stdio:['ignore','pipe','pipe']});record.pid=child.pid;let stdout='',stderr='';child.stdout.on('data',b=>stdout+=b);child.stderr.on('data',b=>stderr+=b);const done=new Promise((resolve,reject)=>{const timer=setTimeout(()=>{record.timedOut=true;try{process.kill(-child.pid,'SIGKILL')}catch{}},options.timeout??30000);child.once('error',reject);child.once('close',(code,signal)=>{clearTimeout(timer);Object.assign(record,{code,signal,stdout,stderr,end:new Date().toISOString()});resolve(record)})});return {child,done}};
  const run=(args,options)=>start(args,options).done;
- t.after(async()=>{const state=[];async function walk(dir,prefix=''){for(const name of await readdir(dir)){if(name==='.git')continue;const rel=path.join(prefix,name),s=await lstat(path.join(dir,name),{bigint:true});state.push({path:rel,mtimeNs:String(s.mtimeNs),size:String(s.size),kind:s.isDirectory()?'directory':s.isSymbolicLink()?'symlink':'file'});if(s.isDirectory())await walk(path.join(dir,name),rel)}}await walk(root);await writeFile(path.join(dir,'result.json'),JSON.stringify({root,commands,changes,state},null,2));for(const rel of ['.jmake/spm/lock.json','.jmake/spm/state.json','.jmake/modules/package-lock.json','.jmake/modules/ready.json','events'])if(existsSync(path.join(root,rel))){const target=path.join(dir,'final',rel);await mkdir(path.dirname(target),{recursive:true});await writeFile(target,await readFile(path.join(root,rel)))}});
+ t.after(async()=>{const state=[];async function walk(dir,prefix=''){for(const name of await readdir(dir)){if(name==='.git')continue;const rel=path.join(prefix,name),s=await lstat(path.join(dir,name),{bigint:true});state.push({path:rel,mtimeNs:String(s.mtimeNs),size:String(s.size),kind:s.isDirectory()?'directory':s.isSymbolicLink()?'symlink':'file'});if(s.isDirectory())await walk(path.join(dir,name),rel)}}await walk(root);await writeFile(path.join(dir,'result.json'),JSON.stringify({root,commands,changes,state},null,2));for(const rel of ['spm-lock.json','.jmake/spm/state.json','.jmake/modules/package-lock.json','.jmake/modules/ready.json','events'])if(existsSync(path.join(root,rel))){const target=path.join(dir,'final',rel);await mkdir(path.dirname(target),{recursive:true});await writeFile(target,await readFile(path.join(root,rel)))}});
  return {root,put,start,run,exists:rel=>existsSync(path.join(root,rel)),text:rel=>readFile(path.join(root,rel),'utf8'),git:async(rel,...args)=>{const result=await run(['-C',path.join(root,rel),...args],{program:'git'});ok(result);return result.stdout.trim()}};
 }
 const ok=r=>assert.equal(r.code,0,r.argv.join(' ')+'\n'+r.stdout+'\n'+r.stderr);
@@ -30,7 +30,7 @@ test('P3 review current root dependency classification overrides historical dev 
  const f=await fixture(t,'dev-to-normal');const origin=await source(f,'origin',{source:'one'});
  await spmConfig(f,{devDependencies:{sample:origin+'#main'}});ok(await f.run(['install']));
  await spmConfig(f,{dependencies:{sample:origin+'#main'}});ok(await maintain(f,{update:true,noDev:true}));
- const lock=JSON.parse(await f.text('.jmake/spm/lock.json'));assert.equal(lock.packages['deps/sample'].dev,undefined,'current normal dependency must not retain historical dev classification');
+ const lock=JSON.parse(await f.text('spm-lock.json'));assert.equal(lock.packages['deps/sample'].dev,undefined,'current normal dependency must not retain historical dev classification');
  ok(await maintain(f,{action:'clean',noDev:true}));assert.equal(f.exists('deps/sample'),false,'noDev must not protect a current ordinary dependency');
 });
 
@@ -49,7 +49,7 @@ test('P3 review selected updates preserve unselected Git commits and remote-ref 
  await spmConfig(f,{dependencies:{a:a+'#main',b:b+'#main'}});ok(await f.run(['install']));const oldB=await f.git('deps/b','rev-parse','HEAD');
  await f.put('a/source','a2');const newA=await commit(f,'a','a2');await f.put('b/source','b2');await commit(f,'b','b2');
  ok(await maintain(f,{update:true,selector:'a'}));assert.equal(await f.git('deps/a','rev-parse','HEAD'),newA);assert.equal(await f.git('deps/b','rev-parse','HEAD'),oldB);
- await f.git('a','checkout','-b','replacement');await f.git('a','branch','-D','main');const lock=await f.text('.jmake/spm/lock.json');bad(await maintain(f,{update:true,selector:'a'}));assert.equal(await f.text('.jmake/spm/lock.json'),lock);
+ await f.git('a','checkout','-b','replacement');await f.git('a','branch','-D','main');const lock=await f.text('spm-lock.json');bad(await maintain(f,{update:true,selector:'a'}));assert.equal(await f.text('spm-lock.json'),lock);
  await rename(path.join(f.root,'b'),path.join(f.root,'b-offline'));ok(await f.run(['install']));assert.equal(await f.git('deps/b','rev-parse','HEAD'),oldB);
 });
 
@@ -124,15 +124,15 @@ test('P3 review JS child-first initialization, failure-safe lock and read-only s
  const f=await fixture(t,'js-initialization');const hook=name=>`async ctx=>{if(!ctx.name||!ctx.source||!ctx.ref||!ctx.commit||!ctx.paths.projectDir||!ctx.paths.packageDir||!ctx.signal||!ctx.exec)throw Error('missing ctx field');if(process.cwd()!==ctx.paths.packageDir)throw Error('wrong cwd');if('${name}'==='parent'&&existsSync(ctx.paths.projectDir+'/fail-parent'))throw Error('PARENT_FAULT');appendFileSync(ctx.paths.projectDir+'/events','${name}\\n');}`;
  const child=await source(f,'child',{'source':'child','jmake.js':`import {appendFileSync,existsSync} from 'node:fs';export const install={spm:{init:${hook('child')}}};export default()=>{throw Error('不得执行子仓default')};`});
  const parent=await source(f,'parent',{'jmake.js':`import {appendFileSync,existsSync} from 'node:fs';export const install={spm:{dependencies:{child:${JSON.stringify(child+'#main')}},init:${hook('parent')}}};`});
- const config={version:1,dependencies:{parent:parent+'#main'}};await spmConfig(f,config);await f.put('fail-parent','');let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/PARENT_FAULT/);assert.equal(f.exists('.jmake/spm/lock.json'),false);assert.equal(await f.text('events'),'child\n');
- await rm(path.join(f.root,'fail-parent'));ok(await f.run(['install']));assert.equal(await f.text('events'),'child\nparent\n');const lock=JSON.parse(await f.text('.jmake/spm/lock.json'));assert.equal(lock.version,1);assert.ok(lock.packages['deps/parent/deps/child']);
- const before=await f.text('.jmake/spm/lock.json');ok(await maintain(f,{action:'status'}));assert.equal(await f.text('.jmake/spm/lock.json'),before);
+ const config={version:1,dependencies:{parent:parent+'#main'}};await spmConfig(f,config);await f.put('fail-parent','');let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/PARENT_FAULT/);assert.equal(f.exists('spm-lock.json'),false);assert.equal(await f.text('events'),'child\n');
+ await rm(path.join(f.root,'fail-parent'));ok(await f.run(['install']));assert.equal(await f.text('events'),'child\nparent\n');const lock=JSON.parse(await f.text('spm-lock.json'));assert.equal(lock.version,1);assert.ok(lock.packages['deps/parent/deps/child']);
+ const before=await f.text('spm-lock.json');ok(await maintain(f,{action:'status'}));assert.equal(await f.text('spm-lock.json'),before);
 });
 
 test('P3 review source maintenance clean prune reinit and local-work protection',async t=>{
  const f=await fixture(t,'maintenance-matrix');const hook=name=>`import {appendFileSync} from 'node:fs';export const install={spm:{init:ctx=>appendFileSync(ctx.paths.projectDir+'/events','${name}\\n')}};`;
  const a=await source(f,'source-a',{'source':'a','jmake.js':hook('a')}),b=await source(f,'source-b',{'source':'b'}),child=await source(f,'source-child',{'source':'child'}),dev=await source(f,'source-dev',{'source':'dev','jmake.js':`export const install={spm:{dependencies:{child:${JSON.stringify(child+'#main')}}}};`});
- let config={branch:'work',dependencies:{a:a+'#main',b:b+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);ok(await f.run(['install']));let initial=JSON.parse(await f.text('.jmake/spm/lock.json'));assert.equal(initial.packages['deps/dev/deps/child'].dev,true);
+ let config={branch:'work',dependencies:{a:a+'#main',b:b+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);ok(await f.run(['install']));let initial=JSON.parse(await f.text('spm-lock.json'));assert.equal(initial.packages['deps/dev/deps/child'].dev,true);
  await f.put('events','');ok(await maintain(f,{action:'reinit',selector:'a'}));assert.equal(await f.text('events'),'a\n');
  await f.put('deps/a/source','dirty');bad(await maintain(f,{update:true,selector:'a'}));assert.equal(await f.text('deps/a/source'),'dirty');
  await commit(f,'deps/a','local');const local=await f.git('deps/a','rev-parse','HEAD');bad(await maintain(f,{update:true,selector:'a',force:true}));assert.equal(await f.git('deps/a','rev-parse','HEAD'),local);
@@ -141,7 +141,7 @@ test('P3 review source maintenance clean prune reinit and local-work protection'
  await f.put('deps/b/source','dirty');bad(await maintain(f,{action:'clean'}));assert.equal(f.exists('deps/a'),true);await f.git('deps/b','reset','--hard',initial.packages['deps/b'].commit);
  const devHead=await f.git('deps/dev/deps/child','rev-parse','HEAD');await f.put('source-child/source','child-new');await commit(f,'source-child','child-new');ok(await maintain(f,{update:true,noDev:true}));assert.equal(await f.git('deps/dev/deps/child','rev-parse','HEAD'),devHead);
  config={branch:'work',dependencies:{a:a+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);ok(await maintain(f,{action:'prune',noDev:true}));assert.equal(f.exists('deps/b'),false);assert.equal(f.exists('deps/dev/deps/child'),true);
- const lock=await f.text('.jmake/spm/lock.json');ok(await maintain(f,{action:'clean',selector:'a'}));assert.equal(f.exists('deps/a'),false);assert.equal(await f.text('.jmake/spm/lock.json'),lock);
+ const lock=await f.text('spm-lock.json');ok(await maintain(f,{action:'clean',selector:'a'}));assert.equal(f.exists('deps/a'),false);assert.equal(await f.text('spm-lock.json'),lock);
 });
 
 test('P3 review Installer conflicts and unknown keys fail before any handler',async t=>{
@@ -169,7 +169,7 @@ test('P3 review cancelling Git package preparation leaves no writer after the CL
 
 test('P3 review recursive cycles, development overlap and redirected install paths fail safely',async t=>{
  const f=await fixture(t,'recursive-path-rejection');const origin=await source(f,'origin',{'source':'keep'});await f.put('origin/jmake.js',`export const install={spm:{dependencies:{again:${JSON.stringify(origin+'#main')}}}};`);await commit(f,'origin','cycle');
- await spmConfig(f,{dependencies:{root:origin+'#main'}});let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/环|cycle/);assert.equal(f.exists('.jmake/spm/lock.json'),false);
+ await spmConfig(f,{dependencies:{root:origin+'#main'}});let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/环|cycle/);assert.equal(f.exists('spm-lock.json'),false);
  await spmConfig(f,{dependencies:{normal:{git:origin,ref:'main',path:'deps/shared'}},devDependencies:{dev:{git:origin,ref:'main',path:'deps/shared/child'}}});r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/重叠|overlap/);
  await rm(path.join(f.root,'deps'),{recursive:true,force:true});await f.put('outside/keep','unchanged');await symlink(path.join(f.root,'outside'),path.join(f.root,'deps'));await spmConfig(f,{dependencies:{sample:origin+'#main'}});r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/重定向|Symbolic/);assert.equal(await f.text('outside/keep'),'unchanged');
 });
@@ -181,6 +181,6 @@ test('P3 JS initialization cancellation terminates ctx.exec writer and retains i
  });
  await spmConfig(f,{dependencies:{sample:origin+'#main'}});await f.put('hold','');const install=f.start(['install']);
  const deadline=Date.now()+6000;while(!f.exists('writer-pid')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));assert(f.exists('writer-pid'),'JS initialization writer did not start');const pid=Number(await f.text('writer-pid'));
- install.child.kill('SIGINT');const result=await install.done;assert.equal(result.code,130,result.stdout+result.stderr);assert.equal(existsSync('/proc/'+pid),false);assert.equal(f.exists('.jmake/spm/lock.json'),false);assert.equal(JSON.parse(await f.text('.jmake/spm/state.json')).packages['deps/sample']?.initialized,undefined);
+ install.child.kill('SIGINT');const result=await install.done;assert.equal(result.code,130,result.stdout+result.stderr);assert.equal(existsSync('/proc/'+pid),false);assert.equal(f.exists('spm-lock.json'),false);assert.equal(JSON.parse(await f.text('.jmake/spm/state.json')).packages['deps/sample']?.initialized,undefined);
  await rm(path.join(f.root,'hold'));await new Promise(resolve=>setTimeout(resolve,100));assert.equal(f.exists('writer-finished'),false);
 });

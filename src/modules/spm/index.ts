@@ -38,7 +38,8 @@ function dependencies(data:Manifest,base:string,parent:string,development:boolea
 }
 async function execute(config:Manifest,ctx:Context,options:Options={}){
  for(const key of Object.keys(options))if(!['update','selector','noDev','force','action'].includes(key))throw Error('未知 spm 选项 '+key);
- const root=path.resolve(ctx.paths.projectDir),lockFile=path.join(root,'.jmake/spm/lock.json'),stateFile=path.join(root,'.jmake/spm/state.json');
+ const root=path.resolve(ctx.paths.projectDir),lockFile=path.join(root,'spm-lock.json'),stateFile=path.join(root,'.jmake/spm/state.json');
+ await noLinks(lockFile);
  await noLinks(path.join(root,'.jmake/spm'));
  const configs=new Map<string,{manifest:Manifest;hasInit:boolean}>();
  const packageConfig=async(repo:string)=>{
@@ -51,7 +52,7 @@ async function execute(config:Manifest,ctx:Context,options:Options={}){
  if(data.branch!==undefined){if(!data.branch||data.branch==='HEAD'||data.branch.startsWith('-'))throw Error('spm branch 须为合法分支');await must(root,'check-ref-format','refs/heads/'+data.branch)}
  const roots=dependencies(data,root,'',false,true);const isDev=(key:string,entry?:Entry)=>{const current=roots.find(n=>under(key,path.relative(root,n.repo)));return current?current.dev:!!entry?.dev};
  for(const [key,entry] of Object.entries(state.packages))if(isDev(key,entry))entry.dev=true;else delete entry.dev;
- const register=(node:Node)=>{node.key=relative(path.relative(root,node.repo),'安装路径');if(desired.has(node.key))throw Error(`spm 路径碰撞 ${node.key}`);desired.set(node.key,node);order.push(node)};
+ const register=(node:Node)=>{if(under(node.repo,lockFile))throw Error(`spm 依赖路径与成功锁冲突 ${node.repo}`);node.key=relative(path.relative(root,node.repo),'安装路径');if(desired.has(node.key))throw Error(`spm 路径碰撞 ${node.key}`);desired.set(node.key,node);order.push(node)};
  const children=async(repo:string)=>{
   try{return dependencies((await packageConfig(repo)).manifest,repo,'',false,false)}
   catch{

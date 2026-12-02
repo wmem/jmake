@@ -10,10 +10,10 @@ SPM 的唯一配置入口为工程导出的 `install.spm`。根配置由 Core In
 
 | 数据 | 记录位置 | 职责 |
 | --- | --- | --- |
-| 成功锁 | `.jmake/spm/lock.json` | `version: 1`、`packages`，按实际安装相对路径记录 name/source/ref/commit，开发项带 `dev: true` |
+| 成功锁 | `spm-lock.json` | `version: 1`、`packages`，按实际安装相对路径记录 name/source/ref/commit，开发项带 `dev: true` |
 | 本地状态 | `.jmake/spm/state.json` | 记录受管工作区和成功初始化的来源、提交，用于重试、只读状态和维护操作 |
 
-锁是版本恢复输入，应提交到版本管理；状态是本机准备结果，不作为新的版本选择来源。初始化是否成功与工作区是否存在分开判断，实际 HEAD、origin 和本地修改仍通过 Git 检查。
+锁是版本恢复输入，应提交到版本管理；状态是本机准备结果，不作为新的版本选择来源。`.jmake/` 可以整体忽略，不影响根锁的提交和恢复。只读写根 `spm-lock.json`，不兼容旧 `.jmake/spm/lock.json`；已有工程须在安装前手动移动旧锁。初始化是否成功与工作区是否存在分开判断，实际 HEAD、origin 和本地修改仍通过 Git 检查。
 
 ## 发布锁与恢复
 

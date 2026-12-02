@@ -11,7 +11,7 @@
 | IMPLEMENTATION-PLAN P5 与先前手册把外置工具当作旧产品适配 | 四个新 Git 产品；无需旧 CLI、Lua、配置或 schema 的源代码兼容；保留固件外部协议、设备安全与测试证据，明确验证场景 | 用户已确认；本地四仓已交，公共远端未发布 |
 | 旧 x-console 含 Linux/Windows/WSL | 新 console 只覆盖 Linux raw；直接前台交互，普通 JS 可读 .env。pyocd 也已确认首版 Linux-only | 用户已确认 console 范围 |
 | 旧 cautest 独立入口、配置与 Xmake receipt schema | 新名 jmake-ctest，以工程顶层对象和公共 Command/BuildProvider 集成；保留五类测试、Case/Workflow、报告与端点身份 | 用户已确认保持功能；公开签名见 CTest 手册 |
-| D02/F05 的旧格式及 Lua 兼容例外 | 用户于 2026-12-02 明确取消旧兼容：配置统一 install.spm，递归读取 Jmake 配置，初始化使用 JS；继续保留成功锁，改为 .jmake/spm/lock.json，状态为 .jmake/spm/state.json。锁恢复、显式更新、失败重试和 Git 保护保留 | 用户最新要求取代旧兼容例外 |
+| D02/F05 的旧格式及 Lua 兼容例外 | 用户于 2026-12-02 明确取消旧兼容：配置统一 install.spm，递归读取 Jmake 配置，初始化使用 JS；继续保留成功锁，此前放入 .jmake/spm/lock.json，用户最新要求移到工程根 spm-lock.json，便于忽略 .jmake 仍可提交锁；本地状态留在 .jmake/spm/state.json。锁恢复、显式更新、失败重试和 Git 保护保留 | 用户最新要求取代旧兼容例外 |
 | D10/A12 原要求 6.6.157 精确兼容门 | 用户已批准取消该精确补丁版本作为强制交付门槛；外部 Kbuild 按实际目标内核 ABI 验证，CTest UML 优先用现有 Ubuntu 6.8 源与 BusyBox 1.38.0。减少无关环境准备，但不再承诺 .157 版本签收；P0 的 .157 BLOCKED 记录仍保留 | 用户已批准 |
 
 ## 公共接口与执行语义的决定
