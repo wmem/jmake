@@ -26,9 +26,10 @@ env = dict(os.environ, NODE_PATH='')
 for kind in ['user','global']:
     config = cache / (args.task + '-' + kind + '.npmrc'); config.write_text('')
     env['NPM_CONFIG_' + kind.upper() + 'CONFIG'] = str(config)
-result = subprocess.run(['bash','-x',str(script)], cwd=ROOT, env=env, text=True, capture_output=True)
+execution_root = ROOT if args.task == 'hello' else source.parent
+result = subprocess.run(['bash','-x',str(script)], cwd=execution_root, env=env, text=True, capture_output=True)
 (cache / (args.task + '.log')).write_text(result.stdout + result.stderr)
-record = {'task':args.task, 'source':os.path.relpath(source, ROOT), 'sourceSha256':hashlib.sha256(source.read_bytes()).hexdigest(), 'command':['bash','-x',str(script)], 'cwd':str(ROOT), 'exitCode':result.returncode, 'evidence':str(cache.relative_to(ROOT)), 'NODE_PATH':'', 'npmConfig':'isolated empty user/global; cache/prefix from tutorial'}
+record = {'task':args.task, 'source':os.path.relpath(source, ROOT), 'sourceSha256':hashlib.sha256(source.read_bytes()).hexdigest(), 'command':['bash','-x',str(script)], 'cwd':str(execution_root), 'exitCode':result.returncode, 'evidence':str(cache.relative_to(ROOT)), 'NODE_PATH':'', 'npmConfig':'isolated empty user/global; cache/prefix from tutorial'}
 (cache / (args.task + '.json')).write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n')
 print(json.dumps(record,ensure_ascii=False,indent=2))
 raise SystemExit(result.returncode)
