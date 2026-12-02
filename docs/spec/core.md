@@ -22,7 +22,7 @@ Core 收集受信任的 ESM 配置，解析选中的实例，向后端交付通�
 | 配置 API | 职责 |
 | --- | --- |
 | `project(info)`、`defaults(options)` | 各最多一次。前者设工程信息与构建根，后者提供标准库可读的公共配置 |
-| `use(name)` | 异步取得内置或工程直接声明的已准备模块 |
+| `use(name)` | 异步取得内置、工程直接声明的已准备包，或相对所选配置目录的本地 JS 模块；详见 Core API |
 | `target(name, spec)`、`rule(spec)` | 声明命名目标、公共文件边。重复 Target 或一个输出有两个生产者要报错 |
 | `task(name, handler 或 spec)` | 声明主动命令。重复 Task、与内置命令同名要报错；与新插件 Command 的同名检查见[命令规范](commands.md)；Target 可以与 Task 同名，选择 Target 用 build |
 | `commands` 模块导出 | 内置和直接插件共用公开注册方式，提供可发现的主动命令；见[分派与帮助](commands.md) |

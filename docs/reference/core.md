@@ -17,6 +17,10 @@ plugin(extension: ((api: Pick<ConfigAPI, 'rule' | 'task'>) => unknown)
   | {setup(api: Pick<ConfigAPI, 'rule' | 'task'>): unknown}): Promise<void>
 ```
 
+`use(name)` 接受内置名、`install.modules` 直接声明的包名，或以 `./`、`../` 开头的本地 JS 路径。相对路径始终以所选 `jmake.js` 所在目录为基准，含 `-P`；`ctx.use()` 遵循同一规则，不以调用者文件或进程 cwd 为基准。本地文件无需安装声明，返回 Node 原生模块 namespace，默认导出位于 `.default`，嵌套 import 按模块自身位置解析。重复加载遵循 Node 模块缓存；保留扩展名，不隐式补文件名或目录入口。加载失败的诊断包含请求路径、绝对路径和原始异常。
+
+本地文件及其 import 是受信任工程代码，采用 Node 自身的模块/包边界与解析规则；这不是 npm 包私有安装树的替代实现。本地模块不会自动注册 Command、Installer 或 Hook；需要由工程配置显式调用其导出函数。普通包名仍要求直接声明、安装就绪及依赖树核验。[依赖教程](../guide/dependencies.md)提供完整拆分示例。
+
 `TargetSpec` 支持 `default`、`defaultProfile`、`profiles`、`deps`、异步 `dependencies(ctx)`、`before`、`after`、延迟 `resolve(ctx)`，以及简单目标的 `outputs`、`artifacts`、`rules`、`metadata`。`resolve` 返回 `Resolved`：必填 `outputs: string[]`，可选 `artifacts: Record<string,string>`、`rules: Rule[]`、`metadata`。Profile 不隐含编译参数。`Ref` 为字符串或 `{target: string, profile?: string | null}`；`null` 和 `name:` 选基础实例。
 
 ## Rule 的完整字段

@@ -61,6 +61,12 @@ export class ModuleManager {
  }
  async use(n:string):Promise<any>{
   const endTrace=beginTrace('modules.use.'+n);try{
+  if(n.startsWith('./')||n.startsWith('../')){
+   const filename=path.resolve(this.projectDir,n),url=pathToFileURL(filename).href;
+   if(this.cache.has(url))return this.cache.get(url);
+   try{const value=await import(url);this.cache.set(url,value);return value}
+   catch(error){throw new Error(`无法加载本地模块 ${n} (${filename}): ${String(error)}`,{cause:error})}
+  }
   const builtin=builtinFiles.get(n);if(builtin){if(this.cache.has(n))return this.cache.get(n);const value=await import(builtin.href);this.cache.set(n,value);return value}
   if(!Object.hasOwn(this.declarations,n))throw new Error(`模块 ${n} 未在 install.modules 直接声明`);
   try{await this.ready(true)}catch(error){throw new Error(`模块 ${n} 未就绪: ${String(error)}`)}await this.validateTree(n);

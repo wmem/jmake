@@ -12,7 +12,9 @@ npm 为项目准备可以导入的 JS 包；只有工程的 `install` 对象与�
 | npm 或 Git 工具包 | `install.modules` 的键是可加载的包名，值为版本范围或 Git URL/ref。两个工程可以选不同版本 |
 | 本地目录 | 相对于工程根定位，转为安装根相对 file: 来源。默认按普通包准备。源码更新需显式 install 重备；外部绝对路径有可移植条件 |
 
-工程保留 `.jmake/modules/package-lock.json`；旁边的 package.json、loader.mjs、node_modules 和就绪状态由工具生成。工程根已有 Node 工程不受污染。`use(name)` 只接受内置或直接声明的模块；外部模块由工程私有 loader 使用原生 `import.meta.resolve` / `import()` 加载。求值前检查实际入口和必需安装树。拒绝缺直接包、缺必需传递依赖、解析到未声明的外部位置或向父目录同名包回退。插件内部依赖仍由 npm/Node 处理，无全局自定义 loader 或 NODE_PATH 注入。配置及插件为受信任代码。
+工程保留 `.jmake/modules/package-lock.json`；旁边的 package.json、loader.mjs、node_modules 和就绪状态由工具生成。工程根已有 Node 工程不受污染。`use(name)` 的包名分支只接受内置或直接声明的模块；外部包由工程私有 loader 使用原生 `import.meta.resolve` / `import()` 加载。求值前检查实际入口和必需安装树。拒绝缺直接包、缺必需传递依赖、解析到未声明的外部位置或向父目录同名包回退。插件内部依赖仍由 npm/Node 处理，无全局自定义 loader 或 NODE_PATH 注入。配置及插件为受信任代码。
+
+以 `./` 或 `../` 开头的 `use()` 参数加载工程本地 JS 文件，基准为所选配置目录，不经过安装树，也不要求 `install.modules`。其返回值、import 与缓存遵循 Node 原生模块语义；`../` 可以显式引用工程外的共享代码。本地模块属于受信任配置，不自动加入 Command/Installer 发现或触发 Hook；工程显式调用其导出。包名分支的隔离、就绪和冲突规则不变。精确使用约定见 [Core API](../reference/core.md)。
 
 配置模块顶层在 ESM 求值时会运行，应保持轻量；不能静态 import 尚待此工程 install 安装的包。alias、required peer、optional缺省、条件exports均有P3受控服务独立样本。
 

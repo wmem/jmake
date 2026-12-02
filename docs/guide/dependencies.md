@@ -2,6 +2,35 @@
 
 工具模块供 `use` 加载 JS 函数或公共命令；源码依赖则要恢复为编译器可读的 Git 工作区。二者由同一个 `jmake install` 发起，但声明、锁和维护范围不同。本页用实际本地包和本地 Git 演示，不要求不存在的公共远端。
 
+## 把工程配置拆成本地 JS
+
+同一工程的构建函数可以直接放在 JS 文件中，无需包装为 npm 包或先运行 install。以下从空工程目录开始，需要已安装 Core；创建 `package.json`，内容为 `{"type":"module"}`。
+
+保存 `config/targets.js`：
+
+```javascript
+export function register({target}) {
+    target('demo', {outputs: []})
+}
+```
+
+再保存完整 `jmake.js`：
+
+```javascript
+export default async api => {
+    const {register} = await api.use('./config/targets.js')
+    register(api)
+    api.task('show-config', async ctx => {
+        const module = await ctx.use('./config/targets.js')
+        ctx.log(typeof module.register)
+    })
+}
+```
+
+执行 `jmake build --list` 应看到 `demo`；`jmake show-config` 输出 `function`。此例只演示配置拆分，没有编译输入或文件产物。`./`、`../` 均以 `jmake.js` 所在目录为准；即使从其它目录使用 `jmake -P /绝对工程目录 …`，也不会改为调用终端的路径。子模块里的原生 import 则按该子模块自身位置解析。
+
+文件必须已存在，保留 `.js` 或 `.mjs` 扩展名；缺文件、语法错误或执行异常会包含实际绝对路径。默认导出通过返回值的 `.default` 读取。本地 JS 是受信任工程代码，不自动发现其 `commands`、`installers` 或 Hook，也不加入工程 npm 安装树。第三方工具包仍采用下面的声明和准备流程。
+
 ## 安装一个已取得的工具包
 
 继续使用[快速开始](start.md)保留的 `ReleaseDir`、`DemoRoot` 和 PATH。另建空工程，以固件工具的惰性帮助验证模块准备，不生成固件或连接设备：
