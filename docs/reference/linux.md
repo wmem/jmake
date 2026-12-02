@@ -33,6 +33,8 @@ Jmake 将匹配结果去重并排序，在 Target 的 `kbuild/` 目录生成 Mak
 
 每次构建重新展开 `files`，生成内容相同时保留 Makefile 的修改时间。修改 C 文件或头文件由 Kbuild 自身的依赖文件触发增量编译。新增、删除匹配的源文件时更新对象列表并重建该实例；目录中的无关文件不会参与构建。生成模式要求最终匹配至少一个源文件，单个 Target 生成一个模块。
 
+Jmake 还会从 Kbuild 的 `.cmd` 记录中读取实际编译、链接命令，将命令直接引用的工具和文件补为 Make 文件依赖，包括 `CC` / `LD` 包装脚本、`-T` / `--script` 指定的链接脚本及 `@file` 响应文件。修改编译包装脚本会重新编译对应对象，修改链接包装脚本或链接脚本会重新链接，未变化的 C 对象保持原样。依赖覆盖 `.mod.o` 和最终 `.ko`，旧构建目录会在下次构建时自动补齐记录，无需先清理。
+
 ## 执行已有 Makefile
 
 `makefile` 指向能够独立执行 `make` 的入口，文件名可以自定义。Jmake 在该文件所在目录执行 `make -jN -f <文件名>`，使用默认目标：
@@ -55,6 +57,8 @@ target('driver', kernelModule({
 `outputDir` 告诉 Jmake 到哪里读取生成的 `<name>.ko` 和 `Module.symvers`，省略时为 Makefile 所在目录。它负责定位产物，Makefile 的输出位置仍通过 Makefile 本身或 `makeVars` 配置。构建成功并校验后，Jmake 将这些产物发布到 Target 的 `kbuild/` 目录，供其他 Target 消费。
 
 多个 Profile 可以分别传入不同的 `makeVars` 和 `outputDir`。当它们同时构建时，Makefile 应将各组编译输出放到对应目录。
+
+已有 Makefile 使用 Kbuild、且 `.cmd` 位于 `outputDir` 下时，同样会补齐上述命令文件依赖。自定义构建规则、位于其他目录的中间文件，以及包装脚本内部另行读取但未出现在命令中的文件，仍需在 Makefile 或工具生成的依赖文件中声明。
 
 ## 参数与 Profile
 

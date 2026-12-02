@@ -176,3 +176,46 @@ test('custom Makefile runs in its own directory and publishes multiple modules f
  assert.equal(await has(output),false);
  assert.equal(await has(p+'/src/first.ko'),true);
 });
+
+for(const mode of ['generated','existing']) test(`host ${mode} Kbuild: compiler/linker scripts and linker files are real dependencies`,{timeout:120000,skip:!await has(host+'/Module.symvers')},async t=>{
+ const p=await fixture(t,'script-inputs-'+mode);
+ const compiler=(await readFile(host+'/.config','utf8')).match(/^CONFIG_CC_VERSION_TEXT="([^ ]+)/m)?.[1];
+ assert(compiler,'prepared kernel must record its C compiler');
+ await writeFile(p+'/src/main.c','#include <linux/module.h>\n#ifndef JMAKE_SCRIPT_BYTE\n#define JMAKE_SCRIPT_BYTE 0\n#endif\nstatic const unsigned char marker[] __used __section(".jmake_compile")={JMAKE_SCRIPT_BYTE};\nMODULE_LICENSE("GPL");\n');
+ const cc=p+'/compile.sh',ld=p+'/link.sh',script=p+'/module.lds';
+ async function compilerScript(value){await writeFile(cc,`#!/bin/sh\nexec ${compiler} -DJMAKE_SCRIPT_BYTE=${value} "$@"\n`);await chmod(cc,0o755);}
+ async function linkerScript(value){await writeFile(ld,`#!/bin/sh\nexec ld --defsym=jmake_link_byte=${value} "$@"\n`);await chmod(ld,0o755);}
+ async function sectionScript(value){await writeFile(script,`SECTIONS { .jmake_link : { BYTE(${value}); *(.jmake_link) } } INSERT AFTER .text;\n`);}
+ await compilerScript(1);await linkerScript(1);await sectionScript(1);
+ if(mode==='existing')await writeFile(p+'/src/Makefile','ifneq ($(KERNELRELEASE),)\nobj-m := sample.o\nsample-y := main.o\nelse\n.PHONY: all\nall:\n\t$(MAKE) -C $(KDIR) M=$(CURDIR) modules\nendif\n');
+ await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},${mode==='existing'?"makefile:'src/Makefile'":"files:['src/main.c']"},makeVars:{CC:${JSON.stringify(cc)},LD:${JSON.stringify(ld)}},ldflags:['-T',${JSON.stringify(script)}]}));`);
+ const dir=p+'/build/sample/base/kbuild',raw=mode==='existing'?p+'/src':dir,object=raw+(mode==='existing'?'/main.o':'/sample-input-0.o');
+ async function section(name){const result=await command(['objdump','-s','-j',name,dir+'/sample.ko']);assert.equal(result.code,0,result.stderr);return result.stdout.match(/^\s*0000\s+([0-9a-f]+)/m)?.[1];}
+ async function linkValue(){const result=await command(['nm',dir+'/sample.ko']);assert.equal(result.code,0,result.stderr);return Number.parseInt(result.stdout.match(/^([0-9a-f]+) A jmake_link_byte$/m)?.[1]??'NaN',16);}
+ await jmake(p,['build','sample','--json']);
+ assert.equal(await section('.jmake_compile'),'01');assert.equal(await linkValue(),1);assert.match(await section('.jmake_link'),/^01/);
+ const first=[await mtime(object),await mtime(raw+'/sample.mod.o'),await mtime(dir+'/sample.ko')];
+ await jmake(p,['build','sample','--json']);assert.deepEqual([await mtime(object),await mtime(raw+'/sample.mod.o'),await mtime(dir+'/sample.ko')],first);
+ // 模拟升级前已有的 .cmd，验证无需清理旧构建目录即可补齐依赖。
+ for(const name of await readdir(raw))if(/^\..+\.(?:o|ko)\.cmd$/.test(name)){
+  const file=raw+'/'+name,text=await readFile(file,'utf8'),cut=text.indexOf('\n# Jmake 命令文件依赖：');
+  if(cut>=0)await writeFile(file,text.slice(0,cut));
+ }
+ // 仅修改编译脚本内容，命令和脚本路径均保持不变。
+ await delay(20);await compilerScript(2);await jmake(p,['build','sample','--json']);
+ assert.equal(await section('.jmake_compile'),'02');assert.notEqual(await mtime(object),first[0]);assert.notEqual(await mtime(raw+'/sample.mod.o'),first[1]);
+ const compiled=[await mtime(object),await mtime(raw+'/sample.mod.o')];
+ await delay(20);await linkerScript(2);await jmake(p,['build','sample','--json']);
+ assert.equal(await linkValue(),2);assert.deepEqual([await mtime(object),await mtime(raw+'/sample.mod.o')],compiled);
+ const beforeScript=await mtime(dir+'/sample.ko');
+ await delay(20);await sectionScript(2);await jmake(p,['build','sample','--json']);
+ assert.match(await section('.jmake_link'),/^02/);assert.notEqual(await mtime(dir+'/sample.ko'),beforeScript);assert.deepEqual([await mtime(object),await mtime(raw+'/sample.mod.o')],compiled);
+ const unchanged=[await mtime(object),await mtime(raw+'/sample.mod.o'),await mtime(dir+'/sample.ko')];
+ const noop=await jmake(p,['build','sample','--json']);assert(!/\b(?:CC|LD)\s+\[M\]/.test(noop.stderr),noop.stderr);assert.deepEqual([await mtime(object),await mtime(raw+'/sample.mod.o'),await mtime(dir+'/sample.ko')],unchanged);
+ // 删除旧包装脚本并切换到新路径，不应被旧依赖阻塞，也不应重编译 C。
+ await linkerScript(3);await copyFile(ld,p+'/replacement.sh');await chmod(p+'/replacement.sh',0o755);await rm(ld);
+ await writeFile(p+'/jmake.js',(await readFile(p+'/jmake.js','utf8')).replaceAll(JSON.stringify(ld),JSON.stringify(p+'/replacement.sh')));
+ await jmake(p,['build','sample','--json']);assert.equal(await linkValue(),3);assert.deepEqual([await mtime(object),await mtime(raw+'/sample.mod.o')],compiled);
+ // 丢失已记录的脚本必须失败，不能继续确认旧产物。
+ await rm(script);await jmake(p,['build','sample','--json'],1);
+});

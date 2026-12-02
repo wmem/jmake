@@ -3,6 +3,7 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {constants} from 'node:os';
 import {pathToFileURL} from 'node:url';
+import {trackCommandInputs} from './dependencies.js';
 
 export interface LinuxPlan {
  version:2; mode:'generated'|'makefile';
@@ -70,6 +71,8 @@ async function execute(plan:LinuxPlan) {
  await writeFile(inflight,String(process.pid)+'\n');
  const env={...process.env,...plan.env};
  for(const key of ['MAKEFLAGS','MFLAGS','KBUILD_OUTPUT','KBUILD_EXTMOD']) delete env[key];
+ // 构建前也处理已有记录，旧版本产物升级后无需先手动清理。
+ await trackCommandInputs(plan.outputDir,plan.kernelDir,env);
  process.stderr.write('jmake linux: '+JSON.stringify([plan.makeExecutable,...plan.makeArgs])+'\n');
  const code=await new Promise<number>((resolve,reject)=>{
   const child=spawn(plan.makeExecutable,plan.makeArgs,{cwd:plan.cwd,env,stdio:'inherit'});
@@ -77,6 +80,7 @@ async function execute(plan:LinuxPlan) {
   child.once('close',(code,signal)=>resolve(signal?128+(constants.signals[signal]??1):code??1));
  });
  if(code!==0) throw Error('Module make failed with exit '+code);
+ await trackCommandInputs(plan.outputDir,plan.kernelDir,env);
  const modules=[];
  for(const name of plan.modules) {
   const source=path.join(plan.outputDir,name+'.ko');
