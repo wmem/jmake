@@ -58,8 +58,8 @@ cat "$ResultDir/math/receipt-nativeCompile-math.json"
 
 下面的入口由当前联合手册组合；独立离线产物没有包含目标时，弱引用会明确提示，不跳到错误页面。
 
-- {% reference project="jmake-ctest" id="jmake-ctest:use:scenarios:native-c" label="Native 工程与参数详解" /%}；源码位置 `packages/jmake-ctest/docs/usage/scenarios/native-c.md`。
+- {% reference project="jmake-ctest" id="jmake-ctest:use:scenarios:native-c" label="Native 工程与参数详解" /%}；源码位置 `../jmake-ctest/docs/usage/scenarios/native-c.md`。
 - {% reference project="jmake-ctest" id="jmake-ctest:use:build-provider" label="构建凭据和已有 Jmake Target" /%}。
-- {% reference project="jmake-ctest" id="jmake-ctest:use:index" label="Kernel / Driver / MCU / System / Workflow 阅读路线" /%}；源码入口 `packages/jmake-ctest/docs/usage/index.md`，独立离线预览 `packages/jmake-ctest/docs/preview/index.html`。
+- {% reference project="jmake-ctest" id="jmake-ctest:use:index" label="Kernel / Driver / MCU / System / Workflow 阅读路线" /%}；源码入口 `../jmake-ctest/docs/usage/index.md`，独立离线预览 `../jmake-ctest/docs/preview/index.html`。
 
 工具自己的精确工厂/CLI 参数在上述 CTest 手册；Core 的 Context/产物结果查 [Core API](../reference/core.md)，当前请求成功要求见 [CTest 行为规范](../spec/ctest.md)。模拟协议、真实 UML 和物理 MCU 各有自己的证明范围；本 Native 例子不会替它们签收。

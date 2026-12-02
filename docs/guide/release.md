@@ -1,5 +1,7 @@
 # 使用封存发行物和恢复源码
 
+本页涉及旧已签发行包的安装/恢复，其packages布局与旧提交号属于原归档。当前code下五个源码仓各自独立、并列维护，参见仓根REPOSITORY.md；不要将旧bundle恢复流程当成本次净化仓的目录规范。
+
 封存目录固定一次交付的文件和版本，不是可原地重建的工作目录。当前软件发行是 Core `0.1.0-dev.2`，配套四个独立工具包、源码 Git bundle、离线手册和编辑器 VSIX。manifest 记录各包独立版本、commit、文件清单和指纹；没有可供复制的公共远端 URL。
 
 ## 只想运行工具
@@ -14,7 +16,7 @@
 | `jmake-manual.html`、`jmake-ctest-manual.html` | 该次发行时的独立离线手册 |
 | `vs-xtpl-js-0.1.0.vsix` | 独立 JS 模板编辑器扩展 |
 
-本批文档质量整改另生成联合预览，入口是源码工作区 `docs/preview/index.html`。它可以晚于封存手册，不能用较新的预览去改变已封存包版本或原验收记录。`release/final` 及其 HTML、manifest、指纹全部保持原字节。
+本批文档质量整改另生成各仓独立预览，入口是源码工作区 `docs/preview/index.html`。它可以晚于封存手册，不能用较新的预览去改变已封存包版本或原验收记录。`release/final` 及其 HTML、manifest、指纹全部保持原字节。
 
 ## 恢复完整源码工作区
 

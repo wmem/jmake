@@ -23,7 +23,7 @@ jmake firmware inspect build/upgrade/base/upgrade.bin --json
 
 输入 APP 必须有合法运行头，不能把任意 BIN 直接当升级包输入。普通 firmware Command 不隐式 build；本例用 Rule 将整个链接进图。需要主动先构建再封包时，工程 Task 显式 `await ctx.build(...)`，取本次成功角色后调用 API。Rule 和文件 API 保持同一托管所有权；失败不签本次成功，旧有效包按保旧合同恢复。详见[固件行为](../spec/tools.md)与 {% reference project="jmake-firmware" id="jmake-firmware:use:index" label="Firmware API 与协议手册" /%}。
 
-升级头固定 64 字节、type_arg 偏移 40；LZ4 最大回溯距离由显式参数限制。差分 inspect 只有给 `--old` 基线才能核对还原目标 CRC；不提供时只证明结构与 payload。源码手册在 `packages/jmake-firmware/README.md`，独立预览在该包 `docs/preview/index.html`。
+升级头固定 64 字节、type_arg 偏移 40；LZ4 最大回溯距离由显式参数限制。差分 inspect 只有给 `--old` 基线才能核对还原目标 CRC；不提供时只证明结构与 payload。源码手册在 `../jmake-firmware/README.md`，独立预览在该包 `docs/preview/index.html`。
 
 ## 不连接探针的地址检查
 
@@ -53,7 +53,7 @@ export default function () {}
 
 执行 `jmake install` 后运行 `jmake pyocd flash --check --json`，应得到离线范围检查成功，不连接探针、不烧录。`cortex_m` 是本例声明；离线检查不会核实实际板卡型号。将 memory.size 改为 3，四字节 BIN 应因整段越界而非零退出。BIN 必须给地址，ELF 则只采用非空 PT_LOAD 的物理地址。
 
-实际操作前按硬件选择 chip、probe、允许地址范围和工作频率，再显式准备 `install.pyocd` 的工程私有环境。flash 默认读回验证；独立 verify/readback 使用 attach、禁缓存，不复位或编程。probes/flash/verify/readback/reset 都是主动设备入口，不能把 --check 成功当作允许调用这些操作的设备证据。字段和失败结果见 {% reference project="jmake-pyocd" id="jmake-pyocd:use:index" label="pyOCD 手册" /%}；源码入口 `packages/jmake-pyocd/README.md`。
+实际操作前按硬件选择 chip、probe、允许地址范围和工作频率，再显式准备 `install.pyocd` 的工程私有环境。flash 默认读回验证；独立 verify/readback 使用 attach、禁缓存，不复位或编程。probes/flash/verify/readback/reset 都是主动设备入口，不能把 --check 成功当作允许调用这些操作的设备证据。字段和失败结果见 {% reference project="jmake-pyocd" id="jmake-pyocd:use:index" label="pyOCD 手册" /%}；源码入口 `../jmake-pyocd/README.md`。
 
 ## 从工程 .env 打开前台串口
 
@@ -79,4 +79,4 @@ export default function () {}
 
 串口为 raw 8N1、无流控，默认不主动翻转 DTR/RTS。stdout 是透明二进制 payload，诊断走 stderr；本地 Ctrl+C 的 0x03 被消费并退出，远端 0x03/NUL/0xff/CR/LF 原样传递。监护负责异常/取消后的恢复，默认串口恢复策略清 HUPCL/CRTSCTS；keep-configuration 保留配置。CTest 的机器协议不能走这个会消费本地 0x03 的人机循环。
 
-PTY 测试与真实 UART/USB 控制线电平分别签收，当前实机 E 项仍未测。端口锁、恢复与普通 API 见 {% reference project="jmake-console" id="jmake-console:use:index" label="Console 手册" /%}；源码入口 `packages/jmake-console/README.md`。完成离线流程后，可继续看[本地发行与源码恢复](release.md)。
+PTY 测试与真实 UART/USB 控制线电平分别签收，当前实机 E 项仍未测。端口锁、恢复与普通 API 见 {% reference project="jmake-console" id="jmake-console:use:index" label="Console 手册" /%}；源码入口 `../jmake-console/README.md`。完成离线流程后，可继续看[本地发行与源码恢复](release.md)。
