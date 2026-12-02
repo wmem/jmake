@@ -173,3 +173,14 @@ MCU006不再等待沉默：任务书M4允许差异认可或回退。非作者原
 ## MCU010 · 2026-12-02 · 最终软件交付签收
 
 冻结源74dac4e、manifest3c7f52bd3a5393bbe459c7ef0c2b6ff221fc7594c8e578e053b7cbc77a5c3bfe。Core4/CTest0.1.2及三个原设备包，10源码bundle+5包+267本次成功产物+当前MCU HTML。Main新三profile各103/2401/89receipt全PASS，最终空prefix/cache真实455CC/4Base/Host11/Case4/offline+source clean通过。非作者cc75d1e、1e5a8b0一次空HOME/cache本地离线消费四Base/Host/Driver有效场景、267hash/12实例/LOAD/CRC/3页5链接均PASS，无未闭A/严重B。其额外alias断言不属合同，原失败记录保留，只读验证器收敛，不重跑产品或改冻件。原63封存件及旧四库原HEAD/clean已复核，性能慢于旧工具如实交付；E硬件/私服/其它宿主继续明确。后补报告/交接/本地归档不重打已签软件。
+
+
+## PERF-20261202：独立 P0/P1 候选
+
+用户已批准全部可用逻辑CPU/适用并行；本机nproc与affinity均20。性能实验固定-j8只是配对控制，不是开发资源上限。旧正式10仓与695份release/delivery文件保持，所有改动只在perf/core-p0-p1、perf/ky3134-p1及新证据工作树；无合并、迁回、路径重定位或硬件操作。
+
+真实观测先行：原plan大部分是Graph反复检查约1900 tracked路径；完整Git收集本身约90ms，序列化约19ms。因此修通用Graph只读检查去重，不为KY3134增加Core Git状态模块，不删实际输入。快照只活在一次inspect，结束fresh复核并在变化时回原逐输入检查；所有写路径/恢复/执行保持fresh。发现旧native输出leaf替换可先覆写外部数据的安全合同缺陷，独立原例复现后修完整组exec前检查与pending重试，不以安全换速度。
+
+DTC采取显式prepareDTC纯组合增补，返回同次prepareGeneration的generation及Rule，旧API/默认/错误时机/执行新鲜求值保持。调用方主动选择一次准备，不隐式缓存任意JS；tree是模板渲染后树，不普遍等价于独立evaluate先验树。当前MCU模板不修改树且实际plan逐字节一致。每Target显式共享一次完整Git路径列表；tracked成员增删、mtime、HEAD/dirty、外部ABI/锁、生成头仍真实敏感。没有默认内容hash增量。
+
+不新增性能或功能判据，不把Main实现选择当成用户新语义批准。真实需求变化仍须向用户列原/拟改/理由/影响；本轮无此未批变化。硬件、私服、其它宿主仍E/BLOCKED；perf内核计数器拒绝另列E，改用Node profile与strace交叉观测。

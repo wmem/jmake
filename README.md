@@ -1,5 +1,7 @@
 # Jmake
 
+本 `perf/core-p0-p1` 工作树另提供 `0.1.0-dev.5` 性能开发候选；源码工作树中的 `delivery/perf-p0-p1/final/README.md` 记录该候选的私有安装与实测范围。它尚未合并或替换原正式工作树；下文 dev.2 教程仍属于原封存发行，不代表 dev.5 重新签收了原发行文件。
+
 Jmake 把 C/C++ 编译、生成文件和最终产物写进同一张依赖图。工程用 `jmake.js` 声明目标和操作，Node 24 读取配置，Ninja 执行文件规则。内置 C、Linux/Kbuild、源码依赖管理和 DTC；固件、pyOCD、串口与 CTest 以四个独立工具包安装。
 
 本地已封存 `0.1.0-dev.2`。消费工程直接安装现成 tgz，不需要编译 TypeScript。当前原生包签收环境为 Linux x86_64/glibc；hello 还需要 PATH 中的 Node >=24、npm、Ninja 和 GCC。其他宿主、物理设备和真实私服的边界见 [已知限制](KNOWN-LIMITATIONS.md)。本项目没有可供复制的公共远端安装 URL。
