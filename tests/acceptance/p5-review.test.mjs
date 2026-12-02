@@ -8,7 +8,7 @@ import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 const core=path.resolve(import.meta.dirname,'../..'),cli=path.join(core,'bin/jmake.mjs');
-const packages=process.env.JMAKE_P5_PACKAGES??'/home/mem/work/project/common/tools/jmake/work/packages';
+const packages=process.env.JMAKE_P5_PACKAGES??path.dirname(core);
 const evidence=path.resolve(process.env.JMAKE_G4_EVIDENCE??path.join(core,'evidence/g4-review/independent'));
 async function fixture(t,name){
  const root=await fs.mkdtemp(path.join(os.tmpdir(),`jmake-p5-${name}-中文 '$-`));const records=[];

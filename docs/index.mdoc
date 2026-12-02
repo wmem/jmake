@@ -16,16 +16,16 @@ Jmake 用一份 jmake.js 组织源码、生成文件、库和交付物，再把�
 
 Core 0.1.0-dev.2、四内置标准库和四独立工具的软件范围已有封存发行与独立验收。物理 probe/板卡/UART、真实私服、其他未提供的宿主和人工目视 E 项仍按实际前提单列；模拟/PTY/客体/离线检查不能互相代签。当前状态见[软件总验收](development/final-acceptance.md)。
 
-本轮联合预览用于阅读整改后的现行文档，输出到源码工作区 `docs/preview/index.html`。已封存 `release/final` 的 tgz、HTML 和 manifest 不原地更新，它们仍表示那次交付。
+本仓独立预览用于阅读现行Core文档，输出到源码工作区 `docs/preview/index.html`。已封存 `release/final` 的 tgz、HTML 和 manifest 不原地更新，它们仍表示那次交付。
 
 {% section id="jmake:tool-manuals" title="配套工具手册" %}
 
-下列手册来自各自独立工程，在联合预览中按稳定 projectId 组合。Root Guide 给出最小操作；这些手册负责各包完整参数、场景和报告。源码工作区的各包入口是 `packages/jmake-<name>/README.md`，单包可另生成自己的离线预览。
+四个工具分别位于相邻的 `../jmake-<name>/` 独立仓，入口是各仓README，各自生成 `docs/preview/index.html`。本Core手册不内嵌其它仓；Core Guide给出最小接入方法，各包手册负责完整参数、场景和报告。
 
-{% include project="firmware" /%}
-{% include project="pyocd" /%}
-{% include project="console" /%}
-{% include project="ctest" /%}
+
+
+
+
 
 {% /section %}
 {% /section %}

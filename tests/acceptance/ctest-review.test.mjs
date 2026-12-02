@@ -6,7 +6,7 @@ import os from 'node:os';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const core=path.resolve(import.meta.dirname,'../..'),cli=path.join(core,'bin/jmake.mjs');
-const pkg=process.env.JMAKE_CTEST_REVIEW_PACKAGE??'/home/mem/work/project/common/tools/jmake/work/packages/jmake-ctest';
+const pkg=process.env.JMAKE_CTEST_REVIEW_PACKAGE??path.resolve(core,'../jmake-ctest');
 const evidence=path.resolve(process.env.JMAKE_CTEST_REVIEW_EVIDENCE??path.join(core,'evidence/g4-ctest-review/independent'));
 const guest=process.env.JMAKE_GUEST_AREA??'/home/mem/work/project/common/tools/jmake/work/.cache/guest';
 const digest=b=>createHash('sha256').update(b).digest('hex');

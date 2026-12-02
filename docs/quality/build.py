@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / '.cache/docs-quality/edoc'
 CACHE.mkdir(parents=True, exist_ok=True)
-repos = [('jmake', ROOT)] + [('jmake-' + n, ROOT / 'packages' / ('jmake-' + n)) for n in ('ctest','firmware','pyocd','console')]
+repos = [('jmake', ROOT)] + [('jmake-' + n, ROOT.parent / ('jmake-' + n)) for n in ('ctest','firmware','pyocd','console')]
 records = []
 for name, repo in repos:
     for action, args in [('validate',['--format','json']), ('outline',['--depth','2']), ('build',[])]:

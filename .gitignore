@@ -9,3 +9,28 @@ evidence/**/scratch/
 evidence/g1-review/runs/
 
 /release/
+
+# Generated artifacts and acceptance archives stay outside product history.
+/evidence/
+/delivery/
+/release/
+/output/
+/docs/preview/
+/.edoc-build/
+/.cache/
+/node_modules/
+*.tgz
+*.bundle
+/integrations/vs-xtpl-js/artifacts/
+!evidence/
+evidence/*
+!evidence/g5-performance/
+evidence/g5-performance/*
+!evidence/g5-performance/results.json
+!evidence/g5-performance/scenario-smoke.json
+!evidence/g5-performance/configured-cold.json
+!evidence/g5-performance/verbose-pilot.json
+
+**/.jmake/
+**/.jmake-lock
+__pycache__/

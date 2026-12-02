@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 const root=path.resolve(import.meta.dirname,'../..');
 const {chromium}=await import(process.env.JMAKE_DOC_PLAYWRIGHT??'/home/mem/work/software/nvm/versions/node/v24.15.0/lib/node_modules/@playwright/cli/node_modules/playwright-core/index.mjs');
 const browser=await chromium.launch({executablePath:process.env.JMAKE_DOC_CHROMIUM??'/home/mem/work/software/playwright-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell'});
-const projects=[['jmake',root],...['ctest','firmware','pyocd','console'].map(n=>['jmake-'+n,path.join(root,'packages','jmake-'+n)])];
+const projects=[['jmake',root],...['ctest','firmware','pyocd','console'].map(n=>['jmake-'+n,path.join(root,'..','jmake-'+n)])];
 const results=[];
 try {
  for(const [name,repo] of projects){

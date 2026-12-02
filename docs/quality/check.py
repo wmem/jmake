@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[2]
-REPOS = [ROOT] + [ROOT / 'packages' / ('jmake-' + n) for n in ('ctest', 'firmware', 'pyocd', 'console')]
+REPOS = [ROOT] + [ROOT.parent / ('jmake-' + n) for n in ('ctest', 'firmware', 'pyocd', 'console')]
 CACHE = ROOT / '.cache/docs-quality'
 CACHE.mkdir(parents=True, exist_ok=True)
 errors, checked, snippets = [], 0, []
@@ -29,7 +29,7 @@ for repo in REPOS:
                 continue
             checked += 1
             if not (file.parent / target).exists():
-                errors.append({'file': str(file.relative_to(ROOT)), 'link': dest, 'error': 'missing file'})
+                errors.append({'file': os.path.relpath(file, ROOT), 'link': dest, 'error': 'missing file'})
         # Current reader examples only. Historical negative fixtures are not runnable tutorials.
         current = name == 'README.md' or name.startswith(('docs/guide/', 'docs/reference/', 'docs/usage/'))
         if not current:
@@ -43,7 +43,7 @@ for repo in REPOS:
                 tmp.write(code); tmp.flush()
                 command = ['node', '--check', tmp.name] if suffix == '.mjs' else ['bash', '-n', tmp.name]
                 result = subprocess.run(command, text=True, capture_output=True)
-            item = {'file': str(file.relative_to(ROOT)), 'fence': index, 'language': language, 'exitCode': result.returncode}
+            item = {'file': os.path.relpath(file, ROOT), 'fence': index, 'language': language, 'exitCode': result.returncode}
             snippets.append(item)
             if result.returncode:
                 errors.append({**item, 'error': result.stderr.strip()})

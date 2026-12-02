@@ -17,7 +17,7 @@ for(const relative of [...new Set(owned)]){
  }
  for(const match of body.matchAll(/{% reference project="([^"]+)" id="([^"]+)" label="([^"]+)" \/%}/g)){
   const[,project,id,label]=match;if(!sources.has(project)){
-   const base=path.join(sourceRepo,'packages',project,'docs'),files=await list(base);sources.set(project,await Promise.all(files.map(async file=>({file,body:await fs.readFile(file,'utf8')}))));
+   const base=path.join(sourceRepo,'..',project,'docs'),files=await list(base);sources.set(project,await Promise.all(files.map(async file=>({file,body:await fs.readFile(file,'utf8')}))));
   }
   const found=sources.get(project).find(source=>source.body.includes(`id="${id}"`))?.file??null;
   results.push({file:relative,kind:'weak-reference',project,id,label,found});assert.ok(found,`${relative}: missing stable target ${project}/${id}`);

@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const out=path.resolve(process.argv[2]??path.join(root,'release'));
 if(!out.startsWith(root+path.sep))throw Error('发行产物必须位于work内');
-const repos=[root,...['jmake-firmware','jmake-pyocd','jmake-console','jmake-ctest'].map(n=>path.join(root,'packages',n))];
+const repos=[root,...['jmake-firmware','jmake-pyocd','jmake-console','jmake-ctest'].map(n=>path.resolve(root,'..',n))];
 const command=(cwd,program,args)=>{
  const r=spawnSync(program,args,{cwd,encoding:'utf8',maxBuffer:16*1024*1024});
  if(r.error||r.status!==0)throw Error(`${program} ${args.join(' ')} in ${cwd}: ${r.error??r.stderr??r.stdout}`);
@@ -39,7 +39,7 @@ const editorFile='vs-xtpl-js-'+editorMeta.version+'.vsix';
 await fs.copyFile(path.join(root,'integrations/vs-xtpl-js/artifacts',editorFile),path.join(out,editorFile));
 const editor={id:editorMeta.publisher+'.'+editorMeta.name,version:editorMeta.version,filename:editorFile,sha256:createHash('sha256').update(await fs.readFile(path.join(out,editorFile))).digest('hex'),sourceCommit:records[0].commit,extensionHost:'VSCode 1.96.0 / Node20.18.1 / Electron32.2.6 real isolated host verified',gui:'Manual keyboard and theme inspection untested'};
 const manuals=[];
-for(const [name,source,filename] of [['jmake','docs/jmake-review.html','jmake-manual.html'],['jmake-ctest','packages/jmake-ctest/evidence/jmake/manual/index.html','jmake-ctest-manual.html']]){
+for(const [name,source,filename] of [['jmake','docs/preview/index.html','jmake-manual.html'],['jmake-ctest','../jmake-ctest/docs/preview/index.html','jmake-ctest-manual.html']]){
  await fs.copyFile(path.join(root,source),path.join(out,filename));
  manuals.push({name,filename,sourceCommit:records.find(record=>record.name===name).commit,sha256:createHash('sha256').update(await fs.readFile(path.join(out,filename))).digest('hex')});
 }

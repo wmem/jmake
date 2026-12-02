@@ -22,8 +22,8 @@ const env={...process.env,
  JMAKE_TEST_KERNEL_DIR:process.env.JMAKE_TEST_KERNEL_DIR??path.join(formal,'.cache/guest/kernel'),
  JMAKE_TEST_HOST_KERNEL_DIR:process.env.JMAKE_TEST_HOST_KERNEL_DIR??'/usr/src/linux-headers-7.0.0-44-generic',
  JMAKE_GUEST_AREA:process.env.JMAKE_GUEST_AREA??path.join(formal,'.cache/guest'),
- JMAKE_P5_PACKAGES:path.join(root,'packages'),
- JMAKE_CTEST_REVIEW_PACKAGE:path.join(root,'packages/jmake-ctest'),
+ JMAKE_P5_PACKAGES:path.dirname(root),
+ JMAKE_CTEST_REVIEW_PACKAGE:path.resolve(root,'../jmake-ctest'),
  JMAKE_PYOCD_REVIEW_CACHE:path.join(root,'.cache/perf-review-uv-cache'),
  JMAKE_G2_EVIDENCE:path.join(evidence,'c-spm'),
  JMAKE_G3_EVIDENCE:path.join(evidence,'dtc'),
@@ -35,7 +35,7 @@ const env={...process.env,
 const checks=[];
 function check(program,args){const result=spawnSync(program,args,{cwd:root,env,encoding:'utf8'});checks.push({program,args,code:result.status,stdout:result.stdout,stderr:result.stderr});assert.equal(result.status,0,`${program} ${args.join(' ')}\n${result.stdout}\n${result.stderr}`);return result.stdout.trim();}
 for(const name of ['jmake-firmware','jmake-console','jmake-pyocd','jmake-ctest']){
- const dir=path.join(root,'packages',name);assert(!(await fs.lstat(dir)).isSymbolicLink(),`${name} must be an independent clone`);
+ const dir=path.resolve(root,'..',name);assert(!(await fs.lstat(dir)).isSymbolicLink(),`${name} must be an independent clone`);
  assert.equal(await fs.realpath(dir),dir);assert.equal(check('git',['-C',dir,'rev-parse','--show-toplevel']),dir);
  check('git',['-C',dir,'rev-parse','HEAD']);
 }
@@ -44,7 +44,7 @@ assert.match(check(process.execPath,[env.JMAKE_DTC_INPUT_LEGACY_CLI,'--version']
 for(const [program,args] of [['ninja',['--version']],['gcc',['--version']],['clang',['--version']],['arm-none-eabi-gcc',['--version']],['xmake',['--version']]])check(program,args);
 check('git',['-C',env.JMAKE_OLD_XSPM,'rev-parse','HEAD']);
 for(const tool of ['xdtc','x-firmware','cautest'])check('git',['-C','/home/mem/work/project/common/tools/xmake/'+tool,'rev-parse','HEAD']);
-for(const file of ['packages/jmake-ctest/dist/index.js','packages/jmake-pyocd/dist/index.js'])await fs.access(path.join(root,file));
+for(const file of ['../jmake-ctest/dist/index.js','../jmake-pyocd/dist/index.js'])await fs.access(path.join(root,file));
 check(process.env.JMAKE_PYOCD_REVIEW_PYTHON??path.join(formal,'.cache/pyocd-venv/bin/python3'),['-B','-c','import pyocd; assert pyocd.__version__ == "0.46.1"; print(pyocd.__version__)']);
 await fs.writeFile(path.join(evidence,'environment.json'),JSON.stringify({root,phase,node:process.version,coreRef:check('git',['rev-parse','HEAD']),configuration:{requested:'gpt-6.1-sol/high/Fast',actualTier:'unknown'},overrides:Object.fromEntries(Object.entries(env).filter(([k])=>k.startsWith('JMAKE_'))),checks},null,2)+'\n');
 if(phase==='prepare'){console.log(`Prerequisites ready: ${evidence}`);process.exit(0);}

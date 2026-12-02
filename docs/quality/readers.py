@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 p = argparse.ArgumentParser()
 p.add_argument('task', choices=['hello','native'])
 args = p.parse_args()
-source = ROOT / ('README.md' if args.task == 'hello' else 'packages/jmake-ctest/README.md')
+source = ROOT / ('README.md' if args.task == 'hello' else '../jmake-ctest/README.md')
 text = source.read_text()
 fences = re.findall(r'^```(\w+)[^\n]*\n(.*?)^```', text, re.M | re.S)
 shell = [code for language, code in fences if language == 'sh']
