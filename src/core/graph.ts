@@ -1,5 +1,6 @@
 import { access, lstat, mkdir, readFile, realpath, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type {BigIntStats,Stats} from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -19,10 +20,45 @@ const shell=(s:string)=>"'"+s.replaceAll("'","'\\''")+"'";
 const commandLine=(args:string[])=>args.map(shell).join(' ').replaceAll('$',()=> '$$');
 function legal(s:string) {if(/[\0\r\n]/.test(s)) throw Error(`Unsupported NUL/newline in path or argument: ${JSON.stringify(s)}`);return s;}
 async function atomic(file:string,data:string|Buffer) {const temp=file+'.'+randomUUID()+'.tmp';await writeFile(temp,data,{mode:0o600});await rename(temp,file);}
-async function noAliases(p:string) {
+type InspectionSnapshot={nodes:Map<string,BigIntStats>;incomplete:boolean};
+async function noAliases(p:string,snapshot?:InspectionSnapshot) {
  const endTrace=beginTrace('graph.noAliases');try {
  let part=path.parse(p).root;
- for(const name of p.slice(part.length).split(path.sep)) {part=path.join(part,name);traceCount('graph.noAliases.lstat');const endLstat=beginTrace('graph.noAliases.lstat');try {if((await lstat(part)).isSymbolicLink()) throw Error(`Symbolic-link path is not managed: ${part}`);}catch(e:any){if(e.code==='ENOENT') {traceCount('graph.noAliases.missing');return;}throw e;}finally{endLstat();}}
+ for(const name of p.slice(part.length).split(path.sep)) {
+  part=path.join(part,name);let node:Stats|BigIntStats|undefined=snapshot?.nodes.get(part);
+  if(node)traceCount('graph.noAliases.snapshotHits');
+  else {
+   traceCount('graph.noAliases.lstat');const endLstat=beginTrace('graph.noAliases.lstat');
+   try {node=snapshot?await lstat(part,{bigint:true}):await lstat(part);}
+   catch(e:any){if(e.code==='ENOENT') {traceCount('graph.noAliases.missing');if(snapshot)snapshot.incomplete=true;return;}throw e;}
+   finally{endLstat();}
+  }
+  if(node.isSymbolicLink())throw Error(`Symbolic-link path is not managed: ${part}`);
+  if(snapshot&&!snapshot.nodes.has(part))snapshot.nodes.set(part,node as BigIntStats);
+ }
+ }finally{endTrace();}
+}
+// This snapshot belongs to one read-only inspectGraph invocation. Recovery,
+// output validation, state creation and native execution never consume it.
+async function recheckInspection(snapshot:InspectionSnapshot,inputs:Map<string,Edge|undefined>) {
+ const endTrace=beginTrace('graph.inspectGraph.recheckInputs');try {
+  let changed=snapshot.incomplete;
+  for(const [file,before] of snapshot.nodes) {
+   traceCount('graph.inspectGraph.recheckLstat');const endLstat=beginTrace('graph.inspectGraph.recheckLstat');
+   let current:BigIntStats;
+   try {current=await lstat(file,{bigint:true});}catch {changed=true;continue;}finally{endLstat();}
+   if(current.isSymbolicLink())throw Error(`Symbolic-link path is not managed: ${file}`);
+   if(before.dev!==current.dev||before.ino!==current.ino||before.mode!==current.mode||before.ctimeNs!==current.ctimeNs)changed=true;
+  }
+  if(changed) {
+   // Legitimate edits are allowed. Re-run the original fresh checks in first
+   // encounter order, retaining the corresponding consumer's error context.
+   traceCount('graph.inspectGraph.snapshotFallbacks');
+   for(const [file,consumer] of inputs) {
+    await noAliases(file);traceCount('graph.inspectGraph.fallbackStat');const current=await stat(file).catch(()=>undefined);
+    if(!current?.isFile())throw Error(`Missing regular input: ${file}${consumer?' for '+consumer.outputs.join(', '):''}`);
+   }
+  }
  }finally{endTrace();}
 }
 async function safeOutput(root:string,state:string,p:string) {
@@ -137,12 +173,19 @@ async function inspectGraph(plan:Plan) {
   }
   }finally{endRules();}
   const observedExternal=traceEnabled?new Set<string>():undefined;
+  const externalInputs=new Map<string,Edge|undefined>(),snapshot:InspectionSnapshot={nodes:new Map(),incomplete:false};
   const selected=new Set<Edge>(),visiting=new Set<Edge>();
   async function visitFile(file:string,consumer?:Edge) {
    traceCount('graph.visitFile.calls');const source=producer.get(file);
    if(source) {if(visiting.has(source)) throw Error(`File dependency cycle: ${file}`);if(selected.has(source)) {traceCount('graph.visitFile.selectedHits');return;}
     visiting.add(source);for(const p of [...source.inputs,...source.orderOnly]) await visitFile(p,source);visiting.delete(source);selected.add(source);
-   } else {traceCount('graph.visitFile.externalCalls');observedExternal?.add(file);await noAliases(file);traceCount('graph.visitFile.stat');const s=await stat(file).catch(()=>undefined);if(!s?.isFile()) throw Error(`Missing regular input: ${file}${consumer?' for '+consumer.outputs.join(', '):''}`);}
+   } else {
+    traceCount('graph.visitFile.externalCalls');observedExternal?.add(file);
+    if(externalInputs.has(file)){traceCount('graph.visitFile.externalHits');return;}
+    await noAliases(file,snapshot);traceCount('graph.visitFile.stat');const s=await stat(file).catch(()=>undefined);
+    if(!s?.isFile())throw Error(`Missing regular input: ${file}${consumer?' for '+consumer.outputs.join(', '):''}`);
+    externalInputs.set(file,consumer);
+   }
   }
   const goals=[...new Set([...plan.outputs,...plan.instances.flatMap(i=>i.outputs)].map(p=>pathOf(project,p)))];
   const endVisits=beginTrace('graph.inspectGraph.visitFiles');try {for(const output of goals) await visitFile(output);}finally{endVisits();if(observedExternal)traceCount('graph.visitFile.uniqueExternalPerInspection',observedExternal.size);}
@@ -167,6 +210,7 @@ async function inspectGraph(plan:Plan) {
    for(const [role,artifact] of Object.entries(instance.artifacts)) if(!reachable.has(pathOf(project,artifact))) throw Error(`Artifact ${instance.key}.${role} is not a reachable managed output: ${artifact}`);
   }
   }finally{endArtifacts();}
+  await recheckInspection(snapshot,externalInputs);
   traceCount('graph.inspectGraph.selectedEdges',edges.length);traceMetric('graph.inspectGraph.lastShape',{rules:plan.rules.length,edges:edges.length,goals:goals.length,instances:plan.instances.length});
   return {project,root,state,producer,edges,goals,pools};
  }finally{endTrace();}
@@ -202,6 +246,11 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
   for(const dir of ['pending','confirmed','spec','requests','backups','invalidated']) await mkdir(path.join(state,dir),{recursive:true});
   await recover(state,root);await rm(path.join(state,'cancel'),{force:true});
   const {producer,edges,goals,pools}=await inspectGraph(plan);
+  // Read-only input snapshots never authorize a later write. Recheck every
+  // selected output/depfile after inspection and before persisting ownership.
+  const endOutputs=beginTrace('graph.prepareGraph.recheckOutputs');try {
+   for(const edge of edges)for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]){traceCount('graph.prepareGraph.freshOutputChecks');await safeOutput(root,state,output);}
+  }finally{endOutputs();}
   const ownerFile=path.join(state,'ownership.json'),endOwnership=beginTrace('graph.prepareGraph.ownership');try {
   const owners=await ownership(ownerFile,project,root);
   const claims=claimsFor(plan,producer,project,edges);checkProducerOwnership(owners,edges,claims);
