@@ -1,3 +1,4 @@
+import {beginTrace,traceAsync,traceSync,traceMetric,traceEnabled,flushTrace} from './core/trace.js';
 import path from 'node:path';
 import {readFile,copyFile,mkdir} from 'node:fs/promises';
 import {loadProject} from './core/config.js';
@@ -40,9 +41,10 @@ function wantsHelp(args:string[]):boolean {const end=args.indexOf('--');return a
 async function version():Promise<string> {return JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version}
 
 export async function main(argv:string[]=process.argv.slice(2)):Promise<number> {
+ const finishTrace=beginTrace('cli.main');
  const originalWrite=process.stdout.write.bind(process.stdout);
  const json=argv.slice(0,argv.indexOf('--')<0?undefined:argv.indexOf('--')).some(arg=>arg==='--json'||arg==='--json=true');
- const print=(value:unknown)=>{originalWrite(`${typeof value==='string'?value:JSON.stringify(value)}\n`)};
+ const print=(value:unknown)=>{const text=traceSync('cli.serialize',()=>`${typeof value==='string'?value:JSON.stringify(value)}\n`);if(traceEnabled)traceMetric('cli.outputBytes',Buffer.byteLength(text));traceSync('cli.write',()=>originalWrite(text))};
  if(json)process.stdout.write=process.stderr.write.bind(process.stderr) as typeof process.stdout.write;
  const controller=new AbortController();let interrupted=false,failureCode=1;
  const cancel=()=>{interrupted=true;controller.abort(new Error('Cancelled by SIGINT'))};
@@ -59,7 +61,7 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
   if(command==='help'&&tail.length===1&&(CORE_COMMANDS as readonly string[]).includes(tail[0])) {print(commandHelp(tail[0],undefined,coreOptions[tail[0]]));return 0}
   if(command==='version') {const parsed=parseOptions(tail,coreOptions.version);if(parsed.args.length)throw new Error('version does not accept arguments');const value=await version();print(parsed.options.json?{version:value}:value);return 0}
   if(command.startsWith('-'))throw new Error(`Unknown global option ${command}`);
-  const project=await loadProject(projectDir);
+  const project=await traceAsync('cli.loadProject',()=>loadProject(projectDir));
   const modules=new ModuleManager(project.projectDir,project.exports);
   const registry=new Registry(project.projectDir,project.exports,name=>modules.use(name));
   const lifecycle=new Lifecycle(project.projectDir,project.exports,registry,modules,json,controller.signal);
@@ -70,21 +72,21 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
    const result=await withProjectLock(project.projectDir,()=>modules.install(context),controller.signal);
    print(options.json?result:'Install complete');return 0;
   }
-  await registry.configure();
+  await traceAsync('cli.configure',()=>registry.configure());
   if(command==='build') {
    const {options,args:refs}=parseOptions(tail,coreOptions.build);
    const queries=['list','show','plan','generate'].filter(mode=>options[mode]);
    if(queries.length>1)throw new Error('--list, --show, --plan, and --generate are mutually exclusive');
    if(options.output&&!options.generate)throw new Error('--output requires --generate');
    if(options.list) {
-    if(refs.length)await registry.select(refs);
+    if(refs.length)await traceAsync('cli.select',()=>registry.select(refs));
     const names=refs.length?new Set(refs.map(ref=>ref.split(':')[0])):undefined;
     const data=[...registry.targets].filter(([name])=>!names||names.has(name)).map(([name,spec])=>({name,default:spec.default!==false,defaultProfile:spec.defaultProfile??null,profiles:Object.keys(spec.profiles??{})}));
     print(options.json?data:data.map(target=>`${target.name}${target.defaultProfile?`:${target.defaultProfile}`:''}`).join('\n'));return 0;
    }
    if(queries.length) {
-    const instances=await registry.select(refs);
-    const plan=await registry.resolve(instances);
+    const instances=await traceAsync('cli.select',()=>registry.select(refs));
+    const plan=await traceAsync('cli.resolve',()=>registry.resolve(instances));
     if(options.show) {print(options.json?instances:JSON.stringify(instances,null,2));return 0}
     if(options.plan) {await validateGraph(plan);print(options.json?plan:JSON.stringify(plan,null,2));return 0}
     const ninjaFile=await withProjectLock(project.projectDir,async()=>{
@@ -141,5 +143,6 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
  } finally {
   process.removeListener('SIGINT',cancel);process.removeListener('SIGTERM',terminate);
   process.stdout.write=originalWrite as typeof process.stdout.write;
+  finishTrace();flushTrace();
  }
 }

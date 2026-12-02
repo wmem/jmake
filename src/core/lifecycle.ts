@@ -1,3 +1,4 @@
+import {traceAsync} from './trace.js';
 import {randomUUID} from 'node:crypto';
 import {createContext} from './context.js';
 import {prepareGraph,runGraph,recoverGraph} from './graph.js';
@@ -45,7 +46,7 @@ export class Lifecycle {
    const key=options.owner??'managed',outputs=options.outputs??rules.flatMap(rule=>rule.outputs);
    const instance:Instance={key,name:key,profile:null,spec:{},config:{},paths:{projectDir:this.projectDir,buildRoot:this.registry.buildRoot},dependencies:[],outputs,artifacts:{},metadata:{},resolved:true};
    const plan:Plan={projectDir:this.projectDir,buildRoot:this.registry.buildRoot,instances:[instance],rules,outputs};
-   const graph=await prepareGraph(plan,{...options,signal});
+   const graph=await traceAsync('lifecycle.prepareGraph',()=>prepareGraph(plan,{...options,signal}));
    const result=await runGraph(graph,{...options,signal});
    if(result.status!=='success')throw new Error(`Managed graph ${result.status}`);
    return result;
@@ -63,13 +64,13 @@ export class Lifecycle {
     let instances:Instance[]=[],phase='selection',active:InstanceResult|undefined;
     const states=new Map<string,InstanceResult>();
     try {
-     signal.throwIfAborted();phase='recovery';await recoverGraph(this.projectDir,this.registry.buildRoot);phase='selection';instances=await this.registry.select(refs);
+     signal.throwIfAborted();phase='recovery';await recoverGraph(this.projectDir,this.registry.buildRoot);phase='selection';instances=await traceAsync('lifecycle.select',()=>this.registry.select(refs));
      for(const instance of instances) {const state:InstanceResult={key:instance.key,name:instance.name,profile:instance.profile,files:'unknown',lifecycle:'not-started',artifacts:{}};states.set(instance.key,state);result.instances.push(state)}
      phase='beforeBuild';await this.hook(this.exports.beforeBuild,this.context(phase));
      for(const instance of instances) {signal.throwIfAborted();phase=`before ${instance.key}`;active=states.get(instance.key);await this.hook(instance.spec.before,this.context('before',instance));active=undefined}
-     signal.throwIfAborted();phase='resolve';const plan=await this.registry.resolve(instances);
+     signal.throwIfAborted();phase='resolve';const plan=await traceAsync('lifecycle.resolve',()=>this.registry.resolve(instances));
      result.buildRoot=plan.buildRoot;
-     phase='prepareGraph';const graph=await prepareGraph(plan,{...options,signal});
+     phase='prepareGraph';const graph=await traceAsync('lifecycle.prepareGraph',()=>prepareGraph(plan,{...options,signal}));
      let afterQueue:Promise<void>=Promise.resolve();
      const onInstanceReady=(key:string):Promise<void>=>{
       const task=afterQueue.then(async()=>{
@@ -85,7 +86,7 @@ export class Lifecycle {
       });
       afterQueue=task.catch(()=>{});return task;
      };
-     phase='graph';const execution=await runGraph(graph,{...options,signal,onInstanceReady});await afterQueue;
+     phase='graph';const execution=await traceAsync('lifecycle.runGraph',()=>runGraph(graph,{...options,signal,onInstanceReady}));await afterQueue;
      result.edges=execution.edges;
      for(const instance of instances) {
       const state=states.get(instance.key)!;const graphState=execution.instances?.[instance.key];

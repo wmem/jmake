@@ -1,3 +1,4 @@
+import {beginTrace} from './trace.js';
 import fs from 'node:fs/promises';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import path from 'node:path';
@@ -59,6 +60,7 @@ export class ModuleManager {
   const direct=path.join(root,n);if(!await exists(path.join(direct,'package.json')))throw new Error(`直接模块 ${n} 未安装；拒绝向父目录回退，请运行 jmake install`);await walk(direct);
  }
  async use(n:string):Promise<any>{
+  const endTrace=beginTrace('modules.use.'+n);try{
   const builtin=builtinFiles.get(n);if(builtin){if(this.cache.has(n))return this.cache.get(n);const value=await import(builtin.href);this.cache.set(n,value);return value}
   if(!Object.hasOwn(this.declarations,n))throw new Error(`模块 ${n} 未在 install.modules 直接声明`);
   try{await this.ready(true)}catch(error){throw new Error(`模块 ${n} 未就绪: ${String(error)}`)}await this.validateTree(n);
@@ -67,6 +69,8 @@ export class ModuleManager {
   const resolved=loader.resolve(n);const actual=await fs.realpath(fileURLToPath(resolved));
   if(!actual.startsWith(path.join(this.root,'node_modules')+path.sep))throw new Error(`模块 ${n} 入口越出工程安装树`);
   const value=await loader.load(n);this.cache.set(n,value);return value;
+ }
+  finally{endTrace()}
  }
  async discover():Promise<Array<{name:string;module:any}>>{
   const result=[];
