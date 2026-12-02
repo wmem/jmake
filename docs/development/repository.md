@@ -6,4 +6,4 @@
 
 原签收记录引用的是旧仓提交，不自动成为净化版本的签名。历史提交和标签名称保留用于追溯，本地仓不配置远端；未执行push或硬件操作。
 
-Core 的构建、默认测试和单包发行只使用本仓文件。Firmware、Console、pyOCD、CTest 与 Core 的集成测试由各插件仓维护，统一入口为 `npm run test:core-integration`。CTest 仓同时保存 UML/BusyBox 测试环境准备脚本，以及需要五个包和既有联合发行产物的整套验收入口 `npm run test:suite-release`。
+Core 的构建、默认测试和单包发行只使用本仓文件。Firmware、Console、pyOCD、CTest 与 Core 的集成测试由各插件仓维护，统一入口为 `npm run test:core-integration`。CTest 的软件集成已纳入其默认测试；真实 UML 测试通过本仓 `.env` 或进程环境变量指定 Linux、BusyBox 源码，在 `npm run test:uml` 中直接构建并运行，输出位于 `build/.ctest/`。旧的联合发行快照验收已删除，各仓保留自身安装和集成回归。
