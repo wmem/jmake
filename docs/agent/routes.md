@@ -9,7 +9,7 @@
 | Kbuild、已准备内核、共享符号 | [Linux API](../reference/linux.md) | `src/modules/linux/index.ts`、`src/modules/linux/runner.ts` | `tests/acceptance/p2-linux.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
 | 本地 use、JS 模块安装/隔离/Installer | [Core API](../reference/core.md)、[依赖教程](../guide/dependencies.md)；行为查[安装规范](../spec/install.md) | `src/core/modules.ts`、`src/cli.ts` | `tests/acceptance/local-use.test.mjs`、`tests/acceptance/install-readiness.test.mjs`、`tests/acceptance/install-paths.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
 | Core Git 全局安装/源码准备 | [Git 安装](../guide/git-install.md) | `scripts/prepare-source.mjs`、`package.json` | `tests/install/prepare-source.test.mjs`、`tests/install/git-install.test.mjs`；`npm run test:git-install` |
-| SPM 源码清单/锁/Lua Hook | [SPM API](../reference/spm.md) | `src/modules/spm/index.ts`、`native/spm-bridge.lua` | `tests/acceptance/p3-spm.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
+| SPM 源码配置/锁/JS 初始化 | [SPM API](../reference/spm.md) | `src/modules/spm/index.ts`、`src/modules/spm/package.ts` | `tests/acceptance/p3-spm.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
 | DTC 数据/模板/主动生成/Rule | [DTC API](../reference/dtc.md)，标签行为查[规范](../spec/dtc.md) | `src/modules/dtc/{types,index,data,data-worker,template,generator}.ts` | `tests/unit/dtc-data-template.test.mjs`、`tests/acceptance/p4.test.mjs`、`tests/acceptance/p4-review.test.mjs` |
 | Firmware 升级/差分/产品数据/协议 | `../jmake-firmware/docs/agent/maintenance.md` → `docs/agent/routes.md` | 在独立仓按其路由定位；不要拿旧 x-firmware 签名代替当前 API | 同包路由指向协议、文件安全和 LZ4/bsdiff 测试 |
 | pyOCD 地址/探针/读回安全 | `../jmake-pyocd/docs/agent/maintenance.md` → `docs/agent/routes.md` | 同包 JS API 与 Python worker | 同包离线 worker/JS 测试；实机 E 单列 |

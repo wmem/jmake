@@ -1,27 +1,69 @@
-# SPM：源码依赖清单与维护 API
+# SPM：Git 源码依赖与初始化
 
-`@jmake/spm` 通过内置 `installers.spm` 接入 `jmake install`。工程配置为 `install.spm`，不必再把内置模块列入 modules。SPM 管的是源码 checkout；`install.modules` 管 JS 工具模块，两种锁和目录互不替代。精确声明集中在 `src/modules/spm/index.ts` 的 `Manifest`、`Options` 和 `syncDependencies`，锁及保护语义见[SPM 规范](../spec/spm.md)。
+SPM 是 Jmake 内置的源码依赖管理器。工程通过 `jmake.js` 导出的 `install.spm` 配置它，运行 `jmake install` 准备源码；无需把 `@jmake/spm` 加入 `install.modules`。后者用于安装 JS 工具包，与源码 checkout 分开管理。
 
-## 清单字段
+## 声明依赖
 
-`Manifest` 支持 `version?: 1`、`package?: string`、`installDir?: string`、`dependencies?` 和 `devDependencies?`。两类依赖都是名称到来源的映射。来源可为 `Git来源#ref` 字符串，或 `{source?, git?, url?, ref?, path?}` 对象；`source` 同样带 #ref，git/url 与 ref 分列。installDir 默认 `deps`，对象 path 可选择工程内安装位置。相对 Git 来源按声明清单目录解释，而不是统一按顶层工程。
+```js
+export const install = {
+  spm: {
+    installDir: 'deps',
+    dependencies: {
+      hal: {git: 'git@example.org:team/hal.git', ref: 'v1.2.0'}
+    }
+  }
+}
+```
 
-首次安装及必要初始化全部成功后才发布 `xspm-lock.json` v1；初始化状态位于 `.xspm/state/packages.json` v1。子仓递归读自己的 `xspm.json`，不采用其锁或 devDependencies。`package` 选本地工作分支，省略则 detached checkout。完整可运行的本地来源配置见[依赖教程](../guide/dependencies.md)。
+来源可写为 `Git来源#ref` 字符串，或 `{git, ref, path?}`。建议用完整 Git commit 固定不可变版本；tag 和 branch 也可使用，成功锁会记录其实际提交。`path` 可指定工程内的安装位置，默认是 `installDir`（默认 `deps`）下的依赖名称。相对 Git 来源以声明该依赖的配置目录为基准。
 
-## 维护函数
+| 字段 | 含义 |
+| --- | --- |
+| `version` | 可省略；提供时必须为 `1` |
+| `dependencies` | 普通源码依赖映射 |
+| `devDependencies` | 仅当前根工程安装的开发依赖；依赖包自身的开发依赖不递归安装 |
+| `installDir` | 当前配置的安装目录，默认 `deps`，必须是工程内相对路径 |
+| `branch` | 可选的本地工作分支；省略时 checkout 为 detached HEAD |
+| `init` | 本包作为依赖被安装时执行的异步 JS 初始化函数 |
+
+依赖包的递归配置同样来自其 `jmake.js` 的 `install.spm`，不执行其 `default`、其他 Installer 或工具模块安装。配置遵循 Core 的 ESM 入口规则；显式 CommonJS 包内使用 `jmake.mjs`。配置顶层仍是受信任 JS，应保持轻量，把安装动作放进 `init`。配置读取和初始化使用独立 Node 进程，避免更新源码后复用旧模块缓存。
+
+## 锁与本地状态
+
+成功锁位于 `.jmake/spm/lock.json`，本地安装状态位于 `.jmake/spm/state.json`，两者使用 `version: 1`、`packages` 映射。锁应纳入版本管理；本地状态由工具重新生成。
+
+普通安装恢复锁定提交，不随远端 ref 移动。修改依赖声明或请求升级后，使用 `jmake install --update` 重新解析 ref。只有本次全部源码和必要初始化成功后才发布新锁；失败保留此前成功锁。本地已有锁定 Git 对象时，可以离线恢复。
+
+状态记录受管目录及对应提交的初始化结果。子包初始化成功、父包失败时，下次安装可跳过已成功的子包。删除后重新克隆的工作区会重新初始化，不能仅靠复制旧状态宣称准备完成。
+
+## 包的 JS 初始化
+
+在源码包自身的 `jmake.js` 中声明：
+
+```js
+export const install = {
+  spm: {
+    init: async ctx => {
+      await ctx.exec('node', ['scripts/prepare.mjs'])
+    }
+  }
+}
+```
+
+初始化按子包先、父包后的顺序执行。相同来源、相同提交已成功初始化时默认跳过；源码提交改变或显式 `reinit` 时重新执行。失败不记录成功状态，可修复后重试。根工程的收尾操作使用 `install.after`，`install.spm.init` 是该工程作为源码依赖被消费时的初始化入口。
+
+`ctx` 提供 `name`、`source`、`ref`、`commit`、`paths.projectDir`（消费工程）、`paths.packageDir`（当前源码包）、`signal`、`log(message)` 和 `exec(program, args?, options?)`。初始化进程及 `exec` 默认工作目录为源码包目录；可通过 `options.cwd` 显式指定其他目录。异步初始化应等待自己启动的操作完成，并响应取消信号。
+
+## 维护 API
+
+通过 `await use('@jmake/spm')` 获取：
 
 ```ts
 syncDependencies(config: Manifest, ctx: Context, options?: Options): Promise<any>
 ```
 
-通过 `await use('@jmake/spm')` 取得该函数，在工程 Task 内显式调用；没有默认的 `jmake spm` 命令。`Options.action` 为 `sync`（默认）、`list`、`status`、`clean`、`prune` 或 `reinit`；可选 `selector?: string`、`update?: boolean`、`noDev?: boolean`、`force?: boolean`、`xmake?: string`。
+工程 Task 可以显式调用该函数。`Options.action` 支持 `sync`（默认）、`list`、`status`、`clean`、`prune` 和 `reinit`；其他选项为 `selector`、`update`、`noDev`、`force`。没有额外的 `jmake spm` 命令。
 
-list/status 只读，status 返回各包结果和总体 status，Task 自行决定退出码。selector 可选择包名、安装路径或适用的逻辑依赖名，具体动作按实现校验。clean/prune 只处理 SPM 已受管包，先预检脏工作区与受保护子树；Core `jmake clean` 只清理构建产物。force 不授权丢弃额外或分叉提交。
+`list/status` 只读，不执行 `init`；`status` 返回各包及总体状态。`clean/prune` 仅处理状态中登记的受管目录，先预检本地修改与受保护子树。`force` 不授权丢弃额外或分叉提交。Core 的 `jmake clean` 只负责构建产物。
 
-普通安装按成功锁恢复，显式 `jmake install --update` 或 options.update 才刷新允许的 ref。无 Lua Hook 的包不需要 Xmake。只有实际存在 `xspm.lua` 时才使用发行内桥接，cwd 为消费工程，ctx 保留 name/rootdir/projectdir/commit/source/ref/path。首次同步子先父后初始化，reinit 按维护遍历顺序；失败不标 initialized，可修复重试。
-
-## 失败处理和回归
-
-缺来源/ref、越界路径、递归环、同名普通/开发包、Git 根或 origin 不匹配、脏目录、锁不匹配都会诊断；先处理具体原因，不删除成功锁伪装升级。首次父 Hook 失败时可能保留成功子包状态，重试不应重复已成功初始化；总锁仍待本次全部成功才发布。
-
-精确回归为 `tests/acceptance/p3-spm.test.mjs`、`p3-review.test.mjs`；后者的真实受控 registry/Git 不是私服鉴权通过证明。原阶段记录与证据保留，真实私服鉴权仍列 E。
+源码、锁、实际 Git 根或 origin 不一致时会明确失败，不删除成功锁伪装升级。路径越界、重叠、符号链接重定向和递归环同样拒绝。详细行为见 [SPM 规范](../spec/spm.md)，回归位于 `tests/acceptance/p3-spm.test.mjs` 和 `p3-review.test.mjs`。

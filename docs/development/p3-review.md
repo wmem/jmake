@@ -1,3 +1,5 @@
+> 历史验证记录：本页包含早期旧格式与 Lua 桥接的审阅结果。2026-12-02 起该兼容路线已取消，不能据此要求当前实现继续支持旧配置或运行时；现行规则见 [SPM API](../reference/spm.md) 和 [SPM 规范](../spec/spm.md)。
+
 # G2 P3 独立审阅
 
 使用正式CLI与公开use/Task/spm API，真实npm和Git临时仓库，不修改旧xspm源。已完整读本批合同；模型/服务档位记录同p2-review，实际tier unknown。证据保留命令、显式环境、PID、退出、文件mtime、配置修改序列及最终锁/状态。

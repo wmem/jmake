@@ -16,7 +16,7 @@ async function fixture(t,name){
  const put=async(rel,value)=>{await mkdir(path.dirname(path.join(root,rel)),{recursive:true});await writeFile(path.join(root,rel),value);await mkdir(path.dirname(path.join(dir,'fixture',rel)),{recursive:true});await writeFile(path.join(dir,'fixture',rel),value);changes.push({afterCommand:commands.length,path:rel,value})};
  const start=(args,options={})=>{const argv=options.program?[options.program,...args]:[process.execPath,cli,...args],record={argv,cwd:options.cwd??root,env:options.env??{},start:new Date().toISOString()};commands.push(record);const child=spawn(argv[0],argv.slice(1),{cwd:record.cwd,env:{...process.env,NO_COLOR:'1',...options.env},detached:true,stdio:['ignore','pipe','pipe']});record.pid=child.pid;let stdout='',stderr='';child.stdout.on('data',b=>stdout+=b);child.stderr.on('data',b=>stderr+=b);const done=new Promise((resolve,reject)=>{const timer=setTimeout(()=>{record.timedOut=true;try{process.kill(-child.pid,'SIGKILL')}catch{}},options.timeout??30000);child.once('error',reject);child.once('close',(code,signal)=>{clearTimeout(timer);Object.assign(record,{code,signal,stdout,stderr,end:new Date().toISOString()});resolve(record)})});return {child,done}};
  const run=(args,options)=>start(args,options).done;
- t.after(async()=>{const state=[];async function walk(dir,prefix=''){for(const name of await readdir(dir)){if(name==='.git')continue;const rel=path.join(prefix,name),s=await lstat(path.join(dir,name),{bigint:true});state.push({path:rel,mtimeNs:String(s.mtimeNs),size:String(s.size),kind:s.isDirectory()?'directory':s.isSymbolicLink()?'symlink':'file'});if(s.isDirectory())await walk(path.join(dir,name),rel)}}await walk(root);await writeFile(path.join(dir,'result.json'),JSON.stringify({root,commands,changes,state},null,2));for(const rel of ['xspm-lock.json','.xspm/state/packages.json','.jmake/modules/package-lock.json','.jmake/modules/ready.json','events'])if(existsSync(path.join(root,rel))){const target=path.join(dir,'final',rel);await mkdir(path.dirname(target),{recursive:true});await writeFile(target,await readFile(path.join(root,rel)))}});
+ t.after(async()=>{const state=[];async function walk(dir,prefix=''){for(const name of await readdir(dir)){if(name==='.git')continue;const rel=path.join(prefix,name),s=await lstat(path.join(dir,name),{bigint:true});state.push({path:rel,mtimeNs:String(s.mtimeNs),size:String(s.size),kind:s.isDirectory()?'directory':s.isSymbolicLink()?'symlink':'file'});if(s.isDirectory())await walk(path.join(dir,name),rel)}}await walk(root);await writeFile(path.join(dir,'result.json'),JSON.stringify({root,commands,changes,state},null,2));for(const rel of ['.jmake/spm/lock.json','.jmake/spm/state.json','.jmake/modules/package-lock.json','.jmake/modules/ready.json','events'])if(existsSync(path.join(root,rel))){const target=path.join(dir,'final',rel);await mkdir(path.dirname(target),{recursive:true});await writeFile(target,await readFile(path.join(root,rel)))}});
  return {root,put,start,run,exists:rel=>existsSync(path.join(root,rel)),text:rel=>readFile(path.join(root,rel),'utf8'),git:async(rel,...args)=>{const result=await run(['-C',path.join(root,rel),...args],{program:'git'});ok(result);return result.stdout.trim()}};
 }
 const ok=r=>assert.equal(r.code,0,r.argv.join(' ')+'\n'+r.stdout+'\n'+r.stderr);
@@ -30,12 +30,12 @@ test('P3 review current root dependency classification overrides historical dev 
  const f=await fixture(t,'dev-to-normal');const origin=await source(f,'origin',{source:'one'});
  await spmConfig(f,{devDependencies:{sample:origin+'#main'}});ok(await f.run(['install']));
  await spmConfig(f,{dependencies:{sample:origin+'#main'}});ok(await maintain(f,{update:true,noDev:true}));
- const lock=JSON.parse(await f.text('xspm-lock.json'));assert.equal(lock.packages['deps/sample'].dev,undefined,'current normal dependency must not retain historical dev classification');
+ const lock=JSON.parse(await f.text('.jmake/spm/lock.json'));assert.equal(lock.packages['deps/sample'].dev,undefined,'current normal dependency must not retain historical dev classification');
  ok(await maintain(f,{action:'clean',noDev:true}));assert.equal(f.exists('deps/sample'),false,'noDev must not protect a current ordinary dependency');
 });
 
 test('P3 review maintenance clean coordinates with an install initialization holding the project lock',async t=>{
- const f=await fixture(t,'maintenance-lock');const origin=await source(f,'origin',{source:'one','xspm.lua':`function on_install(ctx)\n if os.isfile(path.join(ctx.projectdir,"hold")) then\n local f=io.open(path.join(ctx.projectdir,"hook-started"),"w");f:write("started");f:close()\n while os.isfile(path.join(ctx.projectdir,"hold")) do os.sleep(20) end\n end\nend\n`});
+ const f=await fixture(t,'maintenance-lock');const origin=await source(f,'origin',{source:'one','jmake.js':`import {existsSync,writeFileSync} from 'node:fs';export const install={spm:{init:async ctx=>{if(existsSync(ctx.paths.projectDir+'/hold')){writeFileSync(ctx.paths.projectDir+'/hook-started','started');while(existsSync(ctx.paths.projectDir+'/hold'))await new Promise(resolve=>setTimeout(resolve,20));}}}};`});
  await spmConfig(f,{dependencies:{sample:origin+'#main'}});ok(await f.run(['install']));await f.put('origin/source','two');await commit(f,'origin','second');await f.put('hold','');
  const install=f.start(['install','--update']);const deadline=Date.now()+6000;while(!f.exists('hook-started')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
  assert.ok(f.exists('hook-started'),'initialization did not reach pause');await f.put('options.json',JSON.stringify({action:'clean'}));const clean=f.start(['maintain','--json']);
@@ -49,7 +49,7 @@ test('P3 review selected updates preserve unselected Git commits and remote-ref 
  await spmConfig(f,{dependencies:{a:a+'#main',b:b+'#main'}});ok(await f.run(['install']));const oldB=await f.git('deps/b','rev-parse','HEAD');
  await f.put('a/source','a2');const newA=await commit(f,'a','a2');await f.put('b/source','b2');await commit(f,'b','b2');
  ok(await maintain(f,{update:true,selector:'a'}));assert.equal(await f.git('deps/a','rev-parse','HEAD'),newA);assert.equal(await f.git('deps/b','rev-parse','HEAD'),oldB);
- await f.git('a','checkout','-b','replacement');await f.git('a','branch','-D','main');const lock=await f.text('xspm-lock.json');bad(await maintain(f,{update:true,selector:'a'}));assert.equal(await f.text('xspm-lock.json'),lock);
+ await f.git('a','checkout','-b','replacement');await f.git('a','branch','-D','main');const lock=await f.text('.jmake/spm/lock.json');bad(await maintain(f,{update:true,selector:'a'}));assert.equal(await f.text('.jmake/spm/lock.json'),lock);
  await rename(path.join(f.root,'b'),path.join(f.root,'b-offline'));ok(await f.run(['install']));assert.equal(await f.git('deps/b','rev-parse','HEAD'),oldB);
 });
 
@@ -120,18 +120,19 @@ test('P3 review Git prepare runs on isolated sources and moving refs require exp
  ok(await f.run(['-P',path.join(f.root,'fresh'),'install'],{env:{...env,npm_config_cache:path.join(f.root,'fresh-empty-cache')}}));r=await f.run(['-P',path.join(f.root,'fresh'),'probe','--json']);ok(r);assert.equal(JSON.parse(r.stdout).marker,'one','fresh project did not restore copied locked Git commit');
 });
 
-test('P3 review Lua child-first initialization, failure-safe v1 lock and read-only status',async t=>{
- const f=await fixture(t,'lua-initialization');const hook=name=>`function on_install(ctx)\n assert(ctx.name and ctx.rootdir and ctx.projectdir and ctx.commit and ctx.source and ctx.ref and ctx.path, "missing ctx field")\n assert(os.curdir()==ctx.projectdir,"wrong cwd")\n if "${name}"=="parent" then assert(not os.isfile(path.join(ctx.projectdir,"fail-parent")),"PARENT_FAULT") end\n local f=io.open(path.join(ctx.projectdir,"events"),"a");f:write("${name}\\n");f:close()\nend\n`;
- const child=await source(f,'child',{'source':'child','xspm.lua':hook('child')}),parent=await source(f,'parent',{'xspm.json':JSON.stringify({dependencies:{child:child+'#main'}}),'xspm.lua':hook('parent')});
- const config={version:1,dependencies:{parent:parent+'#main'}};await spmConfig(f,config);await f.put('fail-parent','');let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/PARENT_FAULT/);assert.equal(f.exists('xspm-lock.json'),false);assert.equal(await f.text('events'),'child\n');
- await rm(path.join(f.root,'fail-parent'));ok(await f.run(['install']));assert.equal(await f.text('events'),'child\nparent\n');const lock=JSON.parse(await f.text('xspm-lock.json'));assert.equal(lock.version,1);assert.ok(lock.packages['deps/parent/deps/child']);
- const before=await f.text('xspm-lock.json');ok(await maintain(f,{action:'status'}));assert.equal(await f.text('xspm-lock.json'),before);
+test('P3 review JS child-first initialization, failure-safe lock and read-only status',async t=>{
+ const f=await fixture(t,'js-initialization');const hook=name=>`async ctx=>{if(!ctx.name||!ctx.source||!ctx.ref||!ctx.commit||!ctx.paths.projectDir||!ctx.paths.packageDir||!ctx.signal||!ctx.exec)throw Error('missing ctx field');if(process.cwd()!==ctx.paths.packageDir)throw Error('wrong cwd');if('${name}'==='parent'&&existsSync(ctx.paths.projectDir+'/fail-parent'))throw Error('PARENT_FAULT');appendFileSync(ctx.paths.projectDir+'/events','${name}\\n');}`;
+ const child=await source(f,'child',{'source':'child','jmake.js':`import {appendFileSync,existsSync} from 'node:fs';export const install={spm:{init:${hook('child')}}};export default()=>{throw Error('不得执行子仓default')};`});
+ const parent=await source(f,'parent',{'jmake.js':`import {appendFileSync,existsSync} from 'node:fs';export const install={spm:{dependencies:{child:${JSON.stringify(child+'#main')}},init:${hook('parent')}}};`});
+ const config={version:1,dependencies:{parent:parent+'#main'}};await spmConfig(f,config);await f.put('fail-parent','');let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/PARENT_FAULT/);assert.equal(f.exists('.jmake/spm/lock.json'),false);assert.equal(await f.text('events'),'child\n');
+ await rm(path.join(f.root,'fail-parent'));ok(await f.run(['install']));assert.equal(await f.text('events'),'child\nparent\n');const lock=JSON.parse(await f.text('.jmake/spm/lock.json'));assert.equal(lock.version,1);assert.ok(lock.packages['deps/parent/deps/child']);
+ const before=await f.text('.jmake/spm/lock.json');ok(await maintain(f,{action:'status'}));assert.equal(await f.text('.jmake/spm/lock.json'),before);
 });
 
 test('P3 review source maintenance clean prune reinit and local-work protection',async t=>{
- const f=await fixture(t,'maintenance-matrix');const hook=name=>`function on_install(ctx)\n local f=io.open(path.join(ctx.projectdir,"events"),"a");f:write("${name}\\n");f:close()\nend\n`;
- const a=await source(f,'source-a',{'source':'a','xspm.lua':hook('a')}),b=await source(f,'source-b',{'source':'b'}),child=await source(f,'source-child',{'source':'child'}),dev=await source(f,'source-dev',{'source':'dev','xspm.json':JSON.stringify({dependencies:{child:child+'#main'}})});
- let config={package:'work',dependencies:{a:a+'#main',b:b+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);ok(await f.run(['install']));let initial=JSON.parse(await f.text('xspm-lock.json'));assert.equal(initial.packages['deps/dev/deps/child'].dev,true);
+ const f=await fixture(t,'maintenance-matrix');const hook=name=>`import {appendFileSync} from 'node:fs';export const install={spm:{init:ctx=>appendFileSync(ctx.paths.projectDir+'/events','${name}\\n')}};`;
+ const a=await source(f,'source-a',{'source':'a','jmake.js':hook('a')}),b=await source(f,'source-b',{'source':'b'}),child=await source(f,'source-child',{'source':'child'}),dev=await source(f,'source-dev',{'source':'dev','jmake.js':`export const install={spm:{dependencies:{child:${JSON.stringify(child+'#main')}}}};`});
+ let config={branch:'work',dependencies:{a:a+'#main',b:b+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);ok(await f.run(['install']));let initial=JSON.parse(await f.text('.jmake/spm/lock.json'));assert.equal(initial.packages['deps/dev/deps/child'].dev,true);
  await f.put('events','');ok(await maintain(f,{action:'reinit',selector:'a'}));assert.equal(await f.text('events'),'a\n');
  await f.put('deps/a/source','dirty');bad(await maintain(f,{update:true,selector:'a'}));assert.equal(await f.text('deps/a/source'),'dirty');
  await commit(f,'deps/a','local');const local=await f.git('deps/a','rev-parse','HEAD');bad(await maintain(f,{update:true,selector:'a',force:true}));assert.equal(await f.git('deps/a','rev-parse','HEAD'),local);
@@ -139,8 +140,8 @@ test('P3 review source maintenance clean prune reinit and local-work protection'
  await f.git('deps/a','remote','set-url','origin',b);bad(await maintain(f,{}));await f.git('deps/a','remote','set-url','origin',a);
  await f.put('deps/b/source','dirty');bad(await maintain(f,{action:'clean'}));assert.equal(f.exists('deps/a'),true);await f.git('deps/b','reset','--hard',initial.packages['deps/b'].commit);
  const devHead=await f.git('deps/dev/deps/child','rev-parse','HEAD');await f.put('source-child/source','child-new');await commit(f,'source-child','child-new');ok(await maintain(f,{update:true,noDev:true}));assert.equal(await f.git('deps/dev/deps/child','rev-parse','HEAD'),devHead);
- config={package:'work',dependencies:{a:a+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);ok(await maintain(f,{action:'prune',noDev:true}));assert.equal(f.exists('deps/b'),false);assert.equal(f.exists('deps/dev/deps/child'),true);
- const lock=await f.text('xspm-lock.json');ok(await maintain(f,{action:'clean',selector:'a'}));assert.equal(f.exists('deps/a'),false);assert.equal(await f.text('xspm-lock.json'),lock);
+ config={branch:'work',dependencies:{a:a+'#main'},devDependencies:{dev:dev+'#main'}};await spmConfig(f,config);ok(await maintain(f,{action:'prune',noDev:true}));assert.equal(f.exists('deps/b'),false);assert.equal(f.exists('deps/dev/deps/child'),true);
+ const lock=await f.text('.jmake/spm/lock.json');ok(await maintain(f,{action:'clean',selector:'a'}));assert.equal(f.exists('deps/a'),false);assert.equal(await f.text('.jmake/spm/lock.json'),lock);
 });
 
 test('P3 review Installer conflicts and unknown keys fail before any handler',async t=>{
@@ -150,11 +151,11 @@ test('P3 review Installer conflicts and unknown keys fail before any handler',as
  await f.put('first/index.js',`export const installers={modules:()=>{throw Error('HANDLER_MUST_NOT_RUN')}};`);r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/modules/);assert.doesNotMatch(r.stdout+r.stderr,/HANDLER_MUST_NOT_RUN/);
 });
 
-test('P3 review packages without Lua do not require Xmake while Lua failures remain uninitialized',async t=>{
- const f=await fixture(t,'optional-xmake');const plain=await source(f,'plain',{source:'plain'}),lua=await source(f,'lua',{'xspm.lua':'function on_install(ctx) end\n'});
- await spmConfig(f,{dependencies:{plain:plain+'#main'}});ok(await maintain(f,{xmake:'/no-such-xmake'}));
- await spmConfig(f,{dependencies:{plain:plain+'#main',lua:lua+'#main'}});const r=await maintain(f,{update:true,xmake:'/no-such-xmake'});bad(r);assert.match(r.stdout+r.stderr,/no-such-xmake/);const state=JSON.parse(await f.text('.xspm/state/packages.json'));assert.equal(state.packages['deps/lua']?.initialized,undefined);assert.equal(state.packages['deps/plain'].initialized,true);
- ok(await maintain(f,{update:true}));assert.equal(JSON.parse(await f.text('.xspm/state/packages.json')).packages['deps/lua'].initialized,true);
+test('P3 review JS initialization validates config, retains failure state and can retry',async t=>{
+ const f=await fixture(t,'js-init-retry');const plain=await source(f,'plain',{source:'plain'}),initialized=await source(f,'initialized',{'jmake.js':`import {existsSync} from 'node:fs';export const install={spm:{init:ctx=>{if(existsSync(ctx.paths.projectDir+'/fail-init'))throw Error('INIT_FAULT')}}};`});
+ await spmConfig(f,{dependencies:{plain:plain+'#main'}});ok(await maintain(f,{}));
+ await f.put('fail-init','');await spmConfig(f,{dependencies:{plain:plain+'#main',initialized:initialized+'#main'}});const r=await maintain(f,{update:true});bad(r);assert.match(r.stdout+r.stderr,/INIT_FAULT/);const state=JSON.parse(await f.text('.jmake/spm/state.json'));assert.equal(state.packages['deps/initialized']?.initialized,undefined);assert.equal(state.packages['deps/plain'].initialized,true);
+ await rm(path.join(f.root,'fail-init'));ok(await maintain(f,{update:true}));assert.equal(JSON.parse(await f.text('.jmake/spm/state.json')).packages['deps/initialized'].initialized,true);
 });
 
 test('P3 review cancelling Git package preparation leaves no writer after the CLI returns',async t=>{
@@ -167,8 +168,19 @@ test('P3 review cancelling Git package preparation leaves no writer after the CL
 });
 
 test('P3 review recursive cycles, development overlap and redirected install paths fail safely',async t=>{
- const f=await fixture(t,'recursive-path-rejection');const origin=await source(f,'origin',{'source':'keep'});await f.put('origin/xspm.json',JSON.stringify({dependencies:{again:origin+'#main'}}));await commit(f,'origin','cycle');
- await spmConfig(f,{dependencies:{root:origin+'#main'}});let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/环|cycle/);assert.equal(f.exists('xspm-lock.json'),false);
- await spmConfig(f,{dependencies:{normal:{source:origin+'#main',path:'deps/shared'}},devDependencies:{dev:{source:origin+'#main',path:'deps/shared/child'}}});r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/重叠|overlap/);
+ const f=await fixture(t,'recursive-path-rejection');const origin=await source(f,'origin',{'source':'keep'});await f.put('origin/jmake.js',`export const install={spm:{dependencies:{again:${JSON.stringify(origin+'#main')}}}};`);await commit(f,'origin','cycle');
+ await spmConfig(f,{dependencies:{root:origin+'#main'}});let r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/环|cycle/);assert.equal(f.exists('.jmake/spm/lock.json'),false);
+ await spmConfig(f,{dependencies:{normal:{git:origin,ref:'main',path:'deps/shared'}},devDependencies:{dev:{git:origin,ref:'main',path:'deps/shared/child'}}});r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/重叠|overlap/);
  await rm(path.join(f.root,'deps'),{recursive:true,force:true});await f.put('outside/keep','unchanged');await symlink(path.join(f.root,'outside'),path.join(f.root,'deps'));await spmConfig(f,{dependencies:{sample:origin+'#main'}});r=await f.run(['install']);bad(r);assert.match(r.stdout+r.stderr,/重定向|Symbolic/);assert.equal(await f.text('outside/keep'),'unchanged');
+});
+
+test('P3 JS initialization cancellation terminates ctx.exec writer and retains incomplete state',async t=>{
+ const f=await fixture(t,'cancel-js-init');const origin=await source(f,'origin',{
+  'jmake.js':`export const install={spm:{init:async ctx=>{await ctx.exec(process.execPath,['writer.mjs',ctx.paths.projectDir])}}};`,
+  'writer.mjs':`import {writeFileSync,existsSync} from 'node:fs';const root=process.argv[2];writeFileSync(root+'/writer-pid',String(process.pid));while(existsSync(root+'/hold'))await new Promise(resolve=>setTimeout(resolve,20));writeFileSync(root+'/writer-finished','finished');`
+ });
+ await spmConfig(f,{dependencies:{sample:origin+'#main'}});await f.put('hold','');const install=f.start(['install']);
+ const deadline=Date.now()+6000;while(!f.exists('writer-pid')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));assert(f.exists('writer-pid'),'JS initialization writer did not start');const pid=Number(await f.text('writer-pid'));
+ install.child.kill('SIGINT');const result=await install.done;assert.equal(result.code,130,result.stdout+result.stderr);assert.equal(existsSync('/proc/'+pid),false);assert.equal(f.exists('.jmake/spm/lock.json'),false);assert.equal(JSON.parse(await f.text('.jmake/spm/state.json')).packages['deps/sample']?.initialized,undefined);
+ await rm(path.join(f.root,'hold'));await new Promise(resolve=>setTimeout(resolve,100));assert.equal(f.exists('writer-finished'),false);
 });

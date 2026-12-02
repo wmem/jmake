@@ -22,7 +22,7 @@ npm 为项目准备可以导入的 JS 包；只有工程的 `install` 对象与�
 
 1. 读取可省略的顶层命名导出 `install`。若提供则必须为普通对象，`modules` 为可选普通对象，`after` 为可选函数。省略 install 或仅含 after 均合法。
 2. 匹配锁时按锁恢复，缺件可用 `npm ci`，它会替换现有 node_modules。清单新增或修改时只解析必要变化，尽量保留其余版本。显式 `--update` 才主动刷新允许移动的范围/分支。应记录实际锁 diff；保留 npm 自身 integrity 与 Git commit 的原生语义。
-3. 准备完成后导入声明的包，发现其 `installers` 命名导出。映射形态为 `{ name: async (config, ctx) => … }`。执行处理器前检查同名冲突、占用 modules/after、install 中出现无处理器的配置。未知顶层导出不参与匹配。旧提案中的独立顶层 modules/xspm、install 函数不作为隐式兼容入口。
+3. 准备完成后导入声明的包，发现其 `installers` 命名导出。映射形态为 `{ name: async (config, ctx) => … }`。执行处理器前检查同名冲突、占用 modules/after、install 中出现无处理器的配置。未知顶层导出不参与匹配。旧提案中的独立顶层安装声明和 `install` 函数不作为隐式兼容入口。
 4. 仅执行存在同名配置的处理器。内置按发行版固定顺序，外部按 install.modules 声明顺序，同一包按 installers 定义顺序。每个 await 成功后再调用下一个，最后调用可选的 install.after 一次。ctx.update 表示显式更新。Installer 发现不依赖 plugin 注册。
 5. 任一阶段失败即停止后续处理，不能提前标就绪。不承诺全工程事务回滚，各插件保留可恢复的锁与状态。install 不调用 default、构建 Hook，也不递归 build。
 
@@ -34,4 +34,4 @@ npm 为项目准备可以导入的 JS 包；只有工程的 `install` 对象与�
 - **正常 build/Task** 只用已准备模块。发现缺件、不一致、安装失败，指明工程、包和 install 修复入口。存在锁不等于安装完整。
 - **Git/npm 生命周期脚本** 可在安装时运行受信任的 prepare 等代码。记录来源、版本、实际 npm 命令与异常阶段，保护凭据。正式受控 registry/Git prepare 回归见[P3独立审阅](../development/p3-review.md)；私服真实鉴权仍为 E。
 
-源码 checkout 使用另一份锁，见[spm 规范](spm.md)。
+源码 checkout 使用 `.jmake/spm/lock.json`；本地安装状态为 `.jmake/spm/state.json`，见[spm 规范](spm.md)。
