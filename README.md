@@ -1,13 +1,13 @@
 # Jmake Core
 
-Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.1.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
+Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.2.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
 
 ## 安装并使用
 
 npm 包包含原生 runner，已验证的环境为 Linux x86_64（glibc）和 Node.js 24。
 
 ```sh
-npm install --global @wmem/jmake@0.1.0
+npm install --global @wmem/jmake@0.2.0
 jmake --version
 ```
 
@@ -47,6 +47,10 @@ node bin/jmake.mjs -P examples/hello build hello
 ./examples/hello/build/hello/base/hello
 ```
 
-最后输出 `hello` 并退出 0。需要本地包时执行 `mkdir -p .cache/packages`，再运行 `npm pack --pack-destination .cache/packages`。Core 测试为 `npm test`，Git 安装的隔离回归为 `npm run test:git-install`；完整 Linux/UML、旧工具兼容和插件测试所需的环境入口保留在 `tests/fixtures/perf-regression.mjs`。四份 evidence/g5-performance JSON 是现有测试输入，其它旧签收仍从只读原 work 查阅。
+最后输出 `hello` 并退出 0。需要本地包时执行 `mkdir -p .cache/packages`，再运行 `npm pack --pack-destination .cache/packages`。Core 默认测试使用本仓实现和自行创建的测试数据，运行 `npm test`，Git 安装的隔离回归为 `npm run test:git-install`；Core 编译测试的环境检查入口为 `tests/fixtures/perf-regression.mjs`。四份 evidence/g5-performance JSON 是现有测试输入，其它旧签收仍从只读原 work 查阅。
+
+Core 驱动编译测试使用当前系统的 `/lib/modules/$(uname -r)/build`，也可用 `JMAKE_TEST_HOST_KERNEL_DIR` 指定已准备的内核构建目录。各插件与 Core 的集成测试在对应插件仓执行 `npm run test:core-integration`。
 
 维护任务从[任务路线](docs/agent/routes.md)进入；[仓库说明](docs/development/repository.md)解释五仓组织及净化历史。文档均归 docs/，生成包和新版预览不进入 Git。
+
+Core 单包发行使用 `npm run package:release`，生成本包 tgz、源码 bundle 和 manifest。该命令要求源码已提交。运行 `npm run test:release` 可在独立目录验证打包、安装和 Hello 构建。

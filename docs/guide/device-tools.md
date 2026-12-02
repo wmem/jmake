@@ -12,7 +12,7 @@
 FirmwareProject="$DemoRoot/firmware"
 mkdir -p "$FirmwareProject"
 cp -R "$InstalledCore/examples/firmware-pipeline/." "$FirmwareProject/"
-export JMAKE_FIRMWARE_PACKAGE="$ReleaseDir/wmem-jmake-firmware-0.1.0.tgz"
+export JMAKE_FIRMWARE_PACKAGE="$ReleaseDir/wmem-jmake-firmware-0.1.1.tgz"
 cd "$FirmwareProject"
 jmake install
 jmake build upgrade -j 2
@@ -32,7 +32,7 @@ jmake firmware inspect build/upgrade/base/upgrade.bin --json
 ```sh
 ProbeProject="$DemoRoot/pyocd-check"
 mkdir -p "$ProbeProject/tools"
-cp "$ReleaseDir/wmem-jmake-pyocd-0.1.0.tgz" "$ProbeProject/tools/"
+cp "$ReleaseDir/wmem-jmake-pyocd-0.1.1.tgz" "$ProbeProject/tools/"
 cd "$ProbeProject"
 printf '\000\001\002\003' > image.bin
 ```
@@ -41,7 +41,7 @@ printf '\000\001\002\003' > image.bin
 
 ```javascript
 export const install = {
-    modules: {"@wmem/jmake-pyocd": "file:./tools/wmem-jmake-pyocd-0.1.0.tgz"}
+    modules: {"@wmem/jmake-pyocd": "file:./tools/wmem-jmake-pyocd-0.1.1.tgz"}
 }
 export const pyocd = {
     chip: "cortex_m",
@@ -61,7 +61,7 @@ export default function () {}
 
 ```javascript
 export const install = {
-    modules: {"@wmem/jmake-console": "0.1.0"}
+    modules: {"@wmem/jmake-console": "0.1.1"}
 }
 export default function () {}
 ```

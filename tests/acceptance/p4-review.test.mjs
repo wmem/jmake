@@ -35,32 +35,6 @@ for(const [name,source,pattern]of [
  const f=await fixture(t,name,{'data/root.mjs':source,'data/base.mjs':`export default {chip:{clock:24}};`,'data/cycle.mjs':`dtc_include('./root.mjs');`,'data/awaited.mjs':'await Promise.resolve();export const value=1;','jmake.js':`export const dtc=${JSON.stringify(config())};`});const r=await f.run(['dtc','--query','.','--json']);bad(r);assert.match(r.stderr,pattern);assert.equal(f.exists('build'),false);
 });
 
-test('DTC03/04 direct render is byte-equivalent to isolated legacy Lua across all four tags and CRLF',async t=>{
- const cases=[
- {name:'escape',lua:'{{ text }}',js:'{{ text }}',context:{text:'<&"\'/中文'},escape:true},
- {name:'raw',lua:'{* text *}',js:'{* text *}',context:{text:'<&"\'/中文'},escape:true},
- {name:'loop-crlf',lua:'A\r\n  {% for _, value in ipairs(items) do %}\r\n{{ value }}\r\n  {% end %}\r\nZ\r\n',js:'A\r\n  {% for (const value of items) { %}\r\n{{ value }}\r\n  {% } %}\r\nZ\r\n',context:{items:['甲','乙']},escape:false},
- {name:'if-comment',lua:'{% if enabled then %}{{ label }}{# comment #}{% else %}OFF{% end %}\n',js:'{% if (enabled) { %}{{ label }}{# comment #}{% } else { %}OFF{% } %}\n',context:{enabled:true,label:'ON'},escape:false},
- {name:'escaped-opener',lua:'\\{{ ignored }}\r\n',js:'\\{{ ignored }}\r\n',context:{ignored:'wrong'},escape:false},
- {name:'echo',lua:`{% echo('A', 1, nil, 'B') %}`,js:`{% echo('A', 1, null, 'B') %}`,context:{},escape:false}
- ];
- const f=await fixture(t,'template-legacy',{'cases.json':JSON.stringify(cases),'jmake.js':`import {readFileSync} from 'node:fs';export default async({use,task})=>{const {render}=await use('@jmake/dtc');task('vectors',()=>Object.fromEntries(JSON.parse(readFileSync(new URL('./cases.json',import.meta.url))).map(c=>[c.name,render(c.js,c.context,{escape:c.escape})])));};`});
- ok(await f.run(['clone','--no-local','/home/mem/work/project/common/tools/xmake/xdtc',path.join(f.root,'legacy')],{program:'git'}));
- ok(await f.run(['-C',path.join(f.root,'legacy'),'rev-parse','HEAD'],{program:'git'}));
- await f.put('legacy-render.lua',`local json=import("core.base.json")\nlocal template=import("xdtc.template",{rootdir=${JSON.stringify(path.join(f.root,'legacy/modules'))},anonymous=true})\nlocal cases=json.decode(io.readfile(${JSON.stringify(path.join(f.root,'cases.json'))}))\nos.mkdir("legacy-out")\nfor _,case in ipairs(cases) do io.writefile(path.join("legacy-out",case.name..".txt"),template.render(case.lua,case.context,{escape=case.escape})) end\n`);
- ok(await f.run(['lua',path.join(f.root,'legacy-render.lua')],{program:'xmake',env:{XMAKE_GLOBALDIR:path.join(f.root,'xmake-global')}}));const r=await f.run(['vectors','--json']);ok(r);const rendered=JSON.parse(r.stdout);
- for(const item of cases){const old=await f.text('legacy-out/'+item.name+'.txt');await f.put('observed/'+item.name+'.legacy.txt',old);await f.put('observed/'+item.name+'.js.txt',rendered[item.name]);assert.equal(rendered[item.name],old,item.name);}
-});
-
-test('DTC04/05 legacy generator wrapper metadata and both debug files retain observable semantics',async t=>{
- const dtc={data:'data.mjs',tpl:[{files:['tpl/*.tpl'],out:'build/out.txt',input_template:'wrapper.txt'}],debugDataOut:'build/debug-data.json',debugMatchOut:'build/debug-match.json'};
- const f=await fixture(t,'generator-legacy',{'data.mjs':`export default {z:{enable:true,match:'*.tpl',name:'explicit',items:[1,2]},a:{enable:true,match:'*.tpl',items:[3]},disabled:{enable:1,match:'*'}};`,'old-data.lua':`return {z={enable=true,match="*.tpl",name="explicit",items={1,2}},a={enable=true,match="*.tpl",items={3}},disabled={enable=1,match="*"}}`,
- 'wrapper.txt':'BEGIN\r\n{{.}}\r\nEND\r\n','tpl/module.tpl':'{{ name }}|{{ parent.name }}|{{ root.name }}|{{ template.name }}|{% for _,v in ipairs(items) do %}{* v *}{% end %}\r\n','jmake.js':`export const dtc=${JSON.stringify(dtc)};`});
- ok(await f.run(['clone','--no-local','/home/mem/work/project/common/tools/xmake/xdtc',path.join(f.root,'legacy')],{program:'git'}));ok(await f.run(['-C',path.join(f.root,'legacy'),'rev-parse','HEAD'],{program:'git'}));await f.put('old-generate.lua',`local xdtc=import("xdtc",{rootdir=${JSON.stringify(path.join(f.root,'legacy/modules'))},anonymous=true})\nxdtc.run({base_dir=os.curdir(),data="old-data.lua",tpl={{files={"tpl/*.tpl"},out="build/out.txt",input_template="wrapper.txt"}},debugDataOut="old-debug/data.json",debugMatchOut="old-debug/match.json"})\n`);ok(await f.run(['lua',path.join(f.root,'old-generate.lua')],{program:'xmake',env:{XMAKE_GLOBALDIR:path.join(f.root,'xmake-global')}}));
- const oldOut=await f.text('build/out.txt'),oldData=JSON.parse(await f.text('old-debug/data.json')),oldMatch=JSON.parse(await f.text('old-debug/match.json'));await f.put('observed/legacy-output.txt',oldOut);await f.put('observed/legacy-data.json',JSON.stringify(oldData,null,2));await f.put('observed/legacy-match.json',JSON.stringify(oldMatch,null,2));
- await f.put('tpl/module.tpl','{{ name }}|{{ parent.name }}|{{ root.name }}|{{ template.name }}|{% for(const v of items){ %}{* v *}{% } %}\r\n');ok(await f.run(['dtc']));const newData=JSON.parse(await f.text('build/debug-data.json')),newMatch=JSON.parse(await f.text('build/debug-match.json'));await f.put('observed/js-data.json',JSON.stringify(newData,null,2));await f.put('observed/js-match.json',JSON.stringify(newMatch,null,2));assert.deepEqual({output:await f.text('build/out.txt'),data:newData,match:newMatch},{output:oldOut,data:oldData,match:oldMatch},'legacy generated bytes and debug observations');
-});
-
 test('DTC06/07/10/12 shared dual profiles generate C/H before first parallel build and preserve restat',async t=>{
  const cfg={data:'data/root.mjs',tpl:[{files:['tpl/*.h.tpl'],out:'build/gen/value.h'},{files:['tpl/*.c.tpl'],out:'build/gen/value.c'}],debugDataOut:'build/gen/data.json',debugMatchOut:'build/gen/match.json'};
  const f=await fixture(t,'shared-c-graph',{'data/value.mjs':'export const value=5;','data/root.mjs':`import {value} from './value.mjs';export default {board:{enable:true,match:'value.*.tpl',value}};`,'tpl/value.h.tpl':'int generated(void);\n#define EXPECTED {{ value }}\n','tpl/value.c.tpl':'int generated(void){return {{ value }};}\n','main.c':'#include "value.h"\nint main(void){return generated()==EXPECTED?0:1;}\n',

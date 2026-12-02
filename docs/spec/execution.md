@@ -21,7 +21,7 @@
 
 1. 收集声明、确定显式实例依赖闭包后，执行一次 Project.beforeBuild。
 2. 按依赖拓扑及同级稳定声明/选择顺序，逐个串行执行 Target.before。全部成功才进行最终扫描、规划和 Ninja 调度。before 可以准备新源码，不能消费本轮尚未生成的产物。
-3. 一个 Ninja 执行所有需要的文件边。默认 jobs 为 affinity 内可用物理核，无法判定时保守回退并诊断；用户可显式 `-j`。嵌套 Kbuild 计入整体预算，v1 可先固定内层 `make -j1`。
+3. 一个 Ninja 执行所有需要的文件边。默认 jobs 为 affinity 内可用物理核，无法判定时保守回退并诊断；用户可显式 `-j`。Kbuild 的内部并行度由 `kernelModule({jobs})` 单独设置，默认 `make -j1`，与外层 Ninja 的 `-j` 独立。
 4. 每个参与实例等待请求产物和依赖实例的完成条件，兑现一次显式 Target.after，包括 no-op 和去重后的依赖。不同实例的 JS after 默认串行，文件编译继续并行。下游需要的产物必须由 Rule 产生。
 5. 全部成功后调用一次 Project.afterBuild；该回调自身抛错同样使请求失败。Task 串行两次 `ctx.build` 就有两个独立请求。查询、生成描述、安装和清理不调用构建 Hook。
 

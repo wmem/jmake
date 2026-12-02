@@ -9,7 +9,7 @@ CTest 不只是执行一个历史二进制路径。它先取得本次成功构�
 ```sh
 CTestProject="$DemoRoot/ctest"
 mkdir -p "$CTestProject/tools"
-cp "$ReleaseDir/wmem-jmake-ctest-0.1.3.tgz" "$CTestProject/tools/"
+cp "$ReleaseDir/wmem-jmake-ctest-0.1.4.tgz" "$CTestProject/tools/"
 cd "$CTestProject"
 ```
 
@@ -17,7 +17,7 @@ cd "$CTestProject"
 
 ```javascript
 export const install = {
-    modules: {"@wmem/jmake-ctest": "file:./tools/wmem-jmake-ctest-0.1.3.tgz"}
+    modules: {"@wmem/jmake-ctest": "file:./tools/wmem-jmake-ctest-0.1.4.tgz"}
 }
 export const ctest = {
     jobs: f => [f.native({id: "math", tests: ["math_test.c"], suites: ["math"]})]

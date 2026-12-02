@@ -5,9 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync,spawnSync} from 'node:child_process';
 const repo=path.resolve(import.meta.dirname,'../..'),cli=path.join(repo,'bin/jmake.mjs');
-// Keep legacy assertions against the actual read-only checkout when this suite
-// runs from an isolated worktree rather than the original tools layout.
-const oldXspm=process.env.JMAKE_OLD_XSPM??path.resolve(repo,'../../xmake/xspm');
 function git(dir,...args){return execFileSync('git',['-C',dir,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()}
 async function source(root,name,files){const dir=path.join(root,name);await fs.mkdir(dir);git(dir,'init','-b','main');for(const [p,v] of Object.entries(files)){await fs.mkdir(path.dirname(path.join(dir,p)),{recursive:true});await fs.writeFile(path.join(dir,p),v)}git(dir,'add','.');git(dir,'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-m','fixture');return dir}
 const run=(dir,args)=>spawnSync(process.execPath,[cli,'-P',dir,...args],{encoding:'utf8'});
@@ -22,10 +19,6 @@ test('P3 spm真实递归Git和Lua：首次失败不写锁，修复子先父后�
  let state=JSON.parse(await fs.readFile(path.join(project,'.xspm/state/packages.json')));assert.equal(state.packages['deps/parent/deps/child'].initialized,true);assert.equal(state.packages['deps/parent'],undefined);
  await fs.rm(path.join(project,'fail'));ok(run(project,['install']));const lock=await fs.readFile(path.join(project,'xspm-lock.json'),'utf8');assert.equal(JSON.parse(lock).version,1);assert.equal(JSON.parse(lock).packages['deps/parent'].commit,git(parent,'rev-parse','HEAD'));
  assert.equal(await fs.readFile(path.join(project,'events'),'utf8'),'child\nparent\n');
- const oldTool=path.join(root,'old-spm');await fs.mkdir(oldTool);
- const archive=execFileSync('git',['-C',oldXspm,'archive','HEAD']);execFileSync('tar',['-x','-C',oldTool],{input:archive});
- await fs.writeFile(path.join(project,'xspm.json'),JSON.stringify(config));await fs.writeFile(path.join(project,'xmake.lua'),'includes('+JSON.stringify(path.join(oldTool,'xmake.lua'))+')\n');
- const oldStatus=spawnSync('xmake',['xspm','--status'],{cwd:project,encoding:'utf8',env:{...process.env,XMAKE_GLOBALDIR:path.join(root,'xmake-global')}});ok(oldStatus);assert.match(oldStatus.stdout,/ok/);
 
  const old=git(path.join(project,'deps/parent/deps/child'),'rev-parse','HEAD');await fs.writeFile(path.join(child,'file'),'v2');git(child,'add','.');git(child,'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-m','v2');
  ok(run(project,['install']));assert.equal(git(path.join(project,'deps/parent/deps/child'),'rev-parse','HEAD'),old);assert.equal(await fs.readFile(path.join(project,'xspm-lock.json'),'utf8'),lock);

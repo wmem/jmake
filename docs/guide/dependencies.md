@@ -38,7 +38,7 @@ export default async api => {
 ```sh
 ModuleProject="$DemoRoot/modules"
 mkdir -p "$ModuleProject/tools"
-cp "$ReleaseDir/wmem-jmake-firmware-0.1.0.tgz" "$ModuleProject/tools/"
+cp "$ReleaseDir/wmem-jmake-firmware-0.1.1.tgz" "$ModuleProject/tools/"
 cd "$ModuleProject"
 ```
 
@@ -47,7 +47,7 @@ cd "$ModuleProject"
 ```javascript
 export const install = {
     modules: {
-        "@wmem/jmake-firmware": "file:./tools/wmem-jmake-firmware-0.1.0.tgz"
+        "@wmem/jmake-firmware": "file:./tools/wmem-jmake-firmware-0.1.1.tgz"
     }
 }
 export default function () {}

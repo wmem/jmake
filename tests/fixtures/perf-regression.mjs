@@ -2,11 +2,11 @@
 // This launcher never builds or packs a plugin from the formal source tree.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {release} from 'node:os';
 import assert from 'node:assert/strict';
 import {spawnSync, spawn} from 'node:child_process';
 
 const root=path.resolve(import.meta.dirname,'../..');
-const formal=process.env.JMAKE_FORMAL_ROOT??'/home/mem/work/project/common/tools/jmake/work';
 const phase=process.argv[2]??'prepare';
 assert.match(phase,/^[a-z0-9-]+$/);
 const evidence=path.join(root,'evidence/perf-p0-p1/regression-docs',phase);
@@ -17,35 +17,16 @@ const env={...process.env,
  JMAKE_LONG_EVIDENCE_DIR:path.join(evidence,'dtc-long-argv'),
  JMAKE_DTC_INPUT_CLI:path.join(root,'bin/jmake.mjs'),
  JMAKE_LONG_CLI:path.join(root,'bin/jmake.mjs'),
- JMAKE_OLD_XSPM:process.env.JMAKE_OLD_XSPM??'/home/mem/work/project/common/tools/xmake/xspm',
- JMAKE_DTC_INPUT_LEGACY_CLI:process.env.JMAKE_DTC_INPUT_LEGACY_CLI??path.join(formal,'.cache/ky3134-migration/dev3-cli/bin/jmake'),
- JMAKE_TEST_KERNEL_DIR:process.env.JMAKE_TEST_KERNEL_DIR??path.join(formal,'.cache/guest/kernel'),
- JMAKE_TEST_HOST_KERNEL_DIR:process.env.JMAKE_TEST_HOST_KERNEL_DIR??'/usr/src/linux-headers-7.0.0-44-generic',
- JMAKE_GUEST_AREA:process.env.JMAKE_GUEST_AREA??path.join(formal,'.cache/guest'),
- JMAKE_P5_PACKAGES:path.dirname(root),
- JMAKE_CTEST_REVIEW_PACKAGE:path.resolve(root,'../jmake-ctest'),
- JMAKE_PYOCD_REVIEW_CACHE:path.join(root,'.cache/perf-review-uv-cache'),
+ JMAKE_TEST_HOST_KERNEL_DIR:process.env.JMAKE_TEST_HOST_KERNEL_DIR??path.join('/lib/modules',release(),'build'),
  JMAKE_G2_EVIDENCE:path.join(evidence,'c-spm'),
  JMAKE_G3_EVIDENCE:path.join(evidence,'dtc'),
- JMAKE_G4_EVIDENCE:path.join(evidence,'device-tools'),
- JMAKE_CTEST_REVIEW_EVIDENCE:path.join(evidence,'ctest'),
  JMAKE_LINUX_EVIDENCE:path.join(evidence,'linux'),
  JMAKE_DTC_INPUT_EVIDENCE:path.join(evidence,'dtc-input-evolution'),
 };
 const checks=[];
 function check(program,args){const result=spawnSync(program,args,{cwd:root,env,encoding:'utf8'});checks.push({program,args,code:result.status,stdout:result.stdout,stderr:result.stderr});assert.equal(result.status,0,`${program} ${args.join(' ')}\n${result.stdout}\n${result.stderr}`);return result.stdout.trim();}
-for(const name of ['jmake-firmware','jmake-console','jmake-pyocd','jmake-ctest']){
- const dir=path.resolve(root,'..',name);assert(!(await fs.lstat(dir)).isSymbolicLink(),`${name} must be an independent clone`);
- assert.equal(await fs.realpath(dir),dir);assert.equal(check('git',['-C',dir,'rev-parse','--show-toplevel']),dir);
- check('git',['-C',dir,'rev-parse','HEAD']);
-}
-for(const file of [env.JMAKE_TEST_KERNEL_DIR+'/Module.symvers',env.JMAKE_TEST_KERNEL_DIR+'/linux',env.JMAKE_TEST_HOST_KERNEL_DIR+'/Module.symvers',env.JMAKE_GUEST_AREA+'/busybox/busybox',env.JMAKE_GUEST_AREA+'/kernel-src/Makefile',env.JMAKE_GUEST_AREA+'/busybox-src/Makefile',env.JMAKE_PYOCD_REVIEW_CACHE])await fs.access(file);
-assert.match(check(process.execPath,[env.JMAKE_DTC_INPUT_LEGACY_CLI,'--version']),/0\.1\.0-dev\.3/);
+await fs.access(path.join(env.JMAKE_TEST_HOST_KERNEL_DIR,'Module.symvers'));
 for(const [program,args] of [['ninja',['--version']],['gcc',['--version']],['clang',['--version']],['arm-none-eabi-gcc',['--version']],['xmake',['--version']]])check(program,args);
-check('git',['-C',env.JMAKE_OLD_XSPM,'rev-parse','HEAD']);
-for(const tool of ['xdtc','x-firmware','cautest'])check('git',['-C','/home/mem/work/project/common/tools/xmake/'+tool,'rev-parse','HEAD']);
-for(const file of ['../jmake-ctest/dist/index.js','../jmake-pyocd/dist/index.js'])await fs.access(path.join(root,file));
-check(process.env.JMAKE_PYOCD_REVIEW_PYTHON??path.join(formal,'.cache/pyocd-venv/bin/python3'),['-B','-c','import pyocd; assert pyocd.__version__ == "0.46.1"; print(pyocd.__version__)']);
 await fs.writeFile(path.join(evidence,'environment.json'),JSON.stringify({root,phase,node:process.version,coreRef:check('git',['rev-parse','HEAD']),configuration:{requested:'gpt-6.1-sol/high/Fast',actualTier:'unknown'},overrides:Object.fromEntries(Object.entries(env).filter(([k])=>k.startsWith('JMAKE_'))),checks},null,2)+'\n');
 if(phase==='prepare'){console.log(`Prerequisites ready: ${evidence}`);process.exit(0);}
 async function run(program,args,name){console.log(`Running ${name}`);const out=await fs.open(path.join(evidence,name+'.stdout'),'w'),err=await fs.open(path.join(evidence,name+'.stderr'),'w');const start=new Date().toISOString();const child=spawn(program,args,{cwd:root,env,stdio:['ignore',out.fd,err.fd]});const result=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',(code,signal)=>resolve({program,args,start,end:new Date().toISOString(),code,signal}));});await out.close();await err.close();await fs.writeFile(path.join(evidence,name+'.json'),JSON.stringify(result,null,2)+'\n');return result;}

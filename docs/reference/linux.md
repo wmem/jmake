@@ -1,56 +1,89 @@
-# Linux/Kbuild：外部内核模块
+# Linux/Kbuild 外部内核模块
 
-`await use('@jmake/linux')` 返回 `kernelModule(options): TargetSpec`。精确声明在 `src/modules/linux/index.ts` 的 `KernelModuleOptions`；它只使用公开的依赖、延迟 resolve、实例 metadata 和文件 Rule，Core 没有 Linux 专用分派。完整使用步骤见[目标与 Rule](../guide/targets-rules.md)，真实 Kernel/Driver 测试见 CTest 手册。
+通过 `await use('@jmake/linux')` 获取 `kernelModule(options)`，创建构建 `.ko` 的 Target。它有两种输入方式，`files` 声明源码并由 Jmake 生成 Makefile，`makefile` 指定已有的可执行 Makefile。接口定义见 `src/modules/linux/index.ts`。
 
-## 先准备匹配的目标内核
+## 准备目标内核
 
-必填 `kernelDir: string` 指向**实际目标**已准备的 headers 或输出树。规划检查 `Makefile`、`.config`、生成 autoconf 头、`include/config/kernel.release`、`CONFIG_MODULES=y` 和 `Module.symvers`。仅有源码 defconfig 或 `modules_prepare` 不足以证明 ABI 就绪。以 `kernel.release` 为准，不从源码 Makefile 推定 release。
+`kernelDir` 指向实际目标已准备的内核头文件或构建输出目录。构建前检查 Makefile、配置、生成头文件、`include/config/kernel.release` 和 `Module.symvers`，并要求 `CONFIG_MODULES=y`。仅有内核源码或运行过 `modules_prepare`，可能仍缺少模块版本校验所需的符号表。
 
-以下是配置片段，必须把路径换成自己的已准备内核，并提供 `driver/main.c` 才能构建；不执行宿主模块加载。
+编译当前机器的驱动时，通常使用 `/lib/modules/$(uname -r)/build`。编译板端驱动时，应使用板端对应的内核构建目录，并配置架构和交叉编译器。
+
+## 由源码生成 Makefile
+
+`files` 接受明确的文件名或通配符，支持 C 和汇编文件。所有相对路径均按工程根目录解释，可以包含工程外的绝对路径：
 
 ```js
 export default async ({use, target}) => {
   const {kernelModule} = await use('@jmake/linux')
-  target('sample', kernelModule({
-    kernelDir: '/absolute/path/to/prepared/kernel-output',
-    sourceDir: 'driver', files: ['main.c'],
-    includes: ['include'], defines: {FEATURE: 1}, cflags: ['-Wall'],
-    profiles: {debug: {defines: {VARIANT: 10}}, release: {defines: {VARIANT: 20}}}
+  target('driver', kernelModule({
+    kernelDir: '/path/to/prepared/kernel',
+    files: ['driver/**/*.c'],
+    includes: ['driver/include'],
+    defines: {FEATURE: 1},
+    cflags: ['-Wall'],
+    ldflags: ['--build-id=none'],
+    jobs: 8
   }))
 }
 ```
 
-准备完成后运行 `jmake build sample:debug`，预期在该实例目录得到 `.ko`、符号表和 ABI JSON。缺前置时先修复指定 kernelDir，不能用另一个内核的旧 `.ko` 替代。模块是否能运行须在匹配目标或隔离客体验证，构建成功不代表宿主已加载。
+Jmake 将匹配结果去重并排序，在 Target 的 `kbuild/` 目录生成 Makefile。对象文件使用独立名称，因此不同目录的同名 C 文件也可以一起编译。Makefile 中的编译规则直接引用原始源码，头文件通过原始文件的相对引用和 `includes` 查找。
 
-## 选项和两种描述方式
+普通实例的目录为 `build/<target>/base/kbuild/`，Profile 实例为 `build/<target>/profiles/<profile>/kbuild/`。`linux-plan.json` 保存在其上一级。原始源码和头文件按原位置读取，编译产物写入构建目录。
 
-| 字段组 | 当前类型与含义 |
+每次构建重新展开 `files`，生成内容相同时保留 Makefile 的修改时间。修改 C 文件或头文件由 Kbuild 自身的依赖文件触发增量编译。新增、删除匹配的源文件时更新对象列表并重建该实例；目录中的无关文件不会参与构建。生成模式要求最终匹配至少一个源文件，单个 Target 生成一个模块。
+
+## 执行已有 Makefile
+
+`makefile` 指向能够独立执行 `make` 的入口，文件名可以自定义。Jmake 在该文件所在目录执行 `make -jN -f <文件名>`，使用默认目标：
+
+```js
+target('driver', kernelModule({
+  kernelDir: '/path/to/prepared/kernel',
+  makefile: 'driver/Makefile',
+  name: 'my_driver',
+  outputDir: 'driver/build',
+  makeVars: {
+    BUILD_DIR: '/absolute/path/to/project/driver/build'
+  },
+  jobs: 8
+}))
+```
+
+已有 Makefile 自行决定源码、规则和原始输出位置，支持增量与并行构建的方式也由它定义。Jmake 默认传入 `KDIR=kernelDir`、`ARCH` 及用户的 `makeVars`，Makefile 可以通过这些变量调用内核构建系统。只有 `obj-m` 等声明的 Kbuild 片段，需要先补成可独立执行的入口。
+
+`outputDir` 告诉 Jmake 到哪里读取生成的 `<name>.ko` 和 `Module.symvers`，省略时为 Makefile 所在目录。它负责定位产物，Makefile 的输出位置仍通过 Makefile 本身或 `makeVars` 配置。构建成功并校验后，Jmake 将这些产物发布到 Target 的 `kbuild/` 目录，供其他 Target 消费。
+
+多个 Profile 可以分别传入不同的 `makeVars` 和 `outputDir`。当它们同时构建时，Makefile 应将各组编译输出放到对应目录。
+
+## 参数与 Profile
+
+| 参数 | 含义 |
 | --- | --- |
-| 内核/工具 | `kernelDir` 必填；`arch?`、`crossCompile?`、`make?` 为字符串，`env?` 为字符串映射，`makeVars?` 为字符串或数字映射 |
-| 源码 | `sourceDir?`、`name?` 为字符串；`files?`、`exclude?`、`includes?`、`cflags?` 为字符串数组 |
-| 宏 | `defines?` 为字符串数组或字符串/数字/布尔值映射 |
-| Kbuild | `kbuild?: boolean|string`、`modules?: string[]` |
-| 符号与依赖 | `extraSymbols?: string[]`、`symbolDeps?: Ref[]`、`deps?: Ref[]`、异步 `dependencies(ctx)` |
-| 实例 | `default?`、`defaultProfile?`、`profiles?: Record<string,Partial<KernelModuleOptions>>`、`before?`、`after?` |
+| `kernelDir` | 必填，目标内核的已准备构建目录 |
+| `files` / `makefile` | 二选一，源码列表或可执行 Makefile 路径 |
+| `name` / `modules` | 模块名，默认使用 Target 名。Makefile 模式可声明多个模块 |
+| `outputDir` | Makefile 模式的原始产物目录，按工程根目录解析 |
+| `arch` / `crossCompile` | 架构和交叉编译前缀，架构可从内核配置识别 |
+| `includes` / `defines` / `cflags` | 头文件目录、宏和编译参数 |
+| `ldflags` | 链接参数，传给模块链接流程 |
+| `jobs` | 内部 make 并行数，正安全整数，默认 1 |
+| `make` / `makeVars` / `env` | make 可执行文件、变量和环境 |
+| `extraSymbols` / `symbolDeps` | 外部 Module.symvers 路径，或其他模块 Target 的引用 |
+| `deps` / `dependencies` | 静态依赖和通过 Context 计算的依赖 |
+| `profiles` | Profile 配置。标量覆盖，数组追加，变量映射按键合并 |
+| `default` / `defaultProfile` / `before` / `after` | 通用 Target 的选择和生命周期配置 |
 
-生成方式默认匹配 sourceDir 下 `**/*.c`，也接受 `.S/.s`；空匹配和缺显式源报错。保持子目录对象名，根源文件与模块同名时另设暂存名避免复合对象自引用。`name` 未设时取 Target 名。
+源码模式把编译参数写入生成的 Makefile。已有 Makefile 模式通过 `KCFLAGS` 传入 `includes/defines/cflags`。两种模式均通过 `LDFLAGS_MODULE` 传递 `ldflags`，源码模式还设置中间链接的 `ldflags-y`。同时通过相应的 `makeVars` 指定同一组参数会报冲突。
 
-既有方式使用 `kbuild: true` 选择 sourceDir 下 Kbuild 或 Makefile，也可用字符串选自定义入口。支持原片段中的 `include $(src)/...`，`modules` 可列多个模块。附加 includes/defines/cflags 写入私有副本的 ccflags-y，不修改原源码。原生变量可用 `makeVars`，但不能覆盖 M、输出/源码根、jobs 等保留控制项。
+`jmake build -jN` 控制外层 Ninja 并发，`kernelModule({jobs})` 控制单次 make 并发，两个值独立。`makeVars` 不能覆盖 `M`、`O`、`MO`、Make 调度参数等由构建流程控制的变量。
 
-基础与 Profile 的标量覆盖，文件/参数/依赖数组追加；makeVars/env 按键合并，宏按名合并且 Profile 最后。debug/release 名称不隐含优化参数。arch 可由配置识别 UML、x86_64、arm64、arm、RISC-V，显式值与已识别值不符时在构建前失败。
+## 产物、依赖和恢复
 
-## 私有构建目录与增量
+成功后校验每个 `.ko` 的 ELF 格式和 vermagic，vermagic 必须匹配指定内核的 release。公开角色为 `primary`、`ko`、`<module>.ko`、`symvers` 和 `abi`。`metadata.linux` 中包含实际架构、release、模式、输出路径和 `innerJobs`。
 
-每实例使用 `<targetDir>/linux-plan.json` 与稳定的 `<targetDir>/kbuild/`。源码镜像跳过 `.git/.svn/.jmake/.cache/node_modules`、Core 构建根和常见 Kbuild 输出，默认还排除 `**/build/**`、`**/dist/**`、`**/out/**`；`exclude` 替换后三项，`exclude: []` 可包含这些源码目录。源码符号链接被解析并复制为私有普通文件，目录环在规划时失败。原源码目录从不用作 M 输出根。
+用 `symbolDeps: ['provider']` 可以建立依赖，并把提供者的当前 `symvers` 传入 `KBUILD_EXTRA_SYMBOLS`。提供者与消费者必须使用相同的内核构建目录、架构和 release。`extraSymbols` 用于另外准备的符号表。普通 `deps` 仅建立目标依赖关系。
 
-一条 Rule 写计划，一条 `always: true, restat: true` Rule 调用 `make -j1 -C kernelDir M=moduleDir ARCH=... modules`。外层 Ninja 控制多个模块动作的并发；内层固定一个 job。每次进入 Kbuild，由其管理源码/头依赖；no-op 保持输出 mtime，剪除消费者。成员变化（包括更旧 mtime 的新增源）或内核身份/配置变化会重置私有暂存。运行中断留下 `.jmake-inflight`，下次先丢弃私有 `.o/.cmd` 再重试；最终输出仍由 Core 的 pending/确认机制保护。
+源码模式发生中断后，会在下次构建时清理该实例的未确认中间文件，再由 Kbuild 重新编译。已有 Makefile 的内部恢复行为由 Makefile 自己负责。两种模式的最终产物均受 Core 的构建结果确认和清理机制管理。更完整的 Target 使用方式见[目标与 Rule](../guide/targets-rules.md)。
 
-## 产物与共享符号
-
-成功后验证每个 `.ko` 是 ELF、vermagic 匹配 prepared release，并核对符号表。角色为 `primary/ko`（首模块）、`<module>.ko`、`symvers`、`abi`。`metadata.linux` 提供 kernelDir、实际 release、arch、moduleDir、模块名、输出、生成方式和 `innerJobs: 1`，不代表历史文件在本次请求已成功。
-
-消费者用 `symbolDeps: ['provider']` 自动依赖提供者并传入其当前 `symvers`，普通 `deps` 只表达生命周期/文件关系，不自动传符号表；外部已准备符号表用 `extraSymbols` 明列。两个 Profile 必须各有匹配的符号关系和私有目录。`jmake clean` 清理受管最终产物，不把私有 Kbuild 缓存或源树当成任意可删文件。
-
-回归定位为 `tests/acceptance/p2-linux.test.mjs`、`p2-review.test.mjs`。实际测试使用已准备内核输出，不把 Linux 6.6.157 作为强制版本；真实 UML 6.8.12/BusyBox 1.38.0 的运行证据在阶段记录中，硬件环境限制另列 E。
-
-Kbuild 表示范围比通用 argv 严格：kernel/M、生成成员和符号表路径接受 Unicode 字母数字及 `_ . / + @ -`，空白或无法安全表示的 make/shell 元字符在规划阶段诊断。include/显式 flags 另行引用，支持 flags 中 `$(src)`。真实样本的 UML release 是 6.8.12，不等同于 Ubuntu 6.8.0-138 发行 ABI；另一组目标 headers 为 7.0.0-44-generic。缺匹配树属于 E，不从源码版本冒认通过。
+Kbuild 的路径表示有额外限制。当前源码路径、内核目录和受管模块目录支持 Unicode 字母数字及 `_ . / + @ -`，遇到空白或无法表示的 Make 元字符时会在规划阶段诊断。真实构建回归位于 `tests/acceptance/p2-linux.test.mjs`。
