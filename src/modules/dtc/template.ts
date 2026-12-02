@@ -1,8 +1,10 @@
+import {beginTrace,traceCount} from '../../core/trace.js';
 import {Script} from 'node:vm';
 export interface RenderOptions {escape?:boolean;filename?:string;nodePath?:string}
 function output(value:any):string{return value==null?'':typeof value==='function'?output(value()):String(value)}
 function escape(value:any):string {if(typeof value!=='string')return output(value);const entities:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#47;'};return value.replace(/[&<>"'/]/g,c=>entities[c])}
 export function compile(source:string,options:RenderOptions={}){
+ const end=beginTrace('dtc.template.compile');traceCount('dtc.template.compile');try{
  if(typeof source!=='string')throw Error('DTC template source 必须是字符串');
  const filename=options.filename??'dtc-template',parts:string[]=[],mapping:number[]=[];
  const line=(position:number)=>1+(source.slice(0,position).match(/\n/g)?.length??0);
@@ -33,8 +35,11 @@ export function compile(source:string,options:RenderOptions={}){
  };
  let fn:(context:any,runtime:any)=>string;try{fn=new Script(parts.join('\n'),{filename}).runInThisContext()}catch(error){throw locate(error)}
  return (context:Record<string,any>={})=>{
+  const rendered=beginTrace('dtc.template.render');traceCount('dtc.template.render');try{
   const locals=new Proxy(context,{has(target,key){return typeof key==='string'&&(key.startsWith('__jmake')||key==='echo')?false:Reflect.has(target,key)}});
   try{return fn(locals,{output,escape})}catch(error){throw locate(error)}
+  }finally{rendered()}
  };
+ }finally{end()}
 }
 export function render(source:string,context:Record<string,any>={},options:RenderOptions={}){return compile(source,options)(context)}
