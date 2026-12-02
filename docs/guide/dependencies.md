@@ -33,12 +33,12 @@ export default async api => {
 
 ## 安装一个已取得的工具包
 
-继续使用[快速开始](start.md)保留的 `ReleaseDir`、`DemoRoot` 和 PATH。另建空工程，以固件工具的惰性帮助验证模块准备，不生成固件或连接设备：
+继续使用[快速开始](start.md)保留的 `DemoRoot` 和 PATH，并将 `ReleaseDir` 设为本地发行包目录。另建空工程，以固件工具的惰性帮助验证模块准备，不生成固件或连接设备：
 
 ```sh
 ModuleProject="$DemoRoot/modules"
 mkdir -p "$ModuleProject/tools"
-cp "$ReleaseDir/jmake-firmware-0.1.0-dev.1.tgz" "$ModuleProject/tools/"
+cp "$ReleaseDir/wmem-jmake-firmware-0.1.0.tgz" "$ModuleProject/tools/"
 cd "$ModuleProject"
 ```
 
@@ -47,7 +47,7 @@ cd "$ModuleProject"
 ```javascript
 export const install = {
     modules: {
-        "jmake-firmware": "file:./tools/jmake-firmware-0.1.0-dev.1.tgz"
+        "@wmem/jmake-firmware": "file:./tools/wmem-jmake-firmware-0.1.0.tgz"
     }
 }
 export default function () {}
@@ -64,7 +64,7 @@ jmake firmware --help
 模块也可来自实际 npm 版本或 Git URL/ref。只在 `default` 的配置函数内 `await use("包名")`，不要在模块顶层静态 import 尚待安装的包，否则会让安装入口也无法加载。上述完整例子只检查命令发现；在配置函数内使用 API 的片段为：
 
 ```javascript
-const firmware = await use("jmake-firmware")
+const firmware = await use("@wmem/jmake-firmware")
 // 再用其公开工厂声明 Target/Rule，或在 Task 中显式调用。
 ```
 

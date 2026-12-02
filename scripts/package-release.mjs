@@ -30,7 +30,7 @@ for(let i=0;i<repos.length;i++){
  if(command(repo,'git',['status','--porcelain'])||command(repo,'git',['rev-parse','HEAD'])!==record.commit)throw Error(`${record.name}打包期间工作树/HEAD变化；拒绝签发清单，请固定提交后重试`);
  record.tarball=packed.filename;record.integrity=packed.integrity;record.files=packed.files.map(f=>f.path);
  record.sha256=createHash('sha256').update(await fs.readFile(path.join(out,packed.filename))).digest('hex');
- record.sourceBundle=record.name+'.bundle';
+ record.sourceBundle=path.basename(repo)+'.bundle';
  command(repo,'git',['bundle','create',path.join(out,record.sourceBundle),'--all']);
  record.bundleSha256=createHash('sha256').update(await fs.readFile(path.join(out,record.sourceBundle))).digest('hex');
 }
@@ -41,7 +41,7 @@ const editor={id:editorMeta.publisher+'.'+editorMeta.name,version:editorMeta.ver
 const manuals=[];
 for(const [name,source,filename] of [['jmake','docs/preview/index.html','jmake-manual.html'],['jmake-ctest','../jmake-ctest/docs/preview/index.html','jmake-ctest-manual.html']]){
  await fs.copyFile(path.join(root,source),path.join(out,filename));
- manuals.push({name,filename,sourceCommit:records.find(record=>record.name===name).commit,sha256:createHash('sha256').update(await fs.readFile(path.join(out,filename))).digest('hex')});
+ manuals.push({name,filename,sourceCommit:records.find(record=>record.name==='@wmem/'+name).commit,sha256:createHash('sha256').update(await fs.readFile(path.join(out,filename))).digest('hex')});
 }
 const manifest={format:1,createdAt:new Date().toISOString(),node:process.version,npm:command(root,'npm',['--version']),platform:process.platform,arch:process.arch,kernel:os.release(),artifacts:records,editor,manuals,
  notes:['本地候选发行；未创建远端或push','源bundle含各独立Git仓历史/ref；npm tarball为消费入口','硬件/私服E项以验收报告为准；新临时前缀安装不代表跨宿主兼容']};

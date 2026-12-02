@@ -12,7 +12,7 @@
 FirmwareProject="$DemoRoot/firmware"
 mkdir -p "$FirmwareProject"
 cp -R "$InstalledCore/examples/firmware-pipeline/." "$FirmwareProject/"
-export JMAKE_FIRMWARE_PACKAGE="$ReleaseDir/jmake-firmware-0.1.0-dev.1.tgz"
+export JMAKE_FIRMWARE_PACKAGE="$ReleaseDir/wmem-jmake-firmware-0.1.0.tgz"
 cd "$FirmwareProject"
 jmake install
 jmake build upgrade -j 2
@@ -32,7 +32,7 @@ jmake firmware inspect build/upgrade/base/upgrade.bin --json
 ```sh
 ProbeProject="$DemoRoot/pyocd-check"
 mkdir -p "$ProbeProject/tools"
-cp "$ReleaseDir/jmake-pyocd-0.1.0-dev.1.tgz" "$ProbeProject/tools/"
+cp "$ReleaseDir/wmem-jmake-pyocd-0.1.0.tgz" "$ProbeProject/tools/"
 cd "$ProbeProject"
 printf '\000\001\002\003' > image.bin
 ```
@@ -41,7 +41,7 @@ printf '\000\001\002\003' > image.bin
 
 ```javascript
 export const install = {
-    modules: {"jmake-pyocd": "file:./tools/jmake-pyocd-0.1.0-dev.1.tgz"}
+    modules: {"@wmem/jmake-pyocd": "file:./tools/wmem-jmake-pyocd-0.1.0.tgz"}
 }
 export const pyocd = {
     chip: "cortex_m",
@@ -57,25 +57,23 @@ export default function () {}
 
 ## 从工程 .env 打开前台串口
 
-另建工程，将封存的 `jmake-console-0.1.0-dev.1.tgz` 放入其 tools 目录。以下是完整 `jmake.js`，读取工程同目录的 .env，缺文件时保留空配置：
+先在工程 `jmake.js` 声明插件，再运行 `jmake install`：
 
 ```javascript
-import {readFileSync} from "node:fs"
-import {parseEnv} from "node:util"
 export const install = {
-    modules: {"jmake-console": "file:./tools/jmake-console-0.1.0-dev.1.tgz"}
+    modules: {"@wmem/jmake-console": "0.1.0"}
 }
-export const console = {settings() {
-    let local = {}
-    try { local = parseEnv(readFileSync(new URL("./.env", import.meta.url), "utf8")) }
-    catch (error) { if (error.code !== "ENOENT") throw error }
-    return {port: process.env.BOARD_PORT ?? local.BOARD_PORT,
-            baud: process.env.BOARD_BAUD ?? local.BOARD_BAUD}
-}}
 export default function () {}
 ```
 
-`jmake install`、`jmake console --help` 不求值 settings，也不打开端口。真正会话须在 Linux 控制前台 TTY 中，指定实际可用且获准的端口后执行 `jmake console --port /实际端口 --baud 115200`；这是设备参数占位，不能照抄为现有设备名。也可在工程 .env 写实际 BOARD_PORT/BOARD_BAUD，再执行 `jmake console`。CLI 优先于显式工程字段，再到 settings，公开默认波特率为 115200；缺 port、错误 baud 或非前台 TTY 会在打开前拒绝。
+在同目录的 `.env` 中设置本机串口和波特率：
+
+```dotenv
+JMAKE_CONSOLE_PORT=/dev/ttyUSB0
+JMAKE_CONSOLE_BAUD=115200
+```
+
+在 Linux 前台终端执行 `jmake console`。临时换端口或波特率可用 `--port`、`--baud`；省略波特率时默认 115200。安装和帮助命令不会读取串口配置。
 
 串口为 raw 8N1、无流控，默认不主动翻转 DTR/RTS。stdout 是透明二进制 payload，诊断走 stderr；本地 Ctrl+C 的 0x03 被消费并退出，远端 0x03/NUL/0xff/CR/LF 原样传递。监护负责异常/取消后的恢复，默认串口恢复策略清 HUPCL/CRTSCTS；keep-configuration 保留配置。CTest 的机器协议不能走这个会消费本地 0x03 的人机循环。
 

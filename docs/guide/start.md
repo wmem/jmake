@@ -1,6 +1,6 @@
-# 安装发行包并运行第一个工程
+# 安装并运行第一个工程
 
-本页从现成的 `jmake-0.1.0-dev.6.tgz` 开始，把发行包内的 hello 复制到一个新目录，完成安装准备、查询、构建和实际运行。消费工程不需要 TypeScript、Core 源码或外部插件。
+本页从 npm 或本地 tgz 安装 Core，把包内的 hello 复制到一个新目录，完成安装准备、查询、构建和实际运行。消费工程不需要 TypeScript、Core 源码或外部插件。
 
 ## 检查运行条件
 
@@ -17,26 +17,24 @@ gcc --version
 
 ## 用个人 prefix 安装
 
-先取得已构建的本地发行目录。完整源码工作区内位于 `.cache/module-support-release`，其中应有 tgz 和 `manifest.json`。以下命令从工作区根执行；只有发行目录时直接把 `ReleaseDir` 设为该目录的绝对路径即可。`SourceRepo`、`InstallPrefix` 与 `ConsumerProject` 分别指源码、CLI 安装位置和工程，不能互相代替。
+以下命令从 npm 安装。已有本地发行文件时，把安装命令中的 `@wmem/jmake@0.1.0` 换成 `wmem-jmake-0.1.0.tgz` 的绝对路径。后续教程若以本地发行包举例，请将 `ReleaseDir` 设为存放这些 tgz 的目录。已经全局安装 Core 的用户也可以直接从 `$(npm root -g)/@wmem/jmake/examples/hello` 复制示例。
 
 ```sh
-SourceRepo="$(pwd)"
-ReleaseDir="${JMAKE_RELEASE:-$SourceRepo/.cache/module-support-release}"
 DemoRoot="$(mktemp -d "${TMPDIR:-/tmp}/jmake-hello.XXXXXX")"
 InstallPrefix="$DemoRoot/cli"
 ConsumerProject="$DemoRoot/hello"
 mkdir -p "$ConsumerProject" "$DemoRoot/npm-cache"
 export npm_config_cache="$DemoRoot/npm-cache"
 npm install --prefix "$InstallPrefix" --cache "$DemoRoot/npm-cache" \
-  "$ReleaseDir/jmake-0.1.0-dev.6.tgz"
+  @wmem/jmake@0.1.0
 export PATH="$InstallPrefix/node_modules/.bin:$PATH"
-InstalledCore="$InstallPrefix/node_modules/jmake"
+InstalledCore="$InstallPrefix/node_modules/@wmem/jmake"
 cp -R "$InstalledCore/examples/hello/." "$ConsumerProject/"
 cd "$ConsumerProject"
 jmake --version
 ```
 
-最后应显示 `0.1.0-dev.6`。复制的是已安装包内的完整示例，而不是从相邻源码目录偶然加载文件。不要在 prefix 的 `lib/node_modules/jmake` 内编辑工程；后面的相对路径都从 `ConsumerProject` 起算。
+最后应显示 `0.1.0`。复制的是已安装包内的完整示例，而不是从相邻源码目录偶然加载文件。不要在 prefix 的 `lib/node_modules/@wmem/jmake` 内编辑工程；后面的相对路径都从 `ConsumerProject` 起算。
 
 ## 先确认目标，再构建和运行
 

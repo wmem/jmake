@@ -1,6 +1,6 @@
 # 从 Git 安装 Core CLI
 
-Core 可以通过 npm 从 Git 源码构建并安装为全局 `jmake`。本仓尚未配置可发布的远端地址；下面使用环境变量传入你实际有权访问的 Core Git URL，不提供虚构的公共仓地址。四个插件仍由消费工程的 `install.modules` 安装，不需要全局安装。
+Core 可以通过 npm 从 Git 源码构建并安装为全局 `jmake`。Git 来源为当前仓库的 origin。四个插件仍由消费工程的 `install.modules` 安装，不需要全局安装。
 
 ## 准备环境并安装
 
@@ -9,14 +9,14 @@ Core 可以通过 npm 从 Git 源码构建并安装为全局 `jmake`。本仓尚
 先在终端把 `JMAKE_GIT_SOURCE` 设为真实的 `git+ssh` Core URL，可加 `#tag` 或 `#完整提交号` 固定版本，再执行：
 
 ```sh
-: "${JMAKE_GIT_SOURCE:?请先设置实际可访问的 Core Git URL，可包含 #ref}"
+JMAKE_GIT_SOURCE='git+ssh://git@github.com/wmem/jmake-core.git'
 JmakePrefix="${JMAKE_PREFIX:-$(npm prefix --global)}"
 npm install --global --install-links --prefix "$JmakePrefix" "$JMAKE_GIT_SOURCE"
 export PATH="$JmakePrefix/bin:$PATH"
 jmake --version
 ```
 
-本版本应输出 `0.1.0-dev.6`；安装其它固定版本时以该版本 package.json 为准。如果默认 prefix 不可写，可先设置 `JMAKE_PREFIX` 为自己的安装目录，无需改系统 npm 配置。
+本版本应输出 `0.1.0`；安装其它固定版本时以该版本 package.json 为准。如果默认 prefix 不可写，可先设置 `JMAKE_PREFIX` 为自己的安装目录，无需改系统 npm 配置。
 
 `--install-links` 是当前安装步骤的一部分。本次完整通过的组合是 Node 24.15.0 与 npm 11.12.1。Git 全局准备会继承全局参数，可能缺开发依赖或留下指向已删除临时 clone 的链接。Core 的准备脚本在这种不安全模式下明确报错，提示重试上述命令，而不宣称安装成功。它显式在源码目录运行局部依赖准备，阻止全局参数重定向；不修改 npm 本身或其它全局包。背景见 [npm 上游问题](https://github.com/npm/cli/issues/8440)。不带 `--install-links` 的全局 Git 命令不在当前已通过的安装路径内。
 
@@ -28,7 +28,7 @@ jmake --version
 
 ```sh
 HelloProject="$(mktemp -d /tmp/jmake-git-hello.XXXXXX)"
-cp -R "$JmakePrefix/lib/node_modules/jmake/examples/hello/." "$HelloProject/"
+cp -R "$JmakePrefix/lib/node_modules/@wmem/jmake/examples/hello/." "$HelloProject/"
 cd "$HelloProject"
 jmake install
 jmake build --list
@@ -43,7 +43,7 @@ jmake build hello
 更新时把 `JMAKE_GIT_SOURCE` 设为实际的新 ref，再运行同一安装命令。卸载只移除 CLI：
 
 ```sh
-npm uninstall --global --prefix "$JmakePrefix" jmake
+npm uninstall --global --prefix "$JmakePrefix" @wmem/jmake
 ```
 
 SSH 报错先用已有 Git/SSH 配置核对该仓可读；编译报错核对 `node --version`、`cc --version` 和 npm 锁定依赖的访问。不要使用 `--ignore-scripts` 安装未构建的 Git 源码，否则不会生成 CLI 运行文件。现成 tgz 已包含编译产物，普通安装不会重新下载编译器或执行同一源码构建；可改走[发行包安装](start.md)。

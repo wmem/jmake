@@ -1,6 +1,6 @@
 {
-  "name": "jmake",
-  "version": "0.1.0-dev.6",
+  "name": "@wmem/jmake",
+  "version": "0.1.0",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -35,5 +35,13 @@
   "devDependencies": {
     "@types/node": "24.3.0",
     "typescript": "5.9.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/wmem/jmake-core.git"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
   }
 }

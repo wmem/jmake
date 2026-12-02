@@ -44,7 +44,7 @@ jmake-pyocd 首版只支持 Linux，提供 jmake pyocd probes|flash|verify|readb
 
 `jmake console` 在前台独占输入与串口，沿用 stdin/stdout，诊断到 stderr。用户按本地 Ctrl+C 时消费 0x03，之前的字节被发送，之后停止；从板端收到的 0x03、NUL、0xff、CR/LF 原样写出。非 TTY、缺 port、非法或系统不支持的 baud、未知选项先报错。明确双端所有权：保存终端属性，使用 try/finally 和外层取消收束，关闭串口及锁，恢复本地终端。支持的串口 8N1/流控和 DTR/RTS 应明确；默认不主动翻转控制线。旧实现退出时清 HUPCL/CRTSCTS，另有 keep_configuration 防止板端日志被串口 echo；当前配置和恢复策略以插件手册为准，前台 PTY、取消及监护恢复已有独立回归；物理串口仍 E。不可承诺被 SIGKILL 的单进程还能运行 finally，必要时由前台父进程保管终端快照。
 
-工程可通过 Node 24 的 util.parseEnv 读工程自己的 .env，对外只给插件 port、baud。当前 CLI 显式值 > 工程对象求出的值 > 插件公开默认值；示例在工程对象内采用显式工程值 > 进程环境变量 > .env。port 缺失时报错，baud 默认 115200；空串、非十进制整数或不支持的速率不静默回退。文件可选，不自动向上查；只忽略 ENOENT，权限/字段值错误分别定位。Node parseEnv 对部分非赋值行宽容，若决定把这类行当语法错误，工程读取函数需另作校验；示例没有实现严格 dotenv 解析。不要提交包含本机路径或密钥的 .env，不将原文、完整环境或凭据写入帮助、图、报告；配置作者可以只读所需键。Core 不添加 dotenv 子系统。
+Console 插件通过 Node 24 的 util.parseEnv 读取所选工程根目录下的 .env，使用 JMAKE_CONSOLE_PORT 和 JMAKE_CONSOLE_BAUD。字段优先级为 CLI、工程显式字段、settings() 返回值、同名进程环境变量、.env、默认值。port 缺失时报错，baud 默认 115200。文件可选，不向上查找；只忽略 ENOENT，不修改进程环境。
 
 | 验收 | 独立证据 |
 | --- | --- |

@@ -70,7 +70,7 @@ test('Git CLI: explicit links, bare rejection, repeat/uninstall, tarball, build 
   const ref = await commit('fixture: current core source and Git preparation');
   const spec = `git+ssh://fixture.jmake.invalid${source}#${ref}`;
   const cli = path.join(prefix, 'bin/jmake');
-  const installed = path.join(prefix, 'lib/node_modules/jmake');
+  const installed = path.join(prefix, 'lib/node_modules/@wmem/jmake');
   const version = JSON.parse(await fs.readFile(path.join(source, 'package.json'))).version;
 
   const bare = await install(spec, [], {failure: true});
@@ -104,8 +104,8 @@ test('Git CLI: explicit links, bare rejection, repeat/uninstall, tarball, build 
     '--no-audit', '--no-fund', '--foreground-scripts', path.join(scratch, packed.filename)]);
   assert.doesNotMatch(tgz.stdout + tgz.stderr, /> .*prepare|> .*build/);
   assert.equal((await run(path.join(tgzPrefix, 'bin/jmake'), ['--version'])).stdout.trim(), version);
-  await absent(path.join(tgzPrefix, 'lib/node_modules/jmake/node_modules'));
-  await npm(['uninstall', '-g', '--prefix', prefix, '--cache', cache, 'jmake']);
+  await absent(path.join(tgzPrefix, 'lib/node_modules/@wmem/jmake/node_modules'));
+  await npm(['uninstall', '-g', '--prefix', prefix, '--cache', cache, '@wmem/jmake']);
   await absent(cli);
   await absent(installed);
 

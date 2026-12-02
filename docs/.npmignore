@@ -2,3 +2,5 @@ preview/
 **/*.log
 **/*.stdout
 **/*.stderr
+quality/review/native/selected-environment.txt
+quality/review/routes-read.txt

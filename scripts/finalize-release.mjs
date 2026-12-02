@@ -21,7 +21,7 @@ for(const pkg of after.artifacts){
   assert.equal(digest(await fs.readFile(path.join(dir,record.tarball))),record.sha256);
   assert.equal(digest(await fs.readFile(path.join(dir,record.sourceBundle))),record.bundleSha256);
  }
- if(pkg.name!=='jmake')assert.equal(pkg.sha256,old.sha256,pkg.name+' runtime archive changed');
+ if(pkg.name!=='@wmem/jmake')assert.equal(pkg.sha256,old.sha256,pkg.name+' runtime archive changed');
  else {
   const a=path.join(scratch,'tested'),b=path.join(scratch,'final');await fs.mkdir(a);await fs.mkdir(b);
   run('tar',['-xzf',path.join(tested,old.tarball),'-C',a]);run('tar',['-xzf',path.join(final,pkg.tarball),'-C',b]);
@@ -31,7 +31,7 @@ for(const pkg of after.artifacts){
   assert.deepEqual(await meta(a),await meta(b));checked.push({name:pkg.name,runtimeFiles:runtime(pkg).length,rule:'all bin/dist/native bytes and runtime package metadata identical'});
  }
  const repo=path.join(scratch,pkg.name+'.git');run('git',['clone','--bare',path.join(final,pkg.sourceBundle),repo]);
- const trees=pkg.name==='jmake'?['src','native']:pkg.name==='jmake-pyocd'?['dist','runtime']:pkg.name==='jmake-ctest'?['src','assets']:['src','native'];
+ const trees=pkg.name==='@wmem/jmake'?['src','native']:pkg.name==='@wmem/jmake-pyocd'?['dist','runtime']:pkg.name==='@wmem/jmake-ctest'?['src','assets']:['src','native'];
  for(const tree of trees)assert.equal(run('git',['--git-dir',repo,'rev-parse',pkg.commit+':'+tree]),run('git',['--git-dir',repo,'rev-parse',old.commit+':'+tree]),pkg.name+'/'+tree);
  checked.push({name:pkg.name,commit:pkg.commit,testedCommit:old.commit,trees});
 }

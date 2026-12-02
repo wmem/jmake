@@ -19,18 +19,18 @@ const run=(cwd,program,args,env={})=>{
 };
 test('独立前缀全局发行物：四内置、四Git包、真实CLI与当前CTest凭据',{timeout:180000},async()=>{
  const cache=path.join(scratch,'npm-cache'),prefix=path.join(scratch,'prefix');
- const core=manifest.artifacts.find(p=>p.name==='jmake');assert.ok(core);
+ const core=manifest.artifacts.find(p=>p.name==='@wmem/jmake');assert.ok(core);
  run(scratch,'npm',['install','--global','--prefix',prefix,'--cache',cache,path.join(release,core.tarball)]);
  const cli=path.join(prefix,'bin/jmake');assert.match(run(scratch,cli,['--version']),new RegExp(core.version.replaceAll('.','\\.')));
  const project=path.join(scratch,'consumer');await fs.mkdir(project);
  const modules={};
- for(const pkg of manifest.artifacts.filter(p=>p.name!=='jmake')){
+ for(const pkg of manifest.artifacts.filter(p=>p.name!=='@wmem/jmake')){
   const bare=path.join(scratch,pkg.name+'.git');run(scratch,'git',['clone','--bare',path.join(release,pkg.sourceBundle),bare]);
   modules[pkg.name]='git+'+pathToFileURL(bare).href+'#'+pkg.commit;
  }
- await fs.cp(path.join(prefix,'lib/node_modules/jmake/examples/generated'),project,{recursive:true});
+ await fs.cp(path.join(prefix,'lib/node_modules/@wmem/jmake/examples/generated'),project,{recursive:true});
  await fs.writeFile(path.join(project,'math_test.c'),'#include <cautest/cautest.h>\nCAUTEST_CASE(add){CAUTEST_EXPECT_EQ_INT(4,2+2);}\nCAUTEST_SUITE(math,CAUTEST_CASE_ENTRY(add));\n');
- await fs.cp(path.join(prefix,'lib/node_modules/jmake/examples/firmware-pipeline'),path.join(project,'arm'),{recursive:true});
+ await fs.cp(path.join(prefix,'lib/node_modules/@wmem/jmake/examples/firmware-pipeline'),path.join(project,'arm'),{recursive:true});
  const initialConfig=await fs.readFile(path.join(project,'jmake.js'),'utf8');await fs.writeFile(path.join(project,'jmake.js'),initialConfig.replace('export default async function','async function configureGenerated'));
  const extra=`\nimport {appendFileSync} from 'node:fs';\nexport const install={modules:${JSON.stringify(modules)}};\nexport const firmware={jobs:{product:{operation:'product',output:'build/release/product.bin',values:{name:'release',version:'1'}}}};\nexport const pyocd={chip:'offline-only',image:'build/arm/base/arm.elf',memory:{start:0x08004000,size:0x10000}};\nexport const console={settings(){throw Error('help/install must not open serial or read local settings')}};\nexport const ctest={jobs:f=>[f.native({id:'math',tests:['math_test.c'],suites:['math']})]};\nimport configureFirmware from './arm/jmake.js';\nexport default async api=>{await configureGenerated(api);await configureFirmware(api)};\nexport const beforeBuild=()=>appendFileSync(new URL('./hooks',import.meta.url),'before\\n');\nexport const afterBuild=()=>appendFileSync(new URL('./hooks',import.meta.url),'after\\n');\n`;
  await fs.appendFile(path.join(project,'jmake.js'),extra);
@@ -38,7 +38,7 @@ test('独立前缀全局发行物：四内置、四Git包、真实CLI与当前CT
  assert.equal(command('install','--list').modules.length,4);await assert.rejects(fs.access(path.join(project,'hooks')));
  command('install');await assert.rejects(fs.access(path.join(project,'hooks')));
  const locked=JSON.parse(await fs.readFile(path.join(project,'.jmake/modules/package-lock.json'),'utf8'));
- for(const pkg of manifest.artifacts.filter(p=>p.name!=='jmake'))assert.match(locked.packages['node_modules/'+pkg.name].resolved,new RegExp(pkg.commit));
+ for(const pkg of manifest.artifacts.filter(p=>p.name!=='@wmem/jmake'))assert.match(locked.packages['node_modules/'+pkg.name].resolved,new RegExp(pkg.commit));
  for(const name of ['firmware','pyocd','console','ctest'])run(scratch,cli,['-P',project,name,'--help']);
  command('dtc');
  const firmware=command('firmware','product');assert.equal(firmware.graph.status,'success');assert.equal(firmware.values.name,'release');

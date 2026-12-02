@@ -1,10 +1,10 @@
 import {fileURLToPath} from 'node:url';
 export const install = {
-    modules: {'jmake-firmware': process.env.JMAKE_FIRMWARE_PACKAGE ?? '../../packages/jmake-firmware'}
+    modules: {'@wmem/jmake-firmware': process.env.JMAKE_FIRMWARE_PACKAGE ?? '../../packages/jmake-firmware'}
 };
 export default async function ({use, target}) {
     const {binary, gcc} = await use('@jmake/c');
-    const fw = await use('jmake-firmware');
+    const fw = await use('@wmem/jmake-firmware');
     const source = fileURLToPath(new URL('./app.c', import.meta.url));
     const script = fileURLToPath(new URL('./app.ld', import.meta.url));
     target('arm', binary({
