@@ -7,7 +7,8 @@ import {spawnSync} from 'node:child_process';
 const cli=path.resolve(import.meta.dirname,'../../bin/jmake.mjs');
 for(const name of ['hello','generated'])test('可复制手册工程 '+name+' 的正式CLI查询/首次并行/no-op/运行/clean',async t=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-manual-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
- await fs.cp(path.resolve(import.meta.dirname,'../../examples',name),dir,{recursive:true});
+ const source=path.resolve(import.meta.dirname,'../../examples',name);
+ await fs.cp(source,dir,{recursive:true,filter:file=>!path.relative(source,file).split(path.sep).some(part=>['build','.jmake','.jmake-lock','node_modules'].includes(part))});
  const run=(...args)=>{const r=spawnSync(process.execPath,[cli,'-P',dir,...args,'--json'],{encoding:'utf8'});assert.equal(r.status,0,r.stdout+r.stderr);return JSON.parse(r.stdout)};
  run('install');run('build','--list');run('build','--plan');
  const build=run('build','-j4'),hello=build.instances.find(i=>i.name==='hello'),exe=hello.artifacts.executable;
