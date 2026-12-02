@@ -155,3 +155,21 @@ cmlib导出异步sources({modules=['core'],os?,cpu?,adapters=[],integrations=[]}
 ## MCU007 · 2026-12-02 · 旧App ELF安全封装缺陷 · 技术修复
 
 原Xmake和首次Jmake的App section均从08008000起，但GNU ld自动PT_LOAD把ELF文件头映射到08000000前缀，现行严格PyOCD按实际下载段拒绝；不放宽App允许分区。显式PHDRS只排除该前缀，原flash flags7、data/bss/heap/stack完整tuple保留，额外TCM段为空。Main同objects旧文本重链实证全部27个section字段和字节（含symbols/reloc/debug）、entry/ARMflags、RAW BIN逐字节相同；非作者另树独立重复通过。无MCU运行、存储边界、ABI或协议变化，不是新增产品范围。原27份DTC对照现在明确26份全文byte等同，App LDS仅剥离带标记PHDR封装后原section全文byte等同；不能继续声称27份原始文件全同。实现b11058d，Root73e1bd1接三工具命名导出。
+
+## MCU008 · 2026-12-02 · I023范围收窄及可重定位交付
+
+MCU006不再等待沉默：任务书M4允许差异认可或回退。非作者原例证实System没有标准C Run Step时在建立Session前拒绝，原2→新4不属于已批准“真实CTP目录完成后纯空Case”的窄范围。按原行为兼容回退，仅内部reason使该预检selection_error恢复2，不改变错误文案、真实CTP空Case4、空Job4、普通0、断言FAIL1或实际buildERROR2。CTest独立fix/ky3134-system-case源码55117d4与新包0.1.1 SHA60e4d422...3777，经Main和另一位独立Reviewer实际tar空cache复验六路通过，合独立main27460c3/fea8850。旧0.1.0包/封存件不动；不是未经批准新增D语义，用户先前未答的选择已按任务书回退分支解决。
+
+产品2f00022真实install--update更新模块锁与五包SHA；包目录默认改为工程../../../packages（与../../../deps同级），JMAKE_RELEASE仍可显式覆盖。Main在该结构真实npm安装自然生成稳定相对锁路径../../../../../packages，避免空bundle恢复时因安装路径制造tracked锁dirty；不手工改锁。安装和后续命令需保持同一来源声明；Main一次遗漏env被正确拒绝，保留原失败后用相同声明复验。
+
+当前工具完整检查：Core dev4原261项首轮259通过、1项旧Xspm参照布局缺失失败、1项旧CLI参数未给而skip；补齐只读旧仓symlink和dev3实际CLI后相关6/6通过0skip。首轮失败不冒充全PASS；测试写入79份旧证据及1034新结果均只在独立tools工作树，已压缩归档后恢复原tracked证据，移除临时链接，source clean，原63封存件逐字节不变。新CTests源码相关49与Main/Reviewer实际包六路也通过。
+
+## MCU009 · 2026-12-02 · 用户明确接受System --case退出4 · 覆盖MCU008的回退选择
+
+用户现已回复此前异步问题，明确选择“接受既有Jmake退出码4（推荐）”。问题已披露实际原2/新4、两边都拒绝且零测试动作，因此按最新明确授权让本工程的System显式--case拒绝返回4。原I023批准文案仅涵盖真实CTP目录后空Case；此处是用户现在明确认可的范围扩展，不能倒称原始合同已覆盖。理由是新前端统一未选中分类；影响仅匹配精确2的调用脚本需接受4，仍为selection_error并不运行步骤或设备动作。
+
+此前按任务书允许回退的CTest0.1.1/六路复验/三profile完整矩阵及candidate001/002均保留原版本证据，不覆盖或伪称符合最新4。Worker正发布独立新0.1.2：仅无标准RunStep且显式--case预检4，无case的其它不支持override仍2，真实CTP空Case4、空Job4、断言1、基础错误2不变。Main与Reviewer将对实际新tar定点复验，更新新锁/源后重新冻结最终包。原release0.1.0及封存Jmake签收件仍不改。
+
+## MCU010 · 2026-12-02 · 最终软件交付签收
+
+冻结源74dac4e、manifest3c7f52bd3a5393bbe459c7ef0c2b6ff221fc7594c8e578e053b7cbc77a5c3bfe。Core4/CTest0.1.2及三个原设备包，10源码bundle+5包+267本次成功产物+当前MCU HTML。Main新三profile各103/2401/89receipt全PASS，最终空prefix/cache真实455CC/4Base/Host11/Case4/offline+source clean通过。非作者cc75d1e、1e5a8b0一次空HOME/cache本地离线消费四Base/Host/Driver有效场景、267hash/12实例/LOAD/CRC/3页5链接均PASS，无未闭A/严重B。其额外alias断言不属合同，原失败记录保留，只读验证器收敛，不重跑产品或改冻件。原63封存件及旧四库原HEAD/clean已复核，性能慢于旧工具如实交付；E硬件/私服/其它宿主继续明确。后补报告/交接/本地归档不重打已签软件。

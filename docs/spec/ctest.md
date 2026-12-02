@@ -48,4 +48,4 @@ export const ctest = {
 {% reference project="jmake-ctest" id="jmake-ctest:use:index" label="按 Native/Kernel/Driver/MCU/System/Workflow 选场景" /%}
 {% reference project="jmake-ctest" id="jmake-ctest:use:build-provider" label="本次构建与 receipt 的当前 API" /%}
 
-I023 是已批准的窄行为差异：旧纯空 Case 的退出码 2，当前插件为 4；不能把它写成全部保留旧退出行为。原/新行为、理由和影响详见独立插件迁移映射。实机 MCU/烧录/读回仍为 E，模拟 transport 不代替硬件签收。
+I023 是已批准的窄行为差异：真实 CTP 目录完成后的纯空 Case 由旧2改为4。后续KY3134迁移MCU009中用户又明确接受System无标准RunStep且显式`--case`的拒绝由旧2改为4，仍为selection_error且零步骤；0.1.2仅扩展这个场景，没有Case的其它不支持覆盖仍为2。不能把这些差异写成全部保留旧退出行为。原/新行为、理由和影响详见独立插件迁移映射。实机 MCU/烧录/读回仍为 E，模拟 transport 不代替硬件签收。
