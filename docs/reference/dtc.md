@@ -33,7 +33,7 @@
 
 ## 求值和输出边界
 
-需要同时读取数据字段和创建规则时，可显式调用一次 `prepareDTC`，从 `generation.tree` 读取字段并使用同次准备的 `rules`，避免先 evaluate 再 dtcRules 的重复求值。该函数不接受外部旧 tree，也不跨调用缓存；旧 evaluate、prepareGeneration 和 dtcRules 仍各自重新求值。实际规则执行时仍新建 Worker，并重新检查动态依赖及生成错误。
+需要同时读取数据字段和创建规则时，可显式调用一次 `prepareDTC`，从 `generation.tree` 读取字段并使用同次准备的 `rules`，避免先 evaluate 再 dtcRules 的重复求值。`generation.tree` 是模板渲染后的树；模板通过 root 合法修改它时，该树不等同于独立 evaluate 的先验树，调用者应按实际模板语义选择。该函数不接受外部旧 tree，也不跨调用缓存；旧 evaluate、prepareGeneration 和 dtcRules 仍各自重新求值。实际规则执行时仍新建 Worker，并重新检查动态依赖及生成错误。
 
 每个请求新建 Worker，避免 ESM 传递缓存或全局API跨请求污染。同步 require(esm) 支撑嵌套 include，按真实发起脚本解释相对路径；执行链带 top-level await 时明确失败。最终数据中的函数、特殊实例、循环、undefined 等给出字段路径，不通过 JSON 静默丢弃。
 
