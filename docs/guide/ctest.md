@@ -56,7 +56,7 @@ cat "$ResultDir/math/receipt-nativeCompile-math.json"
 
 ## 深入其它测试场景
 
-下面的入口由当前联合手册组合；独立离线产物没有包含目标时，弱引用会明确提示，不跳到错误页面。
+下面的稳定入口指向对应独立手册；独立离线产物没有包含目标时，弱引用会明确提示，不跳到错误页面。
 
 - {% reference project="jmake-ctest" id="jmake-ctest:use:scenarios:native-c" label="Native 工程与参数详解" /%}；源码位置 `../jmake-ctest/docs/usage/scenarios/native-c.md`。
 - {% reference project="jmake-ctest" id="jmake-ctest:use:build-provider" label="构建凭据和已有 Jmake Target" /%}。

@@ -1,6 +1,6 @@
 # 安装发行包并运行第一个工程
 
-本页从现成的 `jmake-0.1.0-dev.2.tgz` 开始，把发行包内的 hello 复制到一个新目录，完成安装准备、查询、构建和实际运行。消费工程不需要 TypeScript、Core 源码或外部插件。
+本页从现成的 `jmake-0.1.0-dev.5.tgz` 开始，把发行包内的 hello 复制到一个新目录，完成安装准备、查询、构建和实际运行。消费工程不需要 TypeScript、Core 源码或外部插件。
 
 ## 检查运行条件
 
@@ -13,30 +13,30 @@ ninja --version
 gcc --version
 ```
 
-封存测试使用 Node 24.15.0、npm 11.12.1、Ninja 1.11.1、GCC 13.3.0。这是已测组合，不是对其它系统的推定。缺工具时先准备本机运行环境，普通构建不会安装系统包。
+既有软件验收使用 Node 24.15.0、npm 11.12.1、Ninja 1.11.1、GCC 13.3.0。这是已测组合，不是对其它系统的推定。缺工具时先准备本机运行环境，普通构建不会安装系统包。
 
 ## 用个人 prefix 安装
 
-先取得封存发行目录。完整源码工作区内位于 `release/final`，其中应有 tgz 和 `manifest.json`。以下命令从工作区根执行；只有发行目录时直接把 `ReleaseDir` 设为该目录的绝对路径即可。`SourceRepo`、`InstallPrefix` 与 `ConsumerProject` 分别指源码、CLI 安装位置和工程，不能互相代替。
+先取得已构建的本地发行目录。完整源码工作区内位于 `.cache/clean-release`，其中应有 tgz 和 `manifest.json`。以下命令从工作区根执行；只有发行目录时直接把 `ReleaseDir` 设为该目录的绝对路径即可。`SourceRepo`、`InstallPrefix` 与 `ConsumerProject` 分别指源码、CLI 安装位置和工程，不能互相代替。
 
 ```sh
 SourceRepo="$(pwd)"
-ReleaseDir="$SourceRepo/release/final"
+ReleaseDir="$SourceRepo/.cache/clean-release"
 DemoRoot="$(mktemp -d "${TMPDIR:-/tmp}/jmake-hello.XXXXXX")"
 InstallPrefix="$DemoRoot/cli"
 ConsumerProject="$DemoRoot/hello"
 mkdir -p "$ConsumerProject" "$DemoRoot/npm-cache"
 export npm_config_cache="$DemoRoot/npm-cache"
-npm install --global --prefix "$InstallPrefix" --cache "$DemoRoot/npm-cache" \
-  "$ReleaseDir/jmake-0.1.0-dev.2.tgz"
-export PATH="$InstallPrefix/bin:$PATH"
-InstalledCore="$(npm root --global --prefix "$InstallPrefix")/jmake"
+npm install --prefix "$InstallPrefix" --cache "$DemoRoot/npm-cache" \
+  "$ReleaseDir/jmake-0.1.0-dev.5.tgz"
+export PATH="$InstallPrefix/node_modules/.bin:$PATH"
+InstalledCore="$InstallPrefix/node_modules/jmake"
 cp -R "$InstalledCore/examples/hello/." "$ConsumerProject/"
 cd "$ConsumerProject"
 jmake --version
 ```
 
-最后应显示 `0.1.0-dev.2`。复制的是已安装包内的完整示例，而不是从相邻源码目录偶然加载文件。不要在 prefix 的 `lib/node_modules/jmake` 内编辑工程；后面的相对路径都从 `ConsumerProject` 起算。
+最后应显示 `0.1.0-dev.5`。复制的是已安装包内的完整示例，而不是从相邻源码目录偶然加载文件。不要在 prefix 的 `lib/node_modules/jmake` 内编辑工程；后面的相对路径都从 `ConsumerProject` 起算。
 
 ## 先确认目标，再构建和运行
 

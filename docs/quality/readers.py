@@ -6,12 +6,12 @@ ROOT = Path(__file__).resolve().parents[2]
 p = argparse.ArgumentParser()
 p.add_argument('task', choices=['hello','native'])
 args = p.parse_args()
-source = ROOT / ('README.md' if args.task == 'hello' else '../jmake-ctest/README.md')
+source = ROOT / ('docs/guide/start.md' if args.task == 'hello' else '../jmake-ctest/README.md')
 text = source.read_text()
 fences = re.findall(r'^```(\w+)[^\n]*\n(.*?)^```', text, re.M | re.S)
 shell = [code for language, code in fences if language == 'sh']
 if args.task == 'hello':
-    body = shell[0]
+    body = shell[1] + "\n" + shell[2]
 else:
     js = next(code for language, code in fences if language == 'js')
     c = next(code for language, code in fences if language == 'c')
@@ -28,7 +28,7 @@ for kind in ['user','global']:
     env['NPM_CONFIG_' + kind.upper() + 'CONFIG'] = str(config)
 result = subprocess.run(['bash','-x',str(script)], cwd=ROOT, env=env, text=True, capture_output=True)
 (cache / (args.task + '.log')).write_text(result.stdout + result.stderr)
-record = {'task':args.task, 'source':str(source.relative_to(ROOT)), 'sourceSha256':hashlib.sha256(source.read_bytes()).hexdigest(), 'command':['bash','-x',str(script)], 'cwd':str(ROOT), 'exitCode':result.returncode, 'evidence':str(cache.relative_to(ROOT)), 'NODE_PATH':'', 'npmConfig':'isolated empty user/global; cache/prefix from tutorial'}
+record = {'task':args.task, 'source':os.path.relpath(source, ROOT), 'sourceSha256':hashlib.sha256(source.read_bytes()).hexdigest(), 'command':['bash','-x',str(script)], 'cwd':str(ROOT), 'exitCode':result.returncode, 'evidence':str(cache.relative_to(ROOT)), 'NODE_PATH':'', 'npmConfig':'isolated empty user/global; cache/prefix from tutorial'}
 (cache / (args.task + '.json')).write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n')
 print(json.dumps(record,ensure_ascii=False,indent=2))
 raise SystemExit(result.returncode)
