@@ -2,6 +2,14 @@
 
 **最终已确认**　@jmake/dtc 是内置 Command + API + 文件 Rule 插件；jmake.js 顶层导出 dtc 配置。数据脚本注入 dtc_include/get/update/replace/remove 等函数，并允许普通 JS import；同步 include 必须保持即时合并。模板保留四种简洁标签，代码为 JavaScript，不使用 Lua/EJS，不再有 Action。**已批准的首版限制**：数据依赖链不支持 top-level await；跨执行隔离返回的最终全局树为可序列化结构化数据。**主动 jmake dtc 不默认执行 Project/Target 构建 Hook**，与 Rule 生成共享必要的受管输出、锁和失败保护。函数签名集中在[DTC API](../reference/dtc.md)，底层 Worker 为隔离实现，正式渲染/构建和旧Lua字节差分已[独立复验](../development/p4-review.md)。[实验](../plan/research.md)、[最终决策](../plan/decisions.md)。
 
+## 命名分组的执行边界
+
+当前顶层配置为 `DTCGroups = Record<string, DTCConfig>`，每个名称有一份完整单组配置。命令位置参数和三个生成 API 的 group 选项精确选择一组，省略时选择全部组。生成 API 的返回、CLI JSON 和旧接口迁移见 [DTC API](../reference/dtc.md)。底层 evaluate/query/prepareGeneration 仍接收单组配置，数据脚本和模板语义不因分组而改变。
+
+各组各自创建 Worker，不共享 ESM 缓存或活动根。只选择一组时不求值其他组的数据和模板。所有选中组的准备、重复输出和历史所有权检查先于执行；重复输出包括正式文件和调试文件。全部组按配置枚举顺序逐组执行，期间持有工程锁；执行失败停止后续组，已经成功的组不回滚。不提供隐式组间依赖排序。
+
+组名与现有生成器配置共同决定生产者身份，并进入执行参数；命令和 Rule 的规则一致。命令按组记录独立引用，避免不同组或 Core Target 的引用键碰撞。相同数据内容、额外输入成员变化、跨 Profile 冲突及历史清理继续按原有文件图语义处理。查询和计划不写正式/调试输出或构建锁，不调用构建 Hook。
+
 ## include 返回的那一刻能看到什么
 
 以 `/home/mem/test/dtc/src/app/data/data-loader.js` 的 loadModule、merge.js、各 path 操作为顺序与类型参照。旧 QuickJS 的 transformDataModule 主动拒绝 import，这个限制已被本轮方向覆盖。`dtc_include(path)` 在调用点同步执行被包含文件；文件体可以先修改活动根，再把其 default 普通对象深合并，返回后调用者立即能查到结果。可只有副作用而无 default。最外层文件的 default 最后并入。对象逐键递归、数组整体覆盖，同类标量覆盖，null 与 null 可合并，类型冲突或非对象 default 报文件和字段路径。按规范化文件名成功后去重；正在执行的 include 链递归进入时给环路径，失败不标成功。旧实现对盘符/UNC 有比较规则；当前路径身份以正式实现和路径回归为准；不把旧 QuickJS 的盘符/UNC 规则当作本版跨平台承诺。

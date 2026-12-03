@@ -1,5 +1,4 @@
-// Non-author probes for Graph request-local inspection and explicit DTC composition.
-// Run after the owner has built the selected runtime; no product source is edited.
+// 独立验证当前 Core 的文件图检查、恢复和 DTC 组合；运行前先构建本仓实现。
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -25,7 +24,7 @@ export default ({target,task})=>{
 };`;
 try{
  const graph=[];
- for(const [name,cli]of [['observed',path.join(root,'.cache/observed-runtime/bin/jmake.mjs')],['current',path.join(root,'bin/jmake.mjs')]]){
+ for(const [name,cli]of [['current',path.join(root,'bin/jmake.mjs')]]){
   const dir=await fixture('graph-'+name,graphSource,{'deep/source':'first',outside:'OUTSIDE'}),result=run(cli,dir,['sequence','--json']);
   for(const key of ['first','repaired','final'])assert.equal(result[key].status,'success',key);
   assert.equal(result.missing.status,'failed');assert.deepEqual(result.missing.instances,['b','c']);assert.match(result.missing.message,/Missing regular input:.*deep\/source.*build\/b/);assert.equal(result.bAbsent,true);
@@ -46,7 +45,7 @@ try{
   const repaired=run(cli,dir,['build','p','--json','-j','2']);assert.equal(repaired.status,'success');assert.equal(await fs.readFile(path.join(dir,'started'),'utf8'),'yes','next ordinary CLI request must really execute after recovery');assert.equal(await fs.readFile(path.join(dir,'build/b'),'utf8'),'payload');assert.deepEqual(await fs.readdir(path.join(state,'pending')),[]);native.push({preserve,first:first.status,unsafeExit:bad.status,pendingAfterRefusal:pending.length,nextCLI:repaired.status,writerActuallyRetried:true,outsideUnchanged:true});
  }
  const source=`import fs from 'node:fs';const config={data:'data.mjs',metadata:false,inputs:['count'],tpl:[{files:['value.tpl'],out:'build/value.txt'}]};
- export default async({task,use,target})=>{const dtc=await use('@jmake/dtc');task('prepare',async ctx=>{const p=await dtc.prepareDTC(config,{projectDir:ctx.paths.projectDir});return {tree:p.generation.tree,content:p.generation.files[0].content,outputs:p.rules[0].outputs,preparedOutputs:p.generation.outputs}});task('legacy',async ctx=>{await dtc.dtcRules(config,{projectDir:ctx.paths.projectDir});return {count:Number(fs.readFileSync(new URL('./count',import.meta.url),'utf8'))}});target('generated',{async resolve(ctx){const p=await dtc.prepareDTC(config,{projectDir:ctx.paths.projectDir});return {outputs:p.generation.outputs,artifacts:{primary:p.generation.outputs[0]},rules:p.rules}}});};`;
+ export default async({task,use,target})=>{const dtc=await use('@jmake/dtc');task('prepare',async ctx=>{const p=await dtc.prepareDTC({main:config},{projectDir:ctx.paths.projectDir});return {tree:p.groups.main.tree,content:p.groups.main.files[0].content,outputs:p.rules[0].outputs,preparedOutputs:p.groups.main.outputs}});task('legacy',async ctx=>{await dtc.dtcRules({main:config},{projectDir:ctx.paths.projectDir});return {count:Number(fs.readFileSync(new URL('./count',import.meta.url),'utf8'))}});target('generated',{async resolve(ctx){const p=await dtc.prepareDTC({main:config},{projectDir:ctx.paths.projectDir});return {outputs:p.groups.main.outputs,artifacts:{primary:p.groups.main.outputs[0]},rules:p.rules}}});};`;
  const dir=await fixture('dtc-composition',source,{'count':'0','data.mjs':`import fs from 'node:fs';const file=new URL('./count',import.meta.url),value=Number(fs.readFileSync(file,'utf8'))+1;fs.writeFileSync(file,String(value));export default {node:{enable:true,match:'*.tpl',value}};`,'value.tpl':'{{ value }}'}),cli=path.join(root,'bin/jmake.mjs');
  const prepared=[];
  for(const expected of [1,2]){const result=run(cli,dir,['prepare','--json']);assert.equal(result.tree.node.value,expected);assert.equal(result.content,String(expected));assert.deepEqual(result.outputs,result.preparedOutputs);await assert.rejects(fs.access(path.join(dir,'build/value.txt')));prepared.push(result);}

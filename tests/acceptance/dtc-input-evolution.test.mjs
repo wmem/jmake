@@ -25,7 +25,7 @@ async function fixture(t,name) {
   await put('other.mjs',`export default {board:{enable:true,match:'*.tpl',value:'OTHER'}};`);
   await put('tpl/base.tpl','{{ root.name ?? "NO_METADATA" }}|{{ value }}');await put('tpl/other.tpl','OTHER_TEMPLATE:{{ value }}');
   await put('wrapper','PREFIX\n{{.}}\nSUFFIX');
-  await put('jmake.js',`import {readFileSync} from 'node:fs';const read=file=>JSON.parse(readFileSync(new URL(file,import.meta.url),'utf8'));export const dtc={data:'data.mjs',inputs:read('./input-list.json'),tpl:[{files:['tpl/base.tpl'],out:'build/shared.txt'}],debugDataOut:'build/debug.json',...read('./variant.json')};export default async({use,rule,target})=>{const {dtcRules}=await use('@jmake/dtc');const rules=await dtcRules(dtc,{projectDir:import.meta.dirname});rules.forEach(rule);for(const name of ['a','b'])target(name,{outputs:rules.flatMap(item=>item.outputs),artifacts:{primary:rules[0].outputs[0]}});};`);
+  await put('jmake.js',`import {readFileSync} from 'node:fs';const read=file=>JSON.parse(readFileSync(new URL(file,import.meta.url),'utf8'));export const dtc={main:{data:'data.mjs',inputs:read('./input-list.json'),tpl:[{files:['tpl/base.tpl'],out:'build/shared.txt'}],debugDataOut:'build/debug.json',...read('./variant.json')}};export default async({use,rule,target})=>{const {dtcRules}=await use('@jmake/dtc');const rules=await dtcRules(dtc,{projectDir:import.meta.dirname});rules.forEach(rule);for(const name of ['a','b'])target(name,{outputs:rules.flatMap(item=>item.outputs),artifacts:{primary:rules[0].outputs[0]}});};`);
   return {root,put,run,text,observations};
 }
 
