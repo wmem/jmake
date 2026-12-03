@@ -25,7 +25,7 @@ test('jmodules 根锁可提交 Git，忽略私有目录后 fresh clone 按锁恢
  for(const name of ['tool','jmake.js'])await fs.cp(path.join(root,name),path.join(project,name),{recursive:true});
  const nodeManifest='{"name":"consumer","version":"9.0.0","type":"module"}\n',nodeLock='{"name":"consumer","lockfileVersion":3,"packages":{}}\n';
  await fs.writeFile(path.join(project,'package.json'),nodeManifest);await fs.writeFile(path.join(project,'package-lock.json'),nodeLock);
- await fs.writeFile(path.join(project,'.gitignore'),'.jmake/\n.jmake-lock\n');git(project,'init','-b','main');
+ await fs.writeFile(path.join(project,'.gitignore'),'.jmake/\n');git(project,'init','-b','main');
  ok(run(project,['install']));const lock=await fs.readFile(path.join(project,'jmodules-lock.json'),'utf8'),data=JSON.parse(lock);
  assert.equal(data.lockfileVersion,3);assert.equal(data.packages[''].dependencies.probe,'file:../../tool');
  assert.equal(await fs.readFile(path.join(project,'package.json'),'utf8'),nodeManifest);assert.equal(await fs.readFile(path.join(project,'package-lock.json'),'utf8'),nodeLock);

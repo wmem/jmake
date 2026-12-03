@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { realpath, writeFile, mkdtemp, rm } from 'node:fs/promises';
+import { realpath, writeFile, mkdtemp, rm, mkdir, lstat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,11 @@ export async function withProjectLock<T>(projectDir:string, fn:()=>Promise<T>|T,
  const inherited=storage.getStore();
  if(inherited?.project===project) {if(signal?.aborted) throw abortError();return fn();}
  if(signal?.aborted) throw abortError();
- const child=spawn(runnerPath,['--lock',path.join(project,'.jmake-lock'),String(process.pid)],{stdio:['pipe','pipe','pipe']});
+ const state=path.join(project,'.jmake');
+ try {await mkdir(state);}catch(error:any){if(error.code!=='EEXIST')throw error;}
+ if(!(await lstat(state)).isDirectory())throw Error(`工程状态路径必须是实际目录，不能使用符号链接: ${state}`);
+ if(signal?.aborted)throw abortError();
+ const child=spawn(runnerPath,['--lock',path.join(state,'project.lock'),String(process.pid)],{stdio:['pipe','pipe','pipe']});
  const session:Session={project,child,closed:false,queue:Promise.resolve()};
  // Cancellation may close the guardian before the final protocol write.
  child.stdin.on('error',()=>{if(!session.closed)child.kill('SIGTERM')});

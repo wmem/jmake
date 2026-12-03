@@ -108,4 +108,33 @@ export default function () {}
 | Git 源码 | install.spm、`spm-lock.json` 及可访问的来源 | 工作区处于锁定提交，必要初始化完成 |
 | 机器准备状态 | 由 install 再生成，不把 node_modules 当作跨机器凭据 | 本轮 install 正常退出，不能只凭复制过来的锁声明已就绪 |
 
-安装失败先看是 npm、Installer、源包初始化还是 install.after；修复首因后重试。`jmake clean` 管构建产物，不删除依赖工作区。下一页把内置 [DTC 生成文件接入编译](tools.md)，无需安装外部模板工具。
+安装失败先看是 npm、Installer、源包初始化还是 install.after；修复首因后重试。`jmake clean` 管构建产物，不删除依赖工作区。
+
+## 自动生成的文件放在哪里
+
+下面按默认配置区分版本输入、本机状态和构建产物。根目录的两份版本锁用于在新机器恢复依赖，其余状态通常不需要提交；没有声明相应依赖或执行相关操作时，不会生成表中的全部内容。
+
+| 路径 | 生成内容和用途 | Git 管理建议 |
+| --- | --- | --- |
+| `jmodules-lock.json`、`spm-lock.json` | 工具模块版本及 Git 源码提交锁 | 提交 |
+| `.jmake/project.lock` | 安装、构建、写图、清理共用的互斥锁；通常为空，锁状态在操作系统内核 | 忽略，运行期间不能删除或替换 |
+| `.jmake/modules/` | npm 工作清单和锁副本、node_modules、loader.mjs、ready.json | 忽略，由 install 恢复 |
+| `.jmake/spm/state.json` | 本机源码依赖与初始化状态 | 忽略，由 install 生成 |
+| `deps/` | SPM 下载的源码工作区，可配置 installDir 或依赖 path | 依赖由 SPM 恢复时忽略；删除前检查是否有本地修改 |
+| `build/.jmake/` | build-*.ninja、ownership.json、Ninja 的 .ninja_log/.ninja_deps、执行记录、恢复记录和备份 | 忽略；异常构建留下的记录用于后续恢复 |
+| `build/<target>/base/`、`build/<target>/profiles/<profile>/` | 对象、程序、库、depfile、compile_commands.json、按需生成的响应文件；内核模块还包括 linux-plan.json、kbuild/Makefile、.ko 和符号信息 | 忽略；buildRoot 可改，路径随之改变 |
+| 系统临时目录的 `jmake-run-*/argv` | Core 向受锁保护的原生执行器传递命令参数，命令结束后清理 | 不在工程内，无需提交 |
+
+在默认目录布局下，消费工程的 `.gitignore` 可写为：
+
+```gitignore
+/.jmake/
+/build/
+/deps/
+```
+
+`.jmake/` 可以忽略，但不要在 Jmake 运行时删除整个目录，否则会连同互斥锁一起删除。`clean` 按所有权记录清理构建产物，保留工程状态和锁。`kernelModule({makefile})` 模式会在指定 Makefile 目录运行 make，外部 Makefile 决定其中间产物的位置；DTC 的 out、`build --generate --output` 和工程自定义 Rule/Hook 也可显式输出到其他路径，需要按实际配置管理。
+
+插件也有各自的输出：pyOCD 的 Python 环境和依赖安装缓存默认位于 `.jmake/pyocd/`、`.jmake/pyocd-cache/`；Jmake CTest 的缓存、工作文件、生成文件和报告默认位于 `build/.ctest/`。Console 的串口互斥文件在系统 `/tmp/jmake-console-<uid>/`，Firmware 使用配置指定的 output，不额外固定创建工程根目录文件。`.env` 是用户配置输入，工具读取它但不会自动创建。
+
+下一页把内置 [DTC 生成文件接入编译](tools.md)，无需安装外部模板工具。

@@ -24,6 +24,8 @@ Git 默认安装远端默认分支，可在 URL 末尾加 `#<提交号>` 固定�
 
 工程安装的工具模块使用根 `jmodules-lock.json` 锁定 npm/Git 依赖，源码依赖使用根 `spm-lock.json`。两份锁应提交到 Git；`.jmake/` 保存本机安装树和状态，可以整体忽略。详情见[依赖教程](docs/guide/dependencies.md)与[安装和锁规范](docs/spec/install.md)。
 
+Core 的工程互斥锁位于 `.jmake/project.lock`，构建产物及 Ninja 状态默认在 `build/`，SPM 源码默认在 `deps/`。[自动文件清单](docs/guide/dependencies.md#自动生成的文件放在哪里)说明各目录的用途和 Git 管理方式；运行期间不能删除工程 `.jmake/`。
+
 ## 拆分本地配置
 
 `jmake.js` 的配置函数中可直接加载相对路径 JS：

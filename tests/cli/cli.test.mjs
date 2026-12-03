@@ -66,7 +66,7 @@ test('queries emit parseable JSON without Hook or file execution; P preserves pr
  for(const query of ['--list','--show','--plan','--generate']) {
   const result=successful(await run(dir,['build',query,'--json','-j2']));JSON.parse(result.stdout);assert.match(result.stderr,/configuration log/);
   await assert.rejects(fs.access(path.join(dir,'events')));await assert.rejects(fs.access(path.join(dir,'build/pair/base/out')));
-  if(query!=='--generate') {await assert.rejects(fs.access(path.join(dir,'build')));await assert.rejects(fs.access(path.join(dir,'.jmake-lock')))}
+  if(query!=='--generate') {await assert.rejects(fs.access(path.join(dir,'build')));await assert.rejects(fs.access(path.join(dir,'.jmake')))}
  }
  assert.match((await run(dir,['build','--plan','--show','--json','-j2'])).stderr,/mutually exclusive/);
  const where=JSON.parse(successful(await run(dir,['where','--json'])).stdout);
@@ -191,6 +191,6 @@ test('unconfirmed outputs are recovered before the next beforeBuild scan',async(
 test('plan validates missing inputs without preparing them; build prepares before resolve',async()=>{
  const dir=await fixture(`import fs from 'node:fs';export const beforeBuild=ctx=>fs.writeFileSync(ctx.paths.projectDir+'/source','ready');export default ({target})=>target('one',{outputs:['build/one'],rules:[{inputs:['source'],outputs:['build/one'],command:['cp','source','build/one']}]});`);
  const query=await run(dir,['build','one','--plan','--json','-j2']);assert.equal(query.code,1);assert.match(query.stderr,/Missing regular input.*source/);assert.equal(JSON.parse(query.stdout).status,'failed');
- await assert.rejects(fs.access(path.join(dir,'source')));await assert.rejects(fs.access(path.join(dir,'build')));await assert.rejects(fs.access(path.join(dir,'.jmake-lock')));
+ await assert.rejects(fs.access(path.join(dir,'source')));await assert.rejects(fs.access(path.join(dir,'build')));await assert.rejects(fs.access(path.join(dir,'.jmake')));
  successful(await run(dir,['build','one','--json','-j2']));assert.equal(await fs.readFile(path.join(dir,'build/one'),'utf8'),'ready');
 });

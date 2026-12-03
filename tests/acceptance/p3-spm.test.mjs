@@ -82,7 +82,7 @@ test('根 spm-lock.json 可在忽略 .jmake 的工程提交，fresh clone 仍恢
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-spm-root-lock-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
  const origin=await source(root,'origin',{source:'v1','jmake.js':`import {writeFileSync} from 'node:fs';export const install={spm:{init:ctx=>writeFileSync(ctx.paths.projectDir+'/.jmake/prepared',ctx.commit)}};`});
  const pinned=git(origin,'rev-parse','HEAD');
- const project=await source(root,'project',{'.gitignore':'.jmake/\n.jmake-lock\ndeps/\n','jmake.js':`export const install={spm:{dependencies:{sample:${JSON.stringify(origin+'#main')}}}};`});
+ const project=await source(root,'project',{'.gitignore':'.jmake/\ndeps/\n','jmake.js':`export const install={spm:{dependencies:{sample:${JSON.stringify(origin+'#main')}}}};`});
  ok(run(project,['install']));const lock=await fs.readFile(path.join(project,'spm-lock.json'),'utf8');
  assert.equal(git(project,'check-ignore','.jmake/spm/state.json'),'.jmake/spm/state.json');
  assert.equal(spawnSync('git',['-C',project,'check-ignore','--no-index','spm-lock.json']).status,1);

@@ -70,7 +70,34 @@ test('argv/cwd/env are preserved, declared depfile required; standalone Ninja ex
 test('project lock serializes competing writers and is reentrant',async t=>{
  const p=await fixture(t),events=[];let enter;const entered=new Promise(r=>enter=r);
  const first=withProjectLock(p,async()=>{events.push('first');enter();await withProjectLock(p,async()=>events.push('nested'));await delay(80);events.push('released');});await entered;
+ const file=path.join(p,'.jmake/project.lock'),before=await stat(file,{bigint:true});
+ assert.equal(before.size,0n);assert.equal(await has(path.join(p,'.jmake-lock')),false);
  const second=withProjectLock(p,async()=>events.push('second'));await Promise.all([first,second]);assert.deepEqual(events,['first','nested','released','second']);
+ const after=await stat(file,{bigint:true});assert.equal(after.ino,before.ino);assert.equal(after.dev,before.dev);
+ assert.equal(await readFile(file,'utf8'),'');
+});
+
+test('clean --all preserves the project lock file and project installation state',async t=>{
+ const p=await fixture(t);await run(p,[copy('build/a')],[instance(p,'a:',['build/a'])]);
+ const file=path.join(p,'.jmake/project.lock'),before=await stat(file,{bigint:true});
+ const state=path.join(p,'.jmake/retained-install-state');await writeFile(state,'keep');
+ await withProjectLock(p,async()=>{
+  assert.deepEqual(await cleanGraph(p,'build',undefined,true),[path.join(p,'build/a')]);
+  assert.equal((await stat(file,{bigint:true})).ino,before.ino);
+ });
+ await withProjectLock(p,async()=>assert.equal((await stat(file,{bigint:true})).ino,before.ino));
+ assert.equal(await readFile(state,'utf8'),'keep');assert.equal(await has(path.join(p,'.jmake-lock')),false);
+});
+
+test('project lock rejects redirected state paths and remains absent for an already cancelled request',async t=>{
+ const p=await fixture(t),external=path.join(p,'external');await mkdir(external);await symlink(external,path.join(p,'.jmake'));
+ await assert.rejects(withProjectLock(p,()=>assert.fail('不能在重定向目录中执行')),/工程状态路径/);
+ assert.equal(await has(path.join(external,'project.lock')),false);
+ await rm(path.join(p,'.jmake'));await writeFile(path.join(p,'.jmake'),'file');
+ await assert.rejects(withProjectLock(p,()=>assert.fail('不能使用普通文件作目录')),/工程状态路径/);
+ await rm(path.join(p,'.jmake'));const controller=new AbortController();controller.abort();
+ await assert.rejects(withProjectLock(p,()=>assert.fail('取消后不应执行'),controller.signal),{name:'AbortError'});
+ assert.equal(await has(path.join(p,'.jmake')),false);
 });
 
 async function until(predicate){for(let i=0;i<400;i++){if(await predicate()) return;await delay(10);}throw Error('timed out');}
