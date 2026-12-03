@@ -2,6 +2,6 @@
 
 这里集中记录发行版可调用的 API，避免教程、规范和阶段报告分别维护签名。先按用途选一页，再查页面指出的 TypeScript 声明；`src` 声明与对应单测是精确字段的事实依据。使用步骤在[用户指南](../guide/index.mdoc)，生命周期和失败约束在[行为规范](../spec/index.mdoc)。
 
-写普通目标、文件 Rule 或命令，读 [Core](core.md)。编译用户态程序和库，读 [C/GCC](c.md)；编译外部内核模块，读 [Linux/Kbuild](linux.md)。准备源码依赖读 [SPM](spm.md)，由数据生成文件读 [DTC](dtc.md)。独立工具的 API 由各包自己的使用手册维护，主仓不另列一套签名。
+写普通目标、文件 Rule 或命令，读 [Core](core.md)。编译用户态程序和库，读 [C/GCC/Clang](c.md)；编译外部内核模块，读 [Linux/Kbuild](linux.md)。准备源码依赖读 [SPM](spm.md)，由数据生成文件读 [DTC](dtc.md)。独立工具的 API 由各包自己的使用手册维护，主仓不另列一套签名。
 
 修改实现时，先从 [Agent 任务路由](../agent/routes.md)找到相关测试。`docs/plan` 是批准决策及历史方案，`docs/development` 是实施和审阅记录；两者不作为另一份当前 API 定义。

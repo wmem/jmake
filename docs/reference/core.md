@@ -59,9 +59,15 @@ log(message: unknown): void
 exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResult>
 ```
 
-`BuildOptions` 为 `jobs?`、`verbose?`、`explain?`、`signal?`。`ExecOptions` 为 `cwd?`、`env?`、`stdio?: 'inherit'|'pipe'`、`signal?`、`allowFailure?`；结果为 `{code, stdout, stderr}`。非零默认抛错，默认 cwd 是工程根。
+`BuildOptions` 为 `jobs?`、`verbose?`、`explain?`、`signal?`、`parameters?`。`ExecOptions` 为 `cwd?`、`env?`、`stdio?: 'inherit'|'pipe'`、`signal?`、`allowFailure?`；结果为 `{code, stdout, stderr}`。非零默认抛错，默认 cwd 是工程根。
 
 `target()` 只查询已解析描述，不构建也不签发成功证明。Task/Command 可等待 `build()`；Hook、Installer、配置和规划阶段不能递归构建。`buildTransient()` 使用同一完整生命周期，但只在本次请求增加临时声明，不重新执行工程 default。`managed()` 使用同一锁、所有权和失败保护，**不调用构建 Hook**。锁可重入，长操作须传播取消信号。
+
+### 传递本次构建的参数
+
+Task 或插件可以调用 `ctx.build(['module'], {parameters: {linux: {kernelDir: '/prepared/kernel', arch: 'um'}}})`。`parameters` 是本次请求的只读数据，从 `dependencies`、`beforeBuild/before` 到 `resolve/after/afterBuild` 均可通过 `ctx.parameters` 读取；`buildTransient` 同样支持。省略时为空对象，下一次请求不会继承上次参数，也不修改全局环境或工程声明。
+
+参数只能包含有限数字、字符串、布尔、null、普通对象和数组；Core 独立复制并递归冻结，循环、函数及有状态对象会报错。Core 只传递数据，各模块自行解释字段。模块必须将影响构建的参数反映到 Rule 命令、输入或输出中；参数本身不是隐式文件依赖，也不会触发整个工程无条件重建。
 
 ## Command 与 Task
 

@@ -1,12 +1,13 @@
 import {access,glob,readFile,realpath,stat} from 'node:fs/promises';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import type {Context,Hook,Ref,Resolved,Rule,TargetSpec} from '../../core/types.js';
 import type {LinuxPlan} from './runner.js';
 
 export interface KernelModuleOptions {
  /** files 与 makefile 二选一，所有相对路径均以工程根目录为基准。 */
- kernelDir:string; name?:string; modules?:string[]; arch?:string; crossCompile?:string;
+ kernelDir?:string; name?:string; modules?:string[]; arch?:string; crossCompile?:string;
  files?:string[]; includes?:string[]; makefile?:string; outputDir?:string;
  defines?:string[]|Record<string,string|number|boolean>; cflags?:string[]; ldflags?:string[];
  /** 单次 Kbuild 的并行任务数，默认为 1。 */
@@ -25,6 +26,20 @@ function merged(ctx:Context,options:KernelModuleOptions):KernelModuleOptions {
  const value={...base,...profile} as KernelModuleOptions;
  for(const key of ['files','includes','cflags','ldflags','extraSymbols','symbolDeps','deps'] as const) if(base[key]||profile[key]) value[key]=[...(base[key]??[]),...(profile[key]??[])];
  value.makeVars={...base.makeVars,...profile.makeVars};value.env={...base.env,...profile.env};
+ const request=ctx.parameters?.linux;
+ if(request!==undefined){
+  if(!request||typeof request!=='object'||Array.isArray(request))throw Error('parameters.linux must be an object');
+  for(const key of Object.keys(request))if(!['kernelDir','arch','crossCompile','extraSymbols','extraSymbolsByTarget'].includes(key))throw Error('Unknown parameters.linux field: '+key);
+  for(const key of ['kernelDir','arch','crossCompile'] as const)if(request[key]!==undefined){if(typeof request[key]!=='string')throw Error('parameters.linux.'+key+' must be a string');value[key]=request[key];}
+  if(request.extraSymbols!==undefined){if(!Array.isArray(request.extraSymbols)||request.extraSymbols.some((file:any)=>typeof file!=='string'))throw Error('parameters.linux.extraSymbols must be a string array');value.extraSymbols=[...value.extraSymbols??[],...request.extraSymbols];}
+  if(request.extraSymbolsByTarget!==undefined){
+   const scoped=request.extraSymbolsByTarget;
+   if(!scoped||typeof scoped!=='object'||Array.isArray(scoped)||Object.values(scoped).some((files:any)=>!Array.isArray(files)||files.some((file:any)=>typeof file!=='string')))throw Error('parameters.linux.extraSymbolsByTarget must map target names to symbol arrays');
+   const exact=ctx.name+':'+(ctx.profile??''),fallback=(ctx.profile??null)===(ctx.spec?.defaultProfile??null)?ctx.name:undefined;
+   const selected=Object.hasOwn(scoped,exact)?scoped[exact]:fallback&&Object.hasOwn(scoped,fallback)?scoped[fallback]:[];
+   value.extraSymbols=[...value.extraSymbols??[],...selected];
+  }
+ }
  const asList=(v:any):string[]=>Array.isArray(v)?v:Object.entries(v??{}).filter(([,item])=>item!==false).map(([key,item])=>item===true?key:key+'='+item);
  const definitions=new Map<string,string>();for(const item of [...asList(base.defines),...asList(profile.defines)]) definitions.set(item.split('=')[0],item);value.defines=[...definitions.values()];return value;
 }
@@ -50,7 +65,9 @@ async function resolveModule(ctx:Context,options:KernelModuleOptions):Promise<Re
  if(!ctx.paths.targetDir) throw Error('kernelModule requires an instance targetDir');
  if(typeof config.kernelDir!=='string'||!config.kernelDir) throw Error('kernelModule requires kernelDir for the actual prepared target kernel');
  const kernelDir=makePath(await realpath(absolute(project,config.kernelDir)));
- const targetDir=makePath(ctx.paths.targetDir),moduleDir=path.join(targetDir,'kbuild');
+ // 仅编码内核路径身份：不同请求内核使用独立工作目录，不做文件内容变更检测。
+ const variant=ctx.parameters?.linux?createHash('sha256').update(kernelDir).digest('hex').slice(0,16):undefined;
+ const targetDir=makePath(variant?path.join(ctx.paths.targetDir,'kernels',variant):ctx.paths.targetDir),moduleDir=path.join(targetDir,'kbuild');
  const kernel=await preparedKernel(kernelDir,config.arch),modules=(config.modules??[config.name??ctx.name!]).map(safeName);
  if(!modules.length||new Set(modules).size!==modules.length) throw Error('Declare unique module names');
 
@@ -97,17 +114,18 @@ async function resolveModule(ctx:Context,options:KernelModuleOptions):Promise<Re
  flags.push(...config.cflags??[]);
  if(mode==='generated'&&flags.length) body+='ccflags-y += '+flags.map(flag).join(' ')+'\nasflags-y += '+flags.map(flag).join(' ')+'\n';
  if(mode==='generated'&&config.ldflags?.length) body+='ldflags-y += '+config.ldflags.map(flag).join(' ')+'\n';
- const symbols=(config.extraSymbols??[]).map(file=>absolute(project,file));
+ const symbols=(config.extraSymbols??[]).map(file=>absolute(project,file)),symbolDependencies:string[]=[];
  for(const ref of config.symbolDeps??[]) {const dependency=ctx.target(ref),info=dependency.metadata.linux;
   if(!dependency.artifacts.symvers||!info) throw Error('Symbol dependency has no kernelModule symvers role: '+JSON.stringify(ref));
   if(info.release!==kernel.release||info.arch!==kernel.arch||info.kernelDir!==kernelDir) throw Error('Kernel symbol dependency ABI does not match: '+dependency.key);
-  symbols.push(dependency.artifacts.symvers);
+  symbolDependencies.push(dependency.key);symbols.push(dependency.artifacts.symvers);
  }
+ const symbolFiles=[...new Set(symbols)].filter(file=>path.resolve(file)!==path.join(moduleDir,'Module.symvers'));
  const makeExecutable=await executable(config.make??'make',project,config.env??{}),makeVars={...config.makeVars};
  for(const key of Object.keys(makeVars)) if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)||['M','MO','O','KBUILD_EXTMOD','KBUILD_EXTMOD_OUTPUT','KBUILD_OUTPUT','KBUILD_SRC','MAKEFLAGS','MFLAGS','MAKE','srctree','objtree','src','obj'].includes(key)) throw Error('Reserved or invalid Kbuild makeVar: '+key);
  if(makeVars.ARCH!==undefined&&String(makeVars.ARCH)!==kernel.arch) throw Error('makeVars.ARCH conflicts with prepared arch');delete makeVars.ARCH;
  if(makeVars.KBUILD_EXTRA_SYMBOLS!==undefined) throw Error('Use extraSymbols or symbolDeps instead of makeVars.KBUILD_EXTRA_SYMBOLS');
- if(config.crossCompile) makeVars.CROSS_COMPILE=config.crossCompile;
+ if(config.crossCompile!==undefined) makeVars.CROSS_COMPILE=config.crossCompile;
 
  if(config.ldflags?.length){
   if(makeVars.LDFLAGS_MODULE!==undefined) throw Error('Use ldflags or makeVars.LDFLAGS_MODULE, not both');
@@ -120,20 +138,20 @@ async function resolveModule(ctx:Context,options:KernelModuleOptions):Promise<Re
    makeVars.KCFLAGS=flags.map(flag).join(' ');
   }
  }
- const variables=['ARCH='+kernel.arch,...Object.entries(makeVars).map(([key,value])=>key+'='+value),...(symbols.length?['KBUILD_EXTRA_SYMBOLS='+symbols.map(makePath).join(' ')]:[])];
+ const variables=['ARCH='+kernel.arch,...Object.entries(makeVars).map(([key,value])=>key+'='+value),...(symbolFiles.length?['KBUILD_EXTRA_SYMBOLS='+symbolFiles.map(makePath).join(' ')]:[])];
  const makeArgs=makefile?['-j'+jobs,'-f',path.basename(makefile),...variables]:['-j'+jobs,'-C',kernelDir,'M='+moduleDir,...variables,'modules'];
  const cwd=makefile?path.dirname(makefile):moduleDir;
  const outputDir=makefile?absolute(project,config.outputDir??cwd):moduleDir;
  const symvers=path.join(moduleDir,'Module.symvers'),ko=modules.map(name=>path.join(moduleDir,name+'.ko')),abiFile=path.join(moduleDir,'.jmake-abi.json'),outputs=[...ko,symvers,abiFile];
  const manifest:LinuxPlan={version:2,mode,kernelInputs:kernel.inputs,targetDir,moduleDir,kernelDir,release:kernel.release,arch:kernel.arch,sources,makefileText:body,makeExecutable,makeArgs,cwd,outputDir,env:config.env??{},modules,outputs,abiFile};
  const manifestFile=path.join(targetDir,'linux-plan.json'),encoded=Buffer.from(JSON.stringify(manifest)+'\n').toString('base64'),chunks=encoded.match(/.{1,24000}/g)??[];
- const inputs=[manifestFile,helper,makeExecutable,...kernel.inputs,...sources,...(makefile?[makefile]:[]),...symbols];
+ const inputs=[manifestFile,helper,makeExecutable,...kernel.inputs,...sources,...(makefile?[makefile]:[]),...symbolFiles];
  const rules:Rule[]=[
   {outputs:[manifestFile],inputs:[helper],command:[process.execPath,helper,'--manifest',manifestFile,...chunks],restat:true,description:'Plan kernel module '+modules.join(', ')},
   {inputs,outputs,command:[process.execPath,helper,'--build',manifestFile],always:true,restat:true,env:config.env,description:`Kbuild ${modules.join(', ')} (${kernel.release}, ARCH=${kernel.arch}, -j${jobs})`}
  ];
  const artifacts:Record<string,string>={primary:ko[0],ko:ko[0],symvers,abi:abiFile};for(let i=0;i<modules.length;i++) artifacts[modules[i]+'.ko']=ko[i];
- return {outputs,artifacts,rules,metadata:{...config.metadata,linux:{kernelDir,release:kernel.release,arch:kernel.arch,moduleDir,modules,ko,symvers,abi:abiFile,innerJobs:jobs,mode}}};
+ return {outputs,artifacts,rules,metadata:{...config.metadata,linux:{kernelDir,release:kernel.release,arch:kernel.arch,moduleDir,modules,ko,symvers,symbolDependencies,abi:abiFile,innerJobs:jobs,mode}}};
 
 }
 /** Describe an isolated external Kbuild module through the public Target/Rule API. */

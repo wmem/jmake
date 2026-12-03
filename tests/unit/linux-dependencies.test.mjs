@@ -28,3 +28,15 @@ for(const absolute of [false,true])test(`Kbuild 文件依赖保留 Make 语义�
  await writeFile(script,'changed linker');await run('make',['--no-print-directory'],{cwd:root});assert.notEqual(await time(output),before);assert.equal(await readFile(output,'utf8'),'payload');
  const prior=await time(record);await trackCommandInputs(root,kernel,process.env);assert.equal(await time(record),prior);
 });
+
+test('请求符号按完整目标/Profile 匹配，默认实例不会污染其他 Profile',async t=>{
+ const {kernelModule}=await import('../../dist/modules/linux/index.js');
+ const p=await mkdtemp('/tmp/jmake-linux-parameters-');t.after(()=>rm(p,{recursive:true,force:true}));
+ for(const [file,text]of Object.entries({'Makefile':'# fixture','.config':'CONFIG_UML=y\nCONFIG_MODULES=y\n','include/config/kernel.release':'unit','include/config/auto.conf':'','include/generated/autoconf.h':'','Module.symvers':'','module.c':'int module;'})){await mkdir(p+'/'+file.substring(0,file.lastIndexOf('/')+1),{recursive:true});await writeFile(p+'/'+file,text);}
+ const spec=kernelModule({defaultProfile:'release',files:['module.c'],profiles:{release:{},debug:{}}});
+ const extraSymbolsByTarget={'module':['default.symvers'],'module:debug':['debug.symvers'],'module:':['base.symvers']};
+ for(const [profile,expected,absent]of [['release','default.symvers','debug.symvers'],['debug','debug.symvers','default.symvers'],[null,'base.symvers','default.symvers']]){
+  const result=await spec.resolve({name:'module',profile,spec,parameters:{linux:{kernelDir:p,extraSymbols:['runtime.symvers'],extraSymbolsByTarget}},paths:{projectDir:p,buildRoot:p+'/build',targetDir:p+'/build/module/'+(profile??'base')}});
+  const inputs=result.rules.at(-1).inputs;assert(inputs.includes(p+'/'+expected));assert(inputs.includes(p+'/runtime.symvers'));assert(!inputs.includes(p+'/'+absent));
+ }
+});

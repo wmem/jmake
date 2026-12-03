@@ -5,7 +5,7 @@ import type {BuildOptions, BuildResult, Context, ExecOptions, ExecResult, GraphR
 
 export interface ContextServices {
  paths:Paths; instance?:Instance; defaults?:Record<string,unknown>; options?:Record<string,any>; args?:string[];
- signal?:AbortSignal; json?:boolean; phase?:string; update?:boolean;
+ signal?:AbortSignal; json?:boolean; phase?:string; update?:boolean; parameters?:Readonly<Record<string,any>>;
  target:(ref:Ref)=>Readonly<Instance>; use:(name:string)=>Promise<any>;
  build:(refs?:Ref[],options?:BuildOptions)=>Promise<BuildResult>;
  buildTransient?:(targets:Record<string,TargetSpec>,refs?:Ref[],options?:BuildOptions)=>Promise<BuildResult>;
@@ -15,6 +15,7 @@ export function createContext(services:ContextServices):Context {
  const {instance}=services;
  const signal=services.signal??new AbortController().signal;
  const context:Context={
+  parameters:services.parameters??Object.freeze({}),
   paths:instance?.paths??services.paths,name:instance?.name,profile:instance?.profile,
   artifacts:instance?.resolved?{...instance.artifacts}:undefined,defaults:services.defaults,
   config:instance?.config,spec:instance?.spec,options:services.options??{},args:services.args??[],signal,update:services.update,

@@ -64,7 +64,7 @@ target('driver', kernelModule({
 
 | 参数 | 含义 |
 | --- | --- |
-| `kernelDir` | 必填，目标内核的已准备构建目录 |
+| `kernelDir` | 目标内核的已准备构建目录；普通构建必填，请求提供 parameters.linux.kernelDir 时可省略 |
 | `files` / `makefile` | 二选一，源码列表或可执行 Makefile 路径 |
 | `name` / `modules` | 模块名，默认使用 Target 名。Makefile 模式可声明多个模块 |
 | `outputDir` | Makefile 模式的原始产物目录，按工程根目录解析 |
@@ -82,9 +82,25 @@ target('driver', kernelModule({
 
 `jmake build -jN` 控制外层 Ninja 并发，`kernelModule({jobs})` 控制单次 make 并发，两个值独立。`makeVars` 不能覆盖 `M`、`O`、`MO`、Make 调度参数等由构建流程控制的变量。
 
+## 从当前构建请求接收内核
+
+插件先准备测试内核时，可通过 `BuildOptions.parameters.linux` 传入 `kernelDir`、`arch`、`crossCompile` 和 `extraSymbols`。前三个字段覆盖声明中的对应值，`extraSymbols` 追加到本次构建涉及的各模块。还可用 `extraSymbolsByTarget: {目标名: [符号表路径]}` 仅向指定实例追加符号表，键使用 Core Ref 字符串：目标名选择默认 Profile，target:profile 指定 Profile，target: 选择基础实例。这样避免把该目标自身或下游符号表传回它的依赖，造成构建环；空 `crossCompile` 明确选择本机工具链。其他字段会报错。未提供请求参数时，保持原来的 `kernelDir` 配置方式；两处都未提供内核目录则报错。
+
+```js
+// 声明一次，由调用者提供本次使用的内核。
+const {kernelModule} = await use('@jmake/linux')
+target('cmoe', kernelModule({default: false, files: ['src/**/*.c'], includes: ['include']}))
+// Task/Command 中：
+await ctx.build(['cmoe'], {parameters: {linux: {kernelDir: preparedKernel, arch: 'um'}}})
+```
+
+这是调用片段，`preparedKernel` 必须指向实际准备好的内核目录。请求模式将产物放在实例下的 `kernels/<内核路径标识>/kbuild/`，不同测试内核不会覆盖彼此产物；路径标识只编码内核目录，不做文件内容 hash。消费者应读取当前请求的 `ko/symvers/abi` 角色，不拼接工作目录。已有 Makefile 的原始输出隔离仍由该 Makefile 负责。
+
+Core 仅提供通用请求数据和内置 Linux 构建能力。CTest 如何自动准备 UML、传递符号并加载模块，由独立插件负责；Core 不导入或依赖 CTest。
+
 ## 产物、依赖和恢复
 
-成功后校验每个 `.ko` 的 ELF 格式和 vermagic，vermagic 必须匹配指定内核的 release。公开角色为 `primary`、`ko`、`<module>.ko`、`symvers` 和 `abi`。`metadata.linux` 中包含实际架构、release、模式、输出路径和 `innerJobs`。
+成功后校验每个 `.ko` 的 ELF 格式和 vermagic，vermagic 必须匹配指定内核的 release。公开角色为 `primary`、`ko`、`<module>.ko`、`symvers` 和 `abi`。`metadata.linux` 中包含实际架构、release、模式、输出路径、`innerJobs` 和显式符号依赖的实例键 `symbolDependencies`。后者供运行宿主按符号依赖顺序加载模块，Core 自身只负责构建。
 
 用 `symbolDeps: ['provider']` 可以建立依赖，并把提供者的当前 `symvers` 传入 `KBUILD_EXTRA_SYMBOLS`。提供者与消费者必须使用相同的内核构建目录、架构和 release。`extraSymbols` 用于另外准备的符号表。普通 `deps` 仅建立目标依赖关系。
 

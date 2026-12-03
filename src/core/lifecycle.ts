@@ -1,5 +1,6 @@
 import {traceAsync} from './trace.js';
 import {randomUUID} from 'node:crypto';
+import {requestParameters} from './parameters.js';
 import {createContext} from './context.js';
 import {prepareGraph,runGraph,recoverGraph} from './graph.js';
 import {withProjectLock} from './lock.js';
@@ -19,7 +20,7 @@ export class Lifecycle {
   registry.contextFactory=(instance,phase)=>this.context(phase??'resolve',instance);
  }
  context(phase='task',instance?:Instance,options:Record<string,any>={},args:string[]=[]):Context {
-  return createContext({paths:{projectDir:this.projectDir,buildRoot:this.registry.buildRoot},instance,defaults:this.registry.defaultOptions,phase,options,args,json:this.json,signal:this.currentOptions.signal??this.signal,
+  return createContext({paths:{projectDir:this.projectDir,buildRoot:this.registry.buildRoot},instance,defaults:this.registry.defaultOptions,phase,options,args,json:this.json,signal:this.currentOptions.signal??this.signal,parameters:this.currentOptions.parameters,
    target:ref=>{
     const target=this.registry.get(ref);
     if(instance) {
@@ -60,7 +61,7 @@ export class Lifecycle {
   const result:BuildResult={requestId:randomUUID(),status:'failed',projectDir:this.projectDir,buildRoot:this.registry.buildRoot,instances:[],edges:[]};
   try {
    return await withProjectLock(this.projectDir,async()=>{
-    this.currentOptions={...options,signal};
+    this.currentOptions={...options,signal,parameters:requestParameters(options.parameters)};
     let instances:Instance[]=[],phase='selection',active:InstanceResult|undefined;
     const states=new Map<string,InstanceResult>();
     try {

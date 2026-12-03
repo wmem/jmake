@@ -1,6 +1,6 @@
 # Jmake Core
 
-Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.4.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
+Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.5.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
 
 ## 支持哪些功能
 
@@ -9,7 +9,7 @@ Core 负责工程描述、依赖图和构建执行；内置模块提供常用构
 | 要完成的工作 | 能力与入口 | 深入了解 |
 | --- | --- | --- |
 | 组织和构建工程 | Target/Profile、文件 Rule、Task/Hook，`install/build/clean` 和只读查询 | [第一个工程](docs/guide/start.md)、[Core API](docs/reference/core.md) |
-| 编译 C/C++、汇编、程序和库 | 内置 `@jmake/c`，支持 GCC、交叉工具链、头文件依赖、编译数据库 | [C/GCC 参数与库接口](docs/reference/c.md) |
+| 编译 C/C++、汇编、程序和库 | 内置 `@jmake/c`，支持 GCC/Clang、逐源参数、单对象、交叉工具链及编译/链接副产物 | [C 构建参数与产物](docs/reference/c.md) |
 | 编译 Linux 内核模块 | 内置 `@jmake/linux`，源码生成 Makefile 或执行已有 Makefile、符号依赖和内部并行 | [Linux/Kbuild](docs/reference/linux.md) |
 | 安装工程工具包 | `install.modules`，npm/Git/本地来源及 `jmodules-lock.json` | [依赖准备](docs/guide/dependencies.md)、[安装规范](docs/spec/install.md) |
 | 获取源码依赖并初始化 | 内置 SPM，`install.spm`、递归 Git 依赖及 `spm-lock.json` | [SPM 配置与维护](docs/reference/spm.md) |
@@ -28,7 +28,7 @@ npm 包包含原生 runner，已验证的环境为 Linux x86_64（glibc）和 No
 以下 npm 命令要求所选版本已经发布；版本尚未发布或需要固定源码提交时，使用后面的 Git 安装，或安装实际生成的本地 tgz。
 
 ```sh
-npm install --global @wmem/jmake@0.4.0
+npm install --global @wmem/jmake@0.5.0
 jmake --version
 ```
 

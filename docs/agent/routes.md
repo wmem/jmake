@@ -5,7 +5,7 @@
 | 任务 | 首读页面 | 精确实现/声明 | 精确测试 |
 | --- | --- | --- | --- |
 | Target/Profile/Rule、Hook、ctx.build、Command/JSON | [Core API](../reference/core.md)；必要时[执行语义](../spec/execution.md) | `src/core/types.ts`、`src/core/graph.ts`、`src/core/registry.ts`、`src/core/lifecycle.ts`、`src/core/context.ts`、`src/core/commands.ts`、`src/cli.ts` | `tests/acceptance/p1.test.mjs`、`tests/acceptance/transient.test.mjs`、`tests/acceptance/command-result.test.mjs`、`tests/acceptance/json-result.test.mjs`；`tests/graph/graph.test.mjs` |
-| GCC/C++/ARM、参数层/库/ABI/生成头 | [C API](../reference/c.md) | `src/modules/c/index.ts`、`src/modules/c/options.ts`、`src/modules/c/toolchain.ts` | `tests/acceptance/p2-c.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
+| GCC/Clang/C++/ARM、逐源参数/对象/副产物/ABI | [C API](../reference/c.md) | `src/modules/c/index.ts`、`src/modules/c/options.ts`、`src/modules/c/toolchain.ts` | `tests/acceptance/c-source-options.test.mjs`、`tests/unit/compiler-command.test.mjs`、`tests/acceptance/p2-c.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
 | Kbuild、已准备内核、共享符号 | [Linux API](../reference/linux.md) | `src/modules/linux/index.ts`、`src/modules/linux/runner.ts` | `tests/acceptance/p2-linux.test.mjs`、`tests/acceptance/p2-review.test.mjs` |
 | 本地 use、JS 模块安装/隔离/Installer | [Core API](../reference/core.md)、[依赖教程](../guide/dependencies.md)；行为查[安装规范](../spec/install.md) | `src/core/modules.ts`、`src/cli.ts` | `tests/acceptance/local-use.test.mjs`、`tests/acceptance/install-readiness.test.mjs`、`tests/acceptance/install-paths.test.mjs`、`tests/acceptance/p3-review.test.mjs` |
 | Core Git 全局安装/源码准备 | [Git 安装](../guide/git-install.md) | `scripts/prepare-source.mjs`、`package.json` | `tests/install/prepare-source.test.mjs`、`tests/install/git-install.test.mjs`；`npm run test:git-install` |

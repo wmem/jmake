@@ -2,14 +2,14 @@
 
 {% directory-order items=["guide/","reference/","spec/","development/","plan/"] /%}
 
-Jmake 用 JavaScript 描述工程，把文件依赖交给 Ninja 执行。Core 负责 Target、Profile、Rule、Task 和生命周期；C/GCC、Linux/Kbuild、SPM、DTC 是内置模块。CTest、Firmware、pyOCD 和 Console 是按工程安装的独立插件。
+Jmake 用 JavaScript 描述工程，把文件依赖交给 Ninja 执行。Core 负责 Target、Profile、Rule、Task 和生命周期；C/GCC/Clang、Linux/Kbuild、SPM、DTC 是内置模块。CTest、Firmware、pyOCD 和 Console 是按工程安装的独立插件。
 
 当前 Core 源码版本为 `0.4.0`，运行需要 Node.js 24。第一次使用从[安装并运行 Hello](guide/start.md)开始；从 Git 安装看[源码安装](guide/git-install.md)。需要先判断工具是否适合当前工作时，直接查下面的功能入口。
 
 | 要了解的功能 | 使用和查询入口 |
 | --- | --- |
 | 工程、Target/Profile、Rule、Task/Hook、构建与清理 | [使用指南](guide/index.mdoc)、[Core API](reference/core.md) |
-| C/C++、汇编、静态库、动态库与交叉编译 | [C/GCC 参数与接口](reference/c.md) |
+| C/C++、汇编、对象/库、逐源参数、副产物与交叉编译 | [C/GCC/Clang 参数与接口](reference/c.md) |
 | 外部内核模块、已有 Makefile、符号依赖 | [Linux/Kbuild](reference/linux.md) |
 | npm/Git 工具包、源码依赖与两种版本锁 | [依赖准备](guide/dependencies.md)、[SPM](reference/spm.md) |
 | JS 数据查询、模板与生成文件 | [DTC 教程](guide/tools.md)、[DTC API](reference/dtc.md) |

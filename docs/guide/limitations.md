@@ -10,7 +10,7 @@ Jmake 的功能入口见 [README](../../README.md)。本页帮助判断当前工
 | C/C++ 与汇编 | 需要工程选定的 GCC 工具链和 Ninja；Core 不安装系统编译器。ARM 目标的 CPU、ABI、启动和链接参数须由工程配置 |
 | 内核模块 | kernelDir 必须是匹配目标的已准备构建目录，包含配置、生成头与 Module.symvers；源码或仅 modules_prepare 不保证足够。Core 编译 .ko 不依赖 BusyBox/UML |
 | CTest Kernel/Driver | 使用匹配的 UML 内核与 BusyBox，由插件的源码配置或已准备产物提供；不同于 Core 的本机 .ko 编译，见[CTest 接入](ctest.md) |
-| 路径 | Ninja 文本路径拒绝 NUL、CR/LF、制表符和竖线；Kbuild、GCC 还有自身表示限制，见 [Linux](../reference/linux.md)和 [C/GCC](../reference/c.md) |
+| 路径 | Ninja 文本路径拒绝 NUL、CR/LF、制表符和竖线；Kbuild、GCC 还有自身表示限制，见 [Linux](../reference/linux.md)和 [C/GCC/Clang](../reference/c.md) |
 | 长参数 | 响应文件减少 Jmake 直接传参长度，但 GCC 自身启动子工具仍受操作系统限制，不提供无限长度保证 |
 
 ## 增量、生成和恢复

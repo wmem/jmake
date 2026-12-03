@@ -2,8 +2,8 @@ export interface Replacement<T=unknown> {readonly $replace:T[]}
 export function replace<T>(values:T[]):Replacement<T> {if(!Array.isArray(values))throw new Error('replace requires an array');return {$replace:[...values]}}
 export interface Entry {source:string;value:any;protected:boolean}
 export type Provenance=Record<string,Entry[]>;
-export const arrays=['files','exclude','includes','defines','headers','inputs','orderOnly','cflags','cxxflags','asflags','ldflags','links','linkdirs','linkFiles','deps'] as const;
-export const scalars=['toolchain','linkerScript','output','cwd','abi','responseFile','language'] as const;
+export const arrays=['files','exclude','includes','defines','headers','inputs','orderOnly','cflags','cxxflags','asflags','ldflags','links','linkdirs','linkFiles','deps','linkOutputs','perSource'] as const;
+export const scalars=['toolchain','linkerScript','output','cwd','abi','responseFile','language','compileOutputs'] as const;
 export interface Layer {source:string;value:any;protected?:boolean}
 export function list(value:any,field:string):any[] {
  if(value===undefined)return [];
