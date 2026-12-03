@@ -1,6 +1,6 @@
 # Core：配置、文件 Rule 与请求结果
 
-本页是当前公开 API 的阅读入口。精确类型集中在 `src/core/types.ts`，根导出在 `src/index.ts`，发行包提供 `dist/index.d.ts`。以下代码是签名摘要，不能单独作为工程运行。完整配置见[Hello](../guide/start.md)，行为约束见[工程与实例](../spec/core.md)和[执行生命周期](../spec/execution.md)。
+本页是当前公开 API 的阅读入口。精确类型集中在 `src/core/types.ts` 和 `src/core/paths.ts`，根导出在 `src/index.ts`，发行包提供 `dist/index.d.ts`。以下代码是签名摘要，不能单独作为工程运行。完整配置见[Hello](../guide/start.md)，行为约束见[工程与实例](../spec/core.md)和[执行生命周期](../spec/execution.md)。
 
 ## 配置阶段
 
@@ -17,13 +17,59 @@ plugin(extension: ((api: Pick<ConfigAPI, 'rule' | 'task'>) => unknown)
   | {setup(api: Pick<ConfigAPI, 'rule' | 'task'>): unknown}): Promise<void>
 ```
 
-`use(name)` 接受内置名、`install.modules` 直接声明的包名，或以 `./`、`../` 开头的本地 JS 路径。相对路径始终以所选 `jmake.js` 所在目录为基准，含 `-P`；`ctx.use()` 遵循同一规则，不以调用者文件或进程 cwd 为基准。本地文件无需安装声明，返回 Node 原生模块 namespace，默认导出位于 `.default`，嵌套 import 按模块自身位置解析。重复加载遵循 Node 模块缓存；保留扩展名，不隐式补文件名或目录入口。加载失败的诊断包含请求路径、绝对路径和原始异常。
+`use(name)` 接受内置名、`install.modules` 直接声明的包名，或本地 JS 的绝对路径、以 `./`、`../` 开头的相对路径。相对路径始终以所选 `jmake.js` 所在目录为基准，含 `-P`；`ctx.use()` 遵循同一规则，不以调用者文件或进程 cwd 为基准。本地文件无需安装声明，返回 Node 原生模块 namespace，默认导出位于 `.default`，嵌套 import 按模块自身位置解析。重复加载遵循 Node 模块缓存；保留扩展名，不隐式补文件名或目录入口。加载失败的诊断包含请求路径、绝对路径和原始异常。
 
 `install.modules` 的版本锁保存在工程根 `jmodules-lock.json`，应提交到 Git。私有安装树位于 `.jmake/modules/`，根锁变更或缺失后需重新 `jmake install`；锁格式、更新和旧路径迁移见[安装规范](../spec/install.md)。
 
 本地文件及其 import 是受信任工程代码，采用 Node 自身的模块/包边界与解析规则；这不是 npm 包私有安装树的替代实现。本地模块不会自动注册 Command、Installer 或 Hook；需要由工程配置显式调用其导出函数。普通包名仍要求直接声明、安装就绪及依赖树核验。[依赖教程](../guide/dependencies.md)提供完整拆分示例。
 
 `TargetSpec` 支持 `default`、`defaultProfile`、`profiles`、`deps`、异步 `dependencies(ctx)`、`before`、`after`、延迟 `resolve(ctx)`，以及简单目标的 `outputs`、`artifacts`、`rules`、`metadata`。`resolve` 返回 `Resolved`：必填 `outputs: string[]`，可选 `artifacts: Record<string,string>`、`rules: Rule[]`、`metadata`。Profile 不隐含编译参数。`Ref` 为字符串或 `{target: string, profile?: string | null}`；`null` 和 `name:` 选基础实例。
+
+## 全局路径 API
+
+配置拆成多个 JS 文件后，普通构建字段仍相对于主工程，无法表达“这个辅助脚本旁边的源码”。全局 `jmake` 提供明确的路径基准，在导入入口 jmake.js 之前注入，入口顶层、静态 import、本地 use 模块及 Jmake 回调中均可直接使用，无需等待 default 回调。
+
+| API | 返回值与基准 |
+| --- | --- |
+| `jmake.projectDir(): string` | 主工程的绝对目录，由 `-P` 选择，默认启动目录 |
+| `jmake.scriptDir(): string` | 直接调用此函数的 JS 文件所在绝对目录 |
+| `jmake.cwd(): string` | 启动 Jmake 时的工作目录，后续 process.chdir 不改变该值 |
+| `jmake.projectPath(p: string): string` | 相对主工程解析 p |
+| `jmake.scriptPath(p: string): string` | 相对调用此函数的 JS 文件解析 p |
+| `jmake.cwdPath(p: string): string` | 相对启动工作目录解析 p |
+
+三个 Path 函数都返回规范化的绝对路径：p 已是绝对路径时直接使用，仅相对路径追加对应基准。不检查文件是否存在，保留 `*.c` 等通配符；空字符串返回基准目录，非字符串或包含 NUL 会报错。scriptDir/scriptPath 使用实际执行的 JS 文件，不受 source map 影响；无法定位调用文件时明确报错。它们定位的是调用路径 API 的文件，封装在公共函数中时就以该函数所在文件为基准。
+
+例如，以下是共享目录 `shared/targets.js` 中的完整注册函数；源码和头目录分别位于该目录下的 src、include。入口可用原生 import 或 `await use(jmake.projectPath('../shared/targets.js'))` 加载并调用 register：
+
+```js
+const sources = jmake.scriptPath('src/*.c')
+const includes = jmake.scriptPath('include')
+
+export async function register({use, target}) {
+  const {binary} = await use('@jmake/c')
+  target('app', binary({files: [sources], includes: [includes]}))
+}
+```
+
+异步调用按所属工程隔离；DTC 数据 Worker、规则生成进程，以及 SPM 包配置和 init 进程均接收主工程和最初的 cwd。SPM 内的 projectDir 仍是消费工程，scriptDir 是当前包脚本目录。对象和全局绑定只读，避免配置意外覆盖；已有其他同名全局值时会报错，不覆盖原值。
+
+以下边界决定现有脚本是否需要调整：
+
+| 场景 | 当前行为与迁移方式 |
+| --- | --- |
+| 普通构建字段和 Rule 文件路径 | 绝对路径直接使用，相对路径保持按主工程解析；受管输出仍必须位于允许的构建目录 |
+| 本地 use | 新增绝对文件路径支持；已有 `./`、`../` 仍相对主工程，原生 import 仍相对所属模块 |
+| DTC API 省略 options.projectDir | 在 Jmake 中由原先的进程 cwd 修正为主工程；需要原启动目录时显式传 `{projectDir: jmake.cwd()}`；独立 Node 调用仍默认其当前 cwd |
+| ctx.exec 的相对 options.cwd | 由原先相对启动目录修正为相对工程；需要启动目录下的子目录时传 `jmake.cwdPath('sub')`；argv 内容由子程序解释 |
+| 普通 Node 文件操作 | fs、process.cwd、process.chdir 及原生 import 规则保持 Node 自身语义，路径 API 不替它们改写参数 |
+| 用户启动的独立 Node 子进程或 Worker | 不自动继承 JS 全局对象；应显式传递所需路径 |
+
+Node 模块缓存保持原样，共享模块的顶层只执行一次。scriptPath 定义的模块自身路径可放顶层；同一进程跨工程复用模块时，依赖 projectDir/cwd 的值应在调用函数中取得，避免把首次求值的工程信息保存成常量。
+
+包根也导出同一个 `jmake` 对象及 `JmakePathAPI` 类型，类型入口包含全局声明；独立导入 API 不会自行建立工程上下文，缺少上下文时 projectDir/cwd 及其相对 Path 解析会报错。
+
+程序化 Registry/ModuleManager 在各自操作中建立工程上下文，继承创建时的启动 cwd；没有活动上下文时才捕获对象创建时的 process.cwd。CLI 始终在启动时捕获 cwd。
 
 ## Rule 的完整字段
 
@@ -63,7 +109,7 @@ log(message: unknown): void
 exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResult>
 ```
 
-`BuildOptions` 为 `jobs?`、`verbose?`、`explain?`、`signal?`、`parameters?`。`ExecOptions` 为 `cwd?`、`env?`、`stdio?: 'inherit'|'pipe'`、`signal?`、`allowFailure?`；结果为 `{code, stdout, stderr}`。非零默认抛错，默认 cwd 是工程根。
+`BuildOptions` 为 `jobs?`、`verbose?`、`explain?`、`signal?`、`parameters?`。`ExecOptions` 为 `cwd?`、`env?`、`stdio?: 'inherit'|'pipe'`、`signal?`、`allowFailure?`；结果为 `{code, stdout, stderr}`。非零默认抛错，默认 cwd 是工程根，相对 options.cwd 也按工程根解析。
 
 `target()` 只查询已解析描述，不构建也不签发成功证明。Task/Command 可等待 `build()`；Hook、Installer、配置和规划阶段不能递归构建。`buildTransient()` 使用同一完整生命周期，但只在本次请求增加临时声明，不重新执行工程 default。`managed()` 使用同一锁、所有权和失败保护，**不调用构建 Hook**。锁可重入，长操作须传播取消信号。
 

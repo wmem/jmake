@@ -8,7 +8,7 @@ Core 负责工程描述、依赖图和构建执行；内置模块提供常用构
 
 | 要完成的工作 | 能力与入口 | 深入了解 |
 | --- | --- | --- |
-| 组织和构建工程 | Target/Profile、文件 Rule、Task/Hook，`install/build/clean` 和只读查询 | [第一个工程](docs/guide/start.md)、[Core API](docs/reference/core.md) |
+| 组织和构建工程 | Target/Profile、文件 Rule、Task/Hook、全局工程/脚本/启动目录 API，`install/build/clean` 和只读查询 | [第一个工程](docs/guide/start.md)、[Core API](docs/reference/core.md) |
 | 编译 C/C++、汇编、程序和库 | 内置 `@jmake/c`，支持 GCC/Clang、逐源参数、单对象、交叉工具链及编译/链接副产物 | [C 构建参数与产物](docs/reference/c.md) |
 | 编译 Linux 内核模块 | 内置 `@jmake/linux`，源码或已有 Makefile、符号依赖和内部并行；内核在构建时由请求、JMAKE_KERNEL_DIR 或当前内核目录选择 | [Linux/Kbuild](docs/reference/linux.md) |
 | 安装工程工具包 | `install.modules`，npm/Git/本地来源及 `jmodules-lock.json` | [依赖准备](docs/guide/dependencies.md)、[安装规范](docs/spec/install.md) |
@@ -57,6 +57,8 @@ export default async api => {
     register(api)
 }
 ```
+
+`jmake.projectDir()` 返回所选工程目录，`jmake.scriptDir()` 返回调用它的 JS 文件目录，`jmake.cwd()` 返回启动时工作目录；入口脚本顶层和被导入的脚本都可直接使用。拆分脚本中的源码和头路径可写成 `jmake.scriptPath('src/*.c')`、`jmake.scriptPath('include')`，交给构建 API 后仍指向该脚本的目录。另有 `projectPath(p)`、`cwdPath(p)`，三个 Path 函数遇到绝对路径均直接使用。签名、路径基准和使用边界见 [Core 路径 API](docs/reference/core.md#全局路径-api)。
 
 这是调用片段，配套 `config/targets.js` 的完整例子见[依赖教程](docs/guide/dependencies.md)。`./`、`../` 以所选 `jmake.js` 所在目录为基准，含 `-P`；本地文件无需 `install.modules` 声明。公开签名及加载约定见 [Core API](docs/reference/core.md)。
 

@@ -1,3 +1,4 @@
+import {withPathContext,pathContext} from './paths.js';
 import {traceAsync} from './trace.js';
 import {randomUUID} from 'node:crypto';
 import {requestParameters} from './parameters.js';
@@ -15,8 +16,10 @@ export interface LifecycleRegistry {
  select(refs?:Ref[]):Promise<Instance[]>;resolve(instances:Instance[]):Promise<Plan>;get(ref:Ref):Readonly<Instance>;
 }
 export class Lifecycle {
+ private readonly pathScope;
  private currentOptions:BuildOptions={};
  constructor(readonly projectDir:string,readonly exports:Record<string,any>,readonly registry:LifecycleRegistry,readonly modules:{use:(name:string)=>Promise<any>},readonly json=false,readonly signal:AbortSignal=new AbortController().signal) {
+  this.pathScope=pathContext(this.projectDir);
   registry.contextFactory=(instance,phase)=>this.context(phase??'resolve',instance);
  }
  context(phase='task',instance?:Instance,options:Record<string,any>={},args:string[]=[]):Context {
@@ -36,7 +39,7 @@ export class Lifecycle {
   assertBuildAllowed();
   if(!this.registry.forkWithTargets)throw new Error('Registry does not support transient targets');
   const fork=this.registry.forkWithTargets(targets);
-  const lifecycle=new Lifecycle(this.projectDir,this.exports,fork,this.modules,this.json,options.signal??this.signal);
+  const lifecycle=withPathContext(this.pathScope,()=>new Lifecycle(this.projectDir,this.exports,fork,this.modules,this.json,options.signal??this.signal));
   return lifecycle.build(refs?.length?refs:Object.keys(targets),options);
  }
  async managed(rules:Rule[],options:{owner?:string;outputs?:string[]}&BuildOptions={}):Promise<GraphResult> {
@@ -54,7 +57,7 @@ export class Lifecycle {
   },signal);
  }
  async build(refs?:Ref[],options:BuildOptions={}):Promise<BuildResult> {
-  assertBuildAllowed();return withPhase('build request',()=>this.buildRequest(refs,options));
+  assertBuildAllowed();return withPathContext(this.pathScope,()=>withPhase('build request',()=>this.buildRequest(refs,options)));
  }
  private async buildRequest(refs?:Ref[],options:BuildOptions={}):Promise<BuildResult> {
   const signal=options.signal??this.signal;

@@ -14,7 +14,7 @@ npm 为项目准备可以导入的 JS 包；只有工程的 `install` 对象与�
 
 工程将根目录 `jmodules-lock.json` 纳入版本管理，保存 npm 原生锁格式。`.jmake/modules/` 下的 package.json、package-lock.json 工作副本、loader.mjs、node_modules 和就绪状态均由工具生成，`.jmake/` 可以整体忽略。工程根已有 Node 工程不受污染。`use(name)` 的包名分支只接受内置或直接声明的模块；外部包由工程私有 loader 使用原生 `import.meta.resolve` / `import()` 加载。求值前检查实际入口和必需安装树。拒绝缺直接包、缺必需传递依赖、解析到未声明的外部位置或向父目录同名包回退。插件内部依赖仍由 npm/Node 处理，无全局自定义 loader 或 NODE_PATH 注入。配置及插件为受信任代码。
 
-以 `./` 或 `../` 开头的 `use()` 参数加载工程本地 JS 文件，基准为所选配置目录，不经过安装树，也不要求 `install.modules`。其返回值、import 与缓存遵循 Node 原生模块语义；`../` 可以显式引用工程外的共享代码。本地模块属于受信任配置，不自动加入 Command/Installer 发现或触发 Hook；工程显式调用其导出。包名分支的隔离、就绪和冲突规则不变。精确使用约定见 [Core API](../reference/core.md)。
+绝对文件路径或以 `./`、`../` 开头的 `use()` 参数加载本地 JS 文件；绝对路径直接使用，相对路径以所选配置目录为基准，不经过安装树，也不要求 `install.modules`。其返回值、import 与缓存遵循 Node 原生模块语义；`../` 可以显式引用工程外的共享代码。本地模块属于受信任配置，不自动加入 Command/Installer 发现或触发 Hook；工程显式调用其导出。包名分支的隔离、就绪和冲突规则不变。精确使用约定见 [Core API](../reference/core.md)。
 
 配置模块顶层在 ESM 求值时会运行，应保持轻量；不能静态 import 尚待此工程 install 安装的包。alias、required peer、optional缺省、条件exports均有P3受控服务独立样本。
 

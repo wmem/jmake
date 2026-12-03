@@ -1,5 +1,6 @@
 import {beginTrace,traceAsync,traceSync,traceMetric,traceEnabled,flushTrace} from './core/trace.js';
 import path from 'node:path';
+import {withPathContext} from './core/paths.js';
 import {readFile,copyFile,mkdir} from 'node:fs/promises';
 import {loadProject} from './core/config.js';
 import {CORE_COMMANDS,collectCommands,commandHelp,coreOptions,parseOptions} from './core/commands.js';
@@ -41,6 +42,7 @@ function wantsHelp(args:string[]):boolean {const end=args.indexOf('--');return a
 async function version():Promise<string> {return JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version}
 
 export async function main(argv:string[]=process.argv.slice(2)):Promise<number> {
+ const cwd=process.cwd();
  const finishTrace=beginTrace('cli.main');
  const originalWrite=process.stdout.write.bind(process.stdout);
  const json=argv.slice(0,argv.indexOf('--')<0?undefined:argv.indexOf('--')).some(arg=>arg==='--json'||arg==='--json=true');
@@ -52,6 +54,7 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
  process.on('SIGINT',cancel);process.on('SIGTERM',terminate);
  try {
   const {projectDir,args}=globals(argv);
+  return await withPathContext({projectDir,cwd},async()=>{
   let command=args[0]??'help',tail=args.slice(1);
   if(command==='--version'||command==='-V')command='version';
   if(command==='--help'||command==='-h')command='help';
@@ -136,6 +139,7 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
    originalWrite(encoded+'\n');
   }
   return interrupted?130:code;
+  });
  } catch(error) {
   if(error instanceof BuildError) {if(json)print(error.result);process.stderr.write(`${error.message}\n`)}
   else {if(json)print({status:interrupted?'cancelled':'failed',error:error instanceof Error?error.message:String(error)});process.stderr.write(`${error instanceof Error?error.message:String(error)}\n`)}

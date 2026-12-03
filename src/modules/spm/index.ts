@@ -1,4 +1,5 @@
 // JS 配置驱动的 Git 源码安装、递归初始化与工作区保护。
+import {pathContext} from '../../core/paths.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -41,9 +42,10 @@ async function execute(config:Manifest,ctx:Context,options:Options={}){
  const root=path.resolve(ctx.paths.projectDir),lockFile=path.join(root,'spm-lock.json'),stateFile=path.join(root,'.jmake/spm/state.json');
  await noLinks(lockFile);
  await noLinks(path.join(root,'.jmake/spm'));
+ const scope=JSON.stringify(pathContext(root));
  const configs=new Map<string,{manifest:Manifest;hasInit:boolean}>();
  const packageConfig=async(repo:string)=>{
-  let config=configs.get(repo);if(!config){const result=await ctx.exec(process.execPath,[packageRunner,'--describe',repo],{stdio:'pipe'});if(result.stderr)ctx.log(result.stderr.trimEnd());const data=JSON.parse(result.stdout);config={manifest:manifest(data.manifest),hasInit:data.hasInit};configs.set(repo,config);}return config;
+  let config=configs.get(repo);if(!config){const result=await ctx.exec(process.execPath,[packageRunner,'--describe',repo,scope],{stdio:'pipe'});if(result.stderr)ctx.log(result.stderr.trimEnd());const data=JSON.parse(result.stdout);config={manifest:manifest(data.manifest),hasInit:data.hasInit};configs.set(repo,config);}return config;
  };
  const data=manifest(config),lockRaw=await read(lockFile,null),lock=lockRaw?document(lockRaw,'锁'):null,state=document(await read(stateFile,{version:1,packages:{}}),'状态');
  const desired=new Map<string,Node>(),order:Node[]=[],resolved:Record<string,Entry>={};const update=options.update??ctx.update??false;let matched=false;
@@ -70,7 +72,7 @@ async function execute(config:Manifest,ctx:Context,options:Options={}){
   const old=state.packages[n.key];if(!force&&old?.initialized&&old.source===n.source&&old.commit===commit){if(n.dev)old.dev=true;else delete old.dev;return}
   if((await packageConfig(n.repo)).hasInit){
    const info={name:n.name,source:n.source,ref:n.ref,commit,paths:{projectDir:root,packageDir:n.repo}};
-   const result=await ctx.exec(process.execPath,[packageRunner,'--init',n.repo,JSON.stringify(info)],{cwd:n.repo,stdio:'pipe'});
+   const result=await ctx.exec(process.execPath,[packageRunner,'--init',n.repo,JSON.stringify(info),scope],{cwd:n.repo,stdio:'pipe'});
    if(result.stdout)ctx.log(result.stdout.trimEnd());if(result.stderr)ctx.log(result.stderr.trimEnd());
   }
   state.packages[n.key]={name:n.name,source:n.source,ref:n.ref,commit,initialized:true,...n.dev?{dev:true}:{}};await save(stateFile,state);

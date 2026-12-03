@@ -4,6 +4,7 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
+import {withPathContext,pathContext} from './paths.js';
 import {withPhase} from './phases.js';
 import type {Context} from './types.js';
 const preparation=new AsyncLocalStorage<ModuleManager>();
@@ -28,7 +29,9 @@ async function noRedirects(file:string){
 }
 export class ModuleManager {
  readonly root:string; readonly lockFile:string; readonly declarations:Record<string,string>; private cache=new Map<string,any>();
+ private readonly pathScope;
  constructor(readonly projectDir:string,readonly exports:Record<string,any>){
+  this.projectDir=projectDir=path.resolve(projectDir);this.pathScope=pathContext(projectDir);
   this.root=path.join(projectDir,'.jmake/modules');
   this.lockFile=path.join(projectDir,'jmodules-lock.json');
   if(exports.install!==undefined&&!plain(exports.install))throw new Error('install 必须是普通对象');
@@ -76,9 +79,10 @@ export class ModuleManager {
   };
   const direct=path.join(root,n);if(!await exists(path.join(direct,'package.json')))throw new Error(`直接模块 ${n} 未安装；拒绝向父目录回退，请运行 jmake install`);await walk(direct);
  }
- async use(n:string):Promise<any>{
+ async use(n:string):Promise<any>{return withPathContext(this.pathScope,()=>this.useModule(n))}
+ private async useModule(n:string):Promise<any>{
   const endTrace=beginTrace('modules.use.'+n);try{
-  if(n.startsWith('./')||n.startsWith('../')){
+  if(path.isAbsolute(n)||n.startsWith('./')||n.startsWith('../')){
    const filename=path.resolve(this.projectDir,n),url=pathToFileURL(filename).href;
    if(this.cache.has(url))return this.cache.get(url);
    try{const value=await import(url);this.cache.set(url,value);return value}
@@ -102,7 +106,7 @@ export class ModuleManager {
   return result;
  }
  async list(){const modules=[];for(const [name,source] of Object.entries(this.declarations)){try{await this.ready();await this.validateTree(name);modules.push({name,source,status:'ready'})}catch(error){modules.push({name,source,status:'pending',error:String(error)})}}return {modules,installers:Object.keys(this.exports.install??{}).filter(n=>!['modules','after'].includes(n)),lock:await exists(this.lockFile)}}
- async install(ctx:Context){return withPhase('Installer',()=>preparation.run(this,()=>this.installModules(ctx)))}
+ async install(ctx:Context){return withPathContext(this.pathScope,()=>withPhase('Installer',()=>preparation.run(this,()=>this.installModules(ctx))))}
  private async installModules(ctx:Context){
   for(const file of [this.lockFile,this.root,...['package.json','package-lock.json','npm-shrinkwrap.json','loader.mjs','ready.json'].map(n=>path.join(this.root,n))])await noRedirects(file);
   await fs.mkdir(this.root,{recursive:true});await fs.rm(path.join(this.root,'ready.json'),{force:true});this.cache.clear();

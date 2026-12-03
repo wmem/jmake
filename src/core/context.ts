@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {withProjectLock} from './lock.js';
 import {assertBuildAllowed,assertManagedAllowed} from './phases.js';
@@ -38,7 +39,7 @@ export function createContext(services:ContextServices):Context {
    try{assertManagedAllowed()}catch(error){return Promise.reject(error)}
    signal.throwIfAborted();return services.managed(rules,{...options,signal:options?.signal??signal});
   },
-  exec(program,args=[],options={}) {return execute(program,args,{...options,cwd:options.cwd??services.paths.projectDir,signal:options.signal??signal},services.json??false)}
+  exec(program,args=[],options={}) {return execute(program,args,{...options,cwd:path.resolve(services.paths.projectDir,options.cwd??'.'),signal:options.signal??signal},services.json??false)}
  };
  return context;
 }

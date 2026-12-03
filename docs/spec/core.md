@@ -6,7 +6,7 @@ Core 收集受信任的 ESM 配置，解析选中的实例，向后端交付通�
 
 ## 导入配置模块
 
-工程根是当前目录或显式全局 `-P DIR`。只查该目录的 `jmake.js`；显式 CommonJS 包边界可用同目录 `jmake.mjs` 保持 ESM。双入口冲突、无配置与不可加载要分别诊断。不得向上查找工程或改写 package.json；全局 help/version 不需要可加载的工程。JS 相对 import 按当前模块解析，配置中的文件路径按工程根解析。CLI 不靠改变 Node 全局 cwd 实现 `-P`。
+工程根是当前目录或显式全局 `-P DIR`。只查该目录的 `jmake.js`；显式 CommonJS 包边界可用同目录 `jmake.mjs` 保持 ESM。双入口冲突、无配置与不可加载要分别诊断。不得向上查找工程或改写 package.json；全局 help/version 不需要可加载的工程。JS 相对 import 按当前模块解析，配置中的文件路径按工程根解析。CLI 不靠改变 Node 全局 cwd 实现 `-P`。导入入口之前注入只读全局 `jmake` 路径 API，区分主工程、调用脚本及启动 cwd，具体签名、默认基准修正和进程边界见 [Core 路径 API](../reference/core.md#全局路径-api)。
 
 | 工程导出 | 调用时机 |
 | --- | --- |
@@ -22,7 +22,7 @@ Core 收集受信任的 ESM 配置，解析选中的实例，向后端交付通�
 | 配置 API | 职责 |
 | --- | --- |
 | `project(info)`、`defaults(options)` | 各最多一次。前者设工程信息与构建根，后者提供标准库可读的公共配置 |
-| `use(name)` | 异步取得内置、工程直接声明的已准备包，或相对所选配置目录的本地 JS 模块；详见 Core API |
+| `use(name)` | 异步取得内置、工程直接声明的已准备包，或绝对路径/相对所选配置目录的本地 JS 模块；详见 Core API |
 | `target(name, spec)`、`rule(spec)` | 声明命名目标、公共文件边。重复 Target 或一个输出有两个生产者要报错 |
 | `task(name, handler 或 spec)` | 声明主动命令。重复 Task、与内置命令同名要报错；与新插件 Command 的同名检查见[命令规范](commands.md)；Target 可以与 Task 同名，选择 Target 用 build |
 | `commands` 模块导出 | 内置和直接插件共用公开注册方式，提供可发现的主动命令；见[分派与帮助](commands.md) |
@@ -34,7 +34,7 @@ Core 收集受信任的 ESM 配置，解析选中的实例，向后端交付通�
 | `ctx.name`、`ctx.profile`、`ctx.artifacts` | 当前实例；基础 Profile 为 null，最终规划前不允许查询尚未确定的产物角色 |
 | `ctx.target(ref)` | 只读实例描述、outputs 和命名产物绝对路径；不自动构建 |
 | `ctx.build(refs, options?)` | Task 显式等待完整请求，可以串行多次。Hook/Installer 禁止递归构建 |
-| `ctx.exec(program, args, options?)` | 以 argv 启动，支持 cwd/env/stdio，默认 cwd 为工程根，非零默认抛出有定位信息的异常 |
+| `ctx.exec(program, args, options?)` | 以 argv 启动，支持 cwd/env/stdio，默认 cwd 为工程根，相对 cwd 也按工程根解析，非零默认抛出有定位信息的异常 |
 | `ctx.options`、`ctx.args` | Task 取得已解析选项与位置参数。声明名称、类型、默认值、必填、帮助；未知参数报错，`--` 后可透传 |
 | `ctx.log(message)`、`ctx.use(name)` | 人可读日志、适用阶段的已安装模块。JSON 查询的日志走 stderr |
 | `ctx.update` | 安装上下文的显式更新布尔标志 |

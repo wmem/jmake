@@ -1,3 +1,4 @@
+import {defaultProjectDir} from '../../core/paths.js';
 import {beginTrace,traceCount,traceEnabled} from '../../core/trace.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -28,7 +29,7 @@ function entries(root:Record<string,any>){const result:Array<{node:any;parent:an
 export async function prepareGeneration(config:DTCConfig,options:DataOptions={}):Promise<Generation>{
  const end=beginTrace('dtc.prepareGeneration');traceCount('dtc.prepareGeneration');try{
  if(!config||typeof config!=='object'||!Array.isArray(config.tpl)||!config.tpl.length)throw Error('dtc.tpl 必须是非空模板任务数组');
- const projectDir=path.resolve(options.projectDir??process.cwd()),data=await evaluateDetailed(config,{...options,projectDir,metadata:false}),nodes:ReturnType<typeof entries>=[],inputs=new Set([...data.files,...(config.inputs??[]).map(p=>path.resolve(projectDir,p))]),files:Generation['files']=[],matches:any[]=[];
+ const projectDir=defaultProjectDir(options.projectDir),data=await evaluateDetailed(config,{...options,projectDir,metadata:false}),nodes:ReturnType<typeof entries>=[],inputs=new Set([...data.files,...(config.inputs??[]).map(p=>path.resolve(projectDir,p))]),files:Generation['files']=[],matches:any[]=[];
  traceCount('dtc.inputs.declared',config.inputs?.length??0);traceCount('dtc.inputs.observedData',data.files.length);traceCount('dtc.template.tasks',config.tpl.length);
  const rawTree=structuredClone(data.tree);
  if((options.metadata??config.metadata)!==false)applyObjectMetadata(data.tree);
@@ -60,4 +61,4 @@ export async function publishGeneration(generation:Generation){
   for(const item of staged)await fs.rename(item.temp,item.file);
  }finally{try{for(const item of staged)await fs.rm(item.temp,{force:true})}finally{end()}}
 }
-export async function runtimeFiles(){return [fileURLToPath(new URL('./index.js',import.meta.url)),...await walk(fileURLToPath(new URL('./',import.meta.url)))].filter(p=>p.endsWith('.js')).sort()}
+export async function runtimeFiles(){return [fileURLToPath(new URL('../../core/paths.js',import.meta.url)),fileURLToPath(new URL('./index.js',import.meta.url)),...await walk(fileURLToPath(new URL('./',import.meta.url)))].filter(p=>p.endsWith('.js')).sort()}

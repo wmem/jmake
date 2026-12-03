@@ -1,3 +1,4 @@
+import {withPathContext} from '../../core/paths.js';
 import {beginTrace,traceCount,flushTrace} from '../../core/trace.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,7 +52,7 @@ function serializable(value:any,field:string,ancestors:Set<any>){
  ancestors.delete(value);
 }
 try{
- include(path.resolve(workerData.projectDir,workerData.data));
+ withPathContext(workerData.pathContext,()=>include(path.resolve(workerData.projectDir,workerData.data)));
  const validated=beginTrace('dtc.worker.validate');try{serializable(root,'root',new Set())}finally{validated()}
  if(workerData.metadata!==false){const end=beginTrace('dtc.worker.metadata');try{applyObjectMetadata(root)}finally{end()}}
  traceCount('dtc.worker.observedFiles',observed.size);

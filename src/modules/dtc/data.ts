@@ -1,5 +1,5 @@
+import {defaultProjectDir,pathContext,currentPathContext} from '../../core/paths.js';
 import {beginTrace,traceCount} from '../../core/trace.js';
-import path from 'node:path';
 import {Worker} from 'node:worker_threads';
 import type {DTCConfig,DataOptions,DataResult} from './types.js';
 export async function evaluateDetailed(config:DTCConfig|string,options:DataOptions={}):Promise<DataResult>{
@@ -10,7 +10,7 @@ export async function evaluateDetailed(config:DTCConfig|string,options:DataOptio
  options.signal?.throwIfAborted();
  return new Promise((resolve,reject)=>{
   const spawned=beginTrace('dtc.worker.spawn');
-  let worker:Worker;try{worker=new Worker(new URL('./data-worker.js',import.meta.url),{workerData:{projectDir:path.resolve(options.projectDir??process.cwd()),data,metadata:options.metadata??(typeof config==='string'?true:config.metadata)}})}catch(error){end();throw error}finally{spawned()}
+  let worker:Worker;try{worker=new Worker(new URL('./data-worker.js',import.meta.url),{workerData:{projectDir:defaultProjectDir(options.projectDir),pathContext:currentPathContext()??pathContext(defaultProjectDir(options.projectDir)),data,metadata:options.metadata??(typeof config==='string'?true:config.metadata)}})}catch(error){end();throw error}finally{spawned()}
   traceCount('dtc.worker.created');
   let finished=false;
   const cleanup=()=>{options.signal?.removeEventListener('abort',abort);end()};

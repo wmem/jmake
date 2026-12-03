@@ -63,7 +63,7 @@ export const install = {
 
 初始化按子包先、父包后的顺序执行。相同来源、相同提交已成功初始化时默认跳过；源码提交改变或显式 `reinit` 时重新执行。失败不记录成功状态，可修复后重试。根工程的收尾操作使用 `install.after`，`install.spm.init` 是该工程作为源码依赖被消费时的初始化入口。
 
-`ctx` 提供 `name`、`source`、`ref`、`commit`、`paths.projectDir`（消费工程）、`paths.packageDir`（当前源码包）、`signal`、`log(message)` 和 `exec(program, args?, options?)`。初始化进程及 `exec` 默认工作目录为源码包目录；可通过 `options.cwd` 显式指定其他目录。异步初始化应等待自己启动的操作完成，并响应取消信号。
+`ctx` 提供 `name`、`source`、`ref`、`commit`、`paths.projectDir`（消费工程）、`paths.packageDir`（当前源码包）、`signal`、`log(message)` 和 `exec(program, args?, options?)`。初始化进程及 `exec` 默认工作目录为源码包目录；可通过 `options.cwd` 显式指定其他目录，相对值以源码包为基准。包配置顶层和 init 中也可使用 [jmake 路径 API](core.md#全局路径-api)：projectDir 是消费工程，scriptDir 是直接调用它的包脚本目录，cwd 是最初启动 Jmake 的目录。异步初始化应等待自己启动的操作完成，并响应取消信号。
 
 ## 维护 API
 

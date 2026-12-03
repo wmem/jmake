@@ -1,3 +1,4 @@
+import {defaultProjectDir,pathContext,currentPathContext} from '../../core/paths.js';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {prepareGeneration,runtimeFiles} from './generator.js';
@@ -17,12 +18,12 @@ export type {Generation} from './generator.js';
 export interface PreparedDTC {groups:Record<string,Generation>;rules:Rule[]}
 
 async function prepareGroup(name:string,config:DTCConfig,options:DTCOptions,runtime:string[]):Promise<{generation:Generation;rule:Rule}> {
- const projectDir=path.resolve(options.projectDir??process.cwd());config={...config,metadata:options.metadata??config.metadata};
+ const projectDir=defaultProjectDir(options.projectDir);config={...config,metadata:options.metadata??config.metadata};
  const generation=await prepareGeneration(config,{...options,projectDir}),inputs=[...new Set([...generation.inputs,...runtime])];
  const absolute=(p:string|undefined)=>p===undefined?undefined:path.resolve(projectDir,p);
  // 组名和生成器配置确定身份；额外输入只参与判脏，保留原有 Profile 配置冲突检查。
  const producerKey='@jmake/dtc:'+JSON.stringify({group:name,data:absolute(config.data),metadata:config.metadata!==false,tpl:config.tpl?.map(task=>({files:task.files.map(absolute),out:absolute(task.out),escape:(task.escape??config.escape)===true,input_template:absolute(task.input_template)})),debugDataOut:absolute(config.debugDataOut),debugMatchOut:absolute(config.debugMatchOut)});
- const rule:Rule={producerKey,inputs,outputs:generation.outputs,command:[process.execPath,fileURLToPath(new URL('./generate.js',import.meta.url)),'--group',name,...generationArguments(config,projectDir,generation.inputs)],restat:true,description:'DTC 生成 ['+name+'] '+generation.outputs.join(', ')};
+ const rule:Rule={producerKey,inputs,outputs:generation.outputs,command:[process.execPath,fileURLToPath(new URL('./generate.js',import.meta.url)),'--jmake-path-context',JSON.stringify(currentPathContext()??pathContext(projectDir)),'--group',name,...generationArguments(config,projectDir,generation.inputs)],restat:true,description:'DTC 生成 ['+name+'] '+generation.outputs.join(', ')};
  return {generation,rule};
 }
 
@@ -34,7 +35,7 @@ export async function prepareDTC(config:DTCGroups,options:DTCOptions={}):Promise
   const prepared=await inGroup(name,()=>prepareGroup(name,group,options,runtime),options.signal);
   groups.push([name,prepared.generation]);rules.push(prepared.rule);
  }
- checkGroupOutputs(groups.map(([name,generation])=>[name,generation.outputs]),options.projectDir??process.cwd());
+ checkGroupOutputs(groups.map(([name,generation])=>[name,generation.outputs]),defaultProjectDir(options.projectDir));
  return {groups:Object.fromEntries(groups),rules};
 }
 export async function dtcRules(config:DTCGroups,options:DTCOptions={}):Promise<Rule[]>{return (await prepareDTC(config,options)).rules}

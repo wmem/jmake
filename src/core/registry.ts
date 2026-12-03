@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {withPathContext,pathContext} from './paths.js';
 import {withPhase} from './phases.js';
 import {legacyProducers} from './producer.js';
 import type {ConfigAPI, Context, Ref, TargetSpec, Rule, Hook, CommandSpec, Instance, Plan} from './types.js';
@@ -13,8 +14,9 @@ export class Registry {
  contextFactory?: (instance?:Instance,phase?:string)=>Context;
  private configured=false; private configuring=false; private projectSet=false; private defaultsSet=false;
  private instances=new Map<string,Instance>();
+ private readonly pathScope;
  constructor(readonly projectDir:string, readonly exports:Record<string,any>, readonly use:(name:string)=>Promise<any>) {
-  this.projectDir=path.resolve(projectDir);
+  this.projectDir=path.resolve(projectDir);this.pathScope=pathContext(this.projectDir);
   const check=()=>{if(!this.configuring) throw new Error('只能在 default 配置阶段注册声明')};
   this.api={
    project:info=>{check();if(this.projectSet)throw new Error('project 只能声明一次');this.projectSet=true;this.info={...info};const root=this.buildRoot;if(root===this.projectDir||!root.startsWith(this.projectDir+path.sep))throw new Error('buildRoot 必须是工程内独立子目录')},
@@ -27,11 +29,11 @@ export class Registry {
   };
  }
  get buildRoot():string {return path.resolve(this.projectDir,this.info.buildRoot??'build')}
- async configure():Promise<void>{if(this.configured)return;this.configuring=true;try{if(this.exports.default!==undefined){if(typeof this.exports.default!=='function')throw new Error('default 导出必须是函数');await withPhase('configuration',()=>this.exports.default(this.api))}this.configured=true}finally{this.configuring=false}}
+ async configure():Promise<void>{if(this.configured)return;this.configuring=true;try{if(this.exports.default!==undefined){if(typeof this.exports.default!=='function')throw new Error('default 导出必须是函数');await withPathContext(this.pathScope,()=>withPhase('configuration',()=>this.exports.default(this.api)))}this.configured=true}finally{this.configuring=false}}
  forkWithTargets(targets:Record<string,TargetSpec>):Registry {
   if(!this.configured)throw new Error('临时图只能从已配置工程派生');
   if(!targets||typeof targets!=='object'||Array.isArray(targets)||!Object.keys(targets).length)throw new Error('buildTransient 需要非空临时Target映射');
-  const fork=new Registry(this.projectDir,this.exports,this.use);
+  const fork=withPathContext(this.pathScope,()=>new Registry(this.projectDir,this.exports,this.use));
   fork.info={...this.info};fork.defaultOptions={...this.defaultOptions};
   for(const [key,value] of this.targets)fork.targets.set(key,value);
   for(const [key,value] of this.tasks)fork.tasks.set(key,value);
@@ -57,7 +59,7 @@ export class Registry {
   const unavailable=()=>{throw new Error(`${phase} 阶段不可执行此操作`)};
   return {parameters:Object.freeze({}),paths:instance.paths,name:instance.name,profile:instance.profile,config:instance.config,spec:instance.spec,defaults:this.defaultOptions,options:{},args:[],signal:new AbortController().signal,target,withProjectLock:unavailable,use:this.use,log:()=>{},build:unavailable,buildTransient:unavailable,managed:unavailable,exec:unavailable};
  }
- async select(refs?:Ref[]):Promise<Instance[]> {return withPhase('planning',()=>this.selectInstances(refs))}
+ async select(refs?:Ref[]):Promise<Instance[]> {return withPathContext(this.pathScope,()=>withPhase('planning',()=>this.selectInstances(refs)))}
  private async selectInstances(refs?:Ref[]):Promise<Instance[]> {
   this.instances=new Map(); const result:Instance[]=[];const visiting:string[]=[];
   const visit=async(ref:Ref):Promise<Instance>=>{
@@ -75,7 +77,7 @@ export class Registry {
   return result;
  }
  get(ref:Ref):Readonly<Instance>{const {key}=this.identity(ref);const instance=this.instances.get(key);if(!instance)throw new Error(`实例不在当前请求中: ${key}`);if(!instance.resolved)throw new Error(`实例 ${key} 的产物尚未解析（仅能在依赖 resolve 完成后读取）`);return Object.freeze({...instance,outputs:Object.freeze([...instance.outputs]) as unknown as string[],artifacts:Object.freeze({...instance.artifacts}),metadata:Object.freeze({...instance.metadata})})}
- async resolve(instances:Instance[]):Promise<Plan>{return withPhase('planning',()=>this.resolveInstances(instances))}
+ async resolve(instances:Instance[]):Promise<Plan>{return withPathContext(this.pathScope,()=>withPhase('planning',()=>this.resolveInstances(instances)))}
  private async resolveInstances(instances:Instance[]):Promise<Plan>{
   const rules=[...this.publicRules];
   for(const instance of instances){instance.resolved=false;instance.outputs=[];instance.artifacts={};instance.metadata={}}

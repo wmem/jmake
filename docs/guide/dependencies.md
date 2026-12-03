@@ -29,6 +29,8 @@ export default async api => {
 
 执行 `jmake build --list` 应看到 `demo`；`jmake show-config` 输出 `function`。此例只演示配置拆分，没有编译输入或文件产物。`./`、`../` 均以 `jmake.js` 所在目录为准；即使从其它目录使用 `jmake -P /绝对工程目录 …`，也不会改为调用终端的路径。子模块里的原生 import 则按该子模块自身位置解析。
 
+需要按辅助脚本自身位置定位文件时，用 `jmake.scriptPath('路径')` 取得绝对路径，再传给 use 或构建字段；六个全局函数在脚本顶层就可使用，见 [Core 路径 API](../reference/core.md#全局路径-api)。use 也直接接受绝对 JS 路径。
+
 文件必须已存在，保留 `.js` 或 `.mjs` 扩展名；缺文件、语法错误或执行异常会包含实际绝对路径。默认导出通过返回值的 `.default` 读取。本地 JS 是受信任工程代码，不自动发现其 `commands`、`installers` 或 Hook，也不加入工程 npm 安装树。第三方工具包仍采用下面的声明和准备流程。
 
 ## 安装一个已取得的工具包

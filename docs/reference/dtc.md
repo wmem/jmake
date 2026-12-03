@@ -75,7 +75,7 @@ for (const item of prepared.rules) rule(item)
 
 ## 单组配置与底层 API
 
-`DTCGroups = Record<string, DTCConfig>`。DTCConfig 必填 `data: string`；可选 tpl、inputs、debugDataOut、debugMatchOut、metadata 和 escape。每个 tpl 项必填 `files: string[]`、`out: string`，可选 escape 与 input_template。生成时 tpl 必须是非空数组；路径按 options.projectDir 或工程根解释。额外动态文件读取用该组的 inputs 显式声明。
+`DTCGroups = Record<string, DTCConfig>`。DTCConfig 必填 `data: string`；可选 tpl、inputs、debugDataOut、debugMatchOut、metadata 和 escape。每个 tpl 项必填 `files: string[]`、`out: string`，可选 escape 与 input_template。生成时 tpl 必须是非空数组；绝对路径直接使用，相对路径按 options.projectDir 解析；省略时在 Jmake 内使用主工程，独立 Node 调用使用其当前 cwd。额外动态文件读取用该组的 inputs 显式声明。
 
 底层 API 继续接收单组配置或数据路径，不读取完整分组对象：
 
@@ -98,6 +98,8 @@ for (const item of prepared.rules) rule(item)
 同一批次中跨组的普通或调试输出重复，会在执行前报出组名和路径；分开执行不同组时，历史所有权仍防止另一组接管相同路径。命令按组保留独立引用，引用键与 Core Target 名称隔离。清理编译/生成 Target 会保留命令仍引用的文件；`jmake clean --all` 统一清理历史受管产物及命令引用，保留源码。
 
 生成先完成读取与渲染，再写同目录临时文件并替换。相同字节保留 mtime，并通过 restat 减少下游工作；这是生成内容比较，不是默认文件内容 hash 跟踪。正式输出和调试输出全部受管。运行时出现未规划的新模块依赖时，提示补充该组 inputs，不隐式扩充正在执行的图。中断、失败和恢复继续使用 Core 的确认机制，失败不会放行消费者。
+
+数据脚本顶层可使用 [jmake 路径 API](core.md#全局路径-api)，Worker 与实际生成进程均保留主工程目录及最初启动 cwd；scriptDir/scriptPath 指向调用它们的数据脚本。`dtc_include` 的相对路径继续以发起 include 的脚本为基准。
 
 每组每次求值创建新的 Worker；ESM 缓存、活动数据树和注入函数不会跨组共享。普通 import 不自动合并 default，显式 dtc_include 才同步合并。传递依赖含 top-level await、最终数据有函数、特殊实例、循环或 undefined 时，按文件及字段路径报错。四标签、enable 严格为 true、name/parent/root/template/output、wrapper、换行和转义行为见[DTC 规范](../spec/dtc.md)。
 
