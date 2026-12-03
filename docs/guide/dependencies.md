@@ -104,7 +104,7 @@ export default function () {}
 
 | 对象 | 应保留的输入 | 成功信号 |
 | --- | --- | --- |
-| 工具模块 | install.modules、`.jmake/modules/package-lock.json`；本地来源文件也必须取得 | 从本工程私有安装树加载成功，父目录同名包不能代替缺件 |
+| 工具模块 | install.modules、根 `jmodules-lock.json`；本地来源文件也必须取得 | 从本工程私有安装树加载成功，父目录同名包不能代替缺件 |
 | Git 源码 | install.spm、`spm-lock.json` 及可访问的来源 | 工作区处于锁定提交，必要初始化完成 |
 | 机器准备状态 | 由 install 再生成，不把 node_modules 当作跨机器凭据 | 本轮 install 正常退出，不能只凭复制过来的锁声明已就绪 |
 

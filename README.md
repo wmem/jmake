@@ -1,13 +1,13 @@
 # Jmake Core
 
-Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.3.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
+Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.4.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
 
 ## 安装并使用
 
 npm 包包含原生 runner，已验证的环境为 Linux x86_64（glibc）和 Node.js 24。
 
 ```sh
-npm install --global @wmem/jmake@0.3.0
+npm install --global @wmem/jmake@0.4.0
 jmake --version
 ```
 
@@ -21,6 +21,8 @@ jmake --version
 Git 默认安装远端默认分支，可在 URL 末尾加 `#<提交号>` 固定版本。已有发行文件时，也可运行 `npm install --global "$JMAKE_CORE_TGZ"`。
 
 只有 Core 全局安装。`--install-links` 用于避开已测 npm 版本的全局 Git 准备缺陷；源码安装还需要 Git、`cc` 和获取锁定 TypeScript 依赖的环境，详见 [Git 安装与排障](docs/guide/git-install.md)。安装后从[复制 Hello、install/list/build 到执行](docs/guide/start.md)开始；C 示例需要 GCC 和 Ninja。四插件通过消费工程的 `install.modules` 接入，不增加全局插件搜索。
+
+工程安装的工具模块使用根 `jmodules-lock.json` 锁定 npm/Git 依赖，源码依赖使用根 `spm-lock.json`。两份锁应提交到 Git；`.jmake/` 保存本机安装树和状态，可以整体忽略。详情见[依赖教程](docs/guide/dependencies.md)与[安装和锁规范](docs/spec/install.md)。
 
 ## 拆分本地配置
 
