@@ -22,6 +22,8 @@
 | prepareDTC(config, options) | {generation, rules}，一次准备同时提供数据树与对应规则；不写生成物 |
 | dtcRules(config, options) | 通用Rule数组，数据/模板/可选wrapper/运行实现均为真实输入 |
 | dtcTarget(config 或 ctx工厂) | 方便的TargetSpec，支持按实例选择不同配置 |
+| discover(projectDir, patterns) | Promise<string[]>；按模板文件规则发现绝对路径，按模式顺序去重，各模式内匹配排序 |
+| matchSegment(text, pattern) | boolean；对一个文本段做 *、? 全段匹配，不是完整路径 Glob |
 
 多个 Profile 要共享同一生成器时，在配置中调用一次 dtcRules 并通过 rule 注册一次，不在各实例重复声明生产者；各 Target 只引用同组 outputs。主动 Command 与 Rule 使用相同输出组、受管确认和所有权，历史清理由 Core 处理。
 

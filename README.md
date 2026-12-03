@@ -2,9 +2,30 @@
 
 Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.4.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
 
+## 支持哪些功能
+
+Core 负责工程描述、依赖图和构建执行；内置模块提供常用构建能力，插件通过 `install.modules` 按工程安装。按下表选择功能后，直接阅读对应页面即可，无需先阅读开发历史。
+
+| 要完成的工作 | 能力与入口 | 深入了解 |
+| --- | --- | --- |
+| 组织和构建工程 | Target/Profile、文件 Rule、Task/Hook，`install/build/clean` 和只读查询 | [第一个工程](docs/guide/start.md)、[Core API](docs/reference/core.md) |
+| 编译 C/C++、汇编、程序和库 | 内置 `@jmake/c`，支持 GCC、交叉工具链、头文件依赖、编译数据库 | [C/GCC 参数与库接口](docs/reference/c.md) |
+| 编译 Linux 内核模块 | 内置 `@jmake/linux`，源码生成 Makefile 或执行已有 Makefile、符号依赖和内部并行 | [Linux/Kbuild](docs/reference/linux.md) |
+| 安装工程工具包 | `install.modules`，npm/Git/本地来源及 `jmodules-lock.json` | [依赖准备](docs/guide/dependencies.md)、[安装规范](docs/spec/install.md) |
+| 获取源码依赖并初始化 | 内置 SPM，`install.spm`、递归 Git 依赖及 `spm-lock.json` | [SPM 配置与维护](docs/reference/spm.md) |
+| 从 JS 数据和模板生成文件 | 内置 `@jmake/dtc`，数据查询、模板渲染、命令和 Rule | [DTC 教程](docs/guide/tools.md)、[DTC API](docs/reference/dtc.md) |
+| 运行 C、驱动、MCU 或系统测试 | 插件 `@wmem/jmake-ctest`，Job、Workflow、筛选及 JSON/JUnit/HTML 报告 | [CTest 接入](docs/guide/ctest.md)、[插件手册](https://github.com/wmem/jmake-ctest#readme) |
+| 制作和检查固件包 | 插件 `@wmem/jmake-firmware`，APP 头、升级、差分、产品信息及压缩 | [插件手册](https://github.com/wmem/jmake-firmware#readme) |
+| 查看芯片支持、烧录和读回 | 插件 `@wmem/jmake-pyocd`，芯片包、镜像检查、探针和设备操作 | [插件手册](https://github.com/wmem/jmake-pyocd#readme) |
+| 与串口设备交互 | 插件 `@wmem/jmake-console`，前台 raw 终端、`.env` 配置和退出恢复 | [插件手册](https://github.com/wmem/jmake-console#readme) |
+
+查常用构建操作先看[使用指南](docs/guide/index.mdoc)，查执行和失败边界再看[行为规范](docs/spec/index.mdoc)。修改实现时用[任务路由](docs/agent/routes.md)定位源码和测试。
+
 ## 安装并使用
 
 npm 包包含原生 runner，已验证的环境为 Linux x86_64（glibc）和 Node.js 24。
+
+以下 npm 命令要求所选版本已经发布；版本尚未发布或需要固定源码提交时，使用后面的 Git 安装，或安装实际生成的本地 tgz。
 
 ```sh
 npm install --global @wmem/jmake@0.4.0
@@ -14,7 +35,7 @@ jmake --version
 也可以通过 Git 从源码安装。需要能读取仓库的 SSH 密钥、Git 和 C 编译器（`cc`）。
 
 ```sh
-npm install --global --install-links 'git+ssh://git@github.com/wmem/jmake-core.git'
+npm install --global --install-links 'git+ssh://git@github.com/wmem/jmake.git'
 jmake --version
 ```
 
@@ -51,7 +72,7 @@ node bin/jmake.mjs -P examples/hello build hello
 ./examples/hello/build/hello/base/hello
 ```
 
-最后输出 `hello` 并退出 0。需要本地包时执行 `mkdir -p .cache/packages`，再运行 `npm pack --pack-destination .cache/packages`。Core 默认测试使用本仓实现和自行创建的测试数据，运行 `npm test`，Git 安装的隔离回归为 `npm run test:git-install`；Core 编译测试的环境检查入口为 `tests/fixtures/perf-regression.mjs`。四份 evidence/g5-performance JSON 是现有测试输入，其它旧签收仍从只读原 work 查阅。
+最后输出 `hello` 并退出 0。需要本地包时执行 `mkdir -p .cache/packages`，再运行 `npm pack --pack-destination .cache/packages`。Core 默认测试使用本仓实现和自行创建的测试数据，运行 `npm test`；Git 安装的隔离回归为 `npm run test:git-install`，Core 编译测试的环境检查入口为 `tests/fixtures/perf-regression.mjs`。历史验收记录按[仓库说明](docs/development/repository.md)追溯，不是运行工具的前提。
 
 Core 驱动编译测试使用当前系统的 `/lib/modules/$(uname -r)/build`，也可用 `JMAKE_TEST_HOST_KERNEL_DIR` 指定已准备的内核构建目录。各插件与 Core 的集成测试在对应插件仓执行 `npm run test:core-integration`。
 

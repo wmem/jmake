@@ -78,3 +78,15 @@ exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResul
 文件存在不等于请求成功。测试插件必须同时确认当前请求成功、指定实例 files/lifecycle 成功和所需角色；失败请求中独立分支留下的产物也不能签发本次测试 receipt。精确交接实现见 CTest 包的 BuildProvider 文档。
 
 回归定位：`tests/acceptance/p1.test.mjs`、`transient.test.mjs`、`producer.test.mjs`、`command-result.test.mjs`、`json-result.test.mjs`，以及 `tests/graph/`。这些是产品测试定位，不要求文档编辑默认重跑整套发行验收。
+
+## 程序化管理模块和构建描述
+
+包根入口还导出以下对象。普通工程通过 ConfigAPI 和 Context 使用它们提供的能力即可；需要编写宿主集成时，可直接使用公开类。
+
+| 入口 | 作用与主要方法 |
+| --- | --- |
+| `new ModuleManager(projectDir, exports)` | exports 是工程配置的命名导出；use(name) 加载模块，discover() 返回 `{name,module}[]`，list() 查询 modules/installers/lock，install(ctx) 准备模块与 Installer |
+| `new Registry(projectDir, exports, use)` | use 是模块加载函数；configure() 求值配置，select(refs?) 返回实例，resolve(instances) 返回 Plan，get(ref) 查询已解析实例；forkWithTargets(targets) 增加临时声明 |
+| `withProjectLock(projectDir, fn, signal?)` | 在工程共锁中执行异步/同步 fn，返回其结果的 Promise；同一异步执行链内可重入 |
+
+Registry 的选择和解析不等于构建成功；Plan 仅描述依赖与规则。直接调用 ModuleManager.install 时，应像 CLI 一样在 withProjectLock 中执行；list 是查询，不安装或取写锁。参数和返回类型分别见 `dist/core/registry.d.ts`、`dist/core/modules.d.ts` 与包根声明。

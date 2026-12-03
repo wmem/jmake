@@ -1,43 +1,27 @@
-# 使用封存发行物和恢复源码
+# 安装当前版本与使用历史发行物
 
-本页涉及旧已签发行包的安装/恢复，其packages布局与旧提交号属于原归档。当前code下五个源码仓各自独立、并列维护，参见[仓库说明](../development/repository.md)；不要将旧bundle恢复流程当成本次净化仓的目录规范。
+当前五个工具各自维护版本、Git 仓和发布包。Core 提供 CLI，插件由消费工程的 `install.modules` 安装；不会要求先取得五仓联合发行物才能使用一个功能。
 
-封存目录固定一次交付的文件和版本，不是可原地重建的工作目录。当前软件发行是 Core `0.1.0-dev.2`，配套四个独立工具包、源码 Git bundle、离线手册和编辑器 VSIX。manifest 记录各包独立版本、commit、文件清单和指纹；没有可供复制的公共远端 URL。
+## 安装和固定当前版本
 
-## 只想运行工具
+Core 的 npm、tgz 和 Git 安装步骤见[快速开始](start.md)与[Git 安装](git-install.md)。插件安装方式见各仓 README；在 `install.modules` 中使用实际版本、Git URL/ref 或本地 tgz 路径。
 
-从[快速开始](start.md)使用已取得的 `jmake-0.1.0-dev.2.tgz` 安装到个人 prefix，再复制安装包内的 examples。消费工程不需要编译 TypeScript；外部工具在 install.modules 中填写已取得 tgz 的实际路径，示例见[依赖准备](dependencies.md)。
+消费工程应提交配置与根目录的 `jmodules-lock.json`、`spm-lock.json`。新机器取得同一份源码和锁后运行 `jmake install`，恢复工具包与源码依赖；本地目录来源也须同时取得，见[依赖恢复](dependencies.md)。仅固定 Core 的版本不能代替插件和源码的版本锁。
 
-| 交付物 | 用途 |
-| --- | --- |
-| `jmake-0.1.0-dev.2.tgz` | Core CLI、四内置标准库、原生 runner 和示例 |
-| 四个 `jmake-*.tgz` | 工程独立安装 firmware/pyocd/console/ctest，各自版本见 manifest |
-| 五个 `.bundle` | 恢复对应 Git 仓库的固定源码历史 |
-| `jmake-manual.html`、`jmake-ctest-manual.html` | 该次发行时的独立离线手册 |
-| `vs-xtpl-js-0.1.0.vsix` | 独立 JS 模板编辑器扩展 |
+## 维护者生成 Core 发行包
 
-本批文档质量整改另生成各仓独立预览，入口是源码工作区 `docs/preview/index.html`。它可以晚于封存手册，不能用较新的预览去改变已封存包版本或原验收记录。`release/final` 及其 HTML、manifest、指纹全部保持原字节。
-
-## 恢复完整源码工作区
-
-把 `ReleaseDir` 设为实际封存目录，`RestoreRoot` 设为不存在的新位置；下面各 clone 都读取本地 bundle，不访问远端。不要把 RestoreRoot 指向已有旧工具或现有工作仓。
+在 Core 仓完成验证并提交源码后，执行：
 
 ```sh
-: "${ReleaseDir:?请先设置实际发行目录的绝对路径}"
-RestoreParent="$(mktemp -d "${TMPDIR:-/tmp}/jmake-source.XXXXXX")"
-RestoreRoot="$RestoreParent/work"
-git clone "$ReleaseDir/jmake.bundle" "$RestoreRoot"
-mkdir -p "$RestoreRoot/packages"
-git clone "$ReleaseDir/jmake-firmware.bundle" "$RestoreRoot/packages/jmake-firmware"
-git clone "$ReleaseDir/jmake-pyocd.bundle" "$RestoreRoot/packages/jmake-pyocd"
-git clone "$ReleaseDir/jmake-console.bundle" "$RestoreRoot/packages/jmake-console"
-git clone "$ReleaseDir/jmake-ctest.bundle" "$RestoreRoot/packages/jmake-ctest"
+npm run package:release
 ```
 
-按 manifest 的对应 commit 逐仓核对 `git rev-parse HEAD`；若需检出另一条已封存引用，显式 checkout 该 commit。Core 仓忽略 packages，各包仍是独立 Git 仓，不合成一个版本。完整源码工作区可从各包 README 进入自身文档；只恢复 Core 时，四包路径不存在是尚未取得源码，不是工具模块已安装的证明。
+默认输出为忽略的 `release/`，包含本包 tgz、`jmake.bundle` 和 `manifest.json`。manifest 记录包版本、提交、文件清单和产物校验信息；命令要求工作区干净，不会发布到 npm。`npm run test:release` 在临时目录验证打包、安装及 Hello 构建，不是安装工具的必经步骤。
 
-只有修改源码的维护者才在相应仓执行 npm ci/build/测试。不要为了验证 hello 运行统一发行回归，也不要把 package-release/finalize 命令指向已经封存的 final。新候选的维护流程与权限由源码仓 HANDOFF.md、阶段状态和维护者安排确定，本页不重发或覆盖已签组。
+恢复源码时可以 clone 实际远端，或从对应发行物的 Git bundle 恢复。应按 manifest 核对提交，不能把另一版本的源码与现成 tgz 当成同一次发行。
 
-## 如何读验证范围
+## 历史封存发行物
 
-同宿主的新 prefix、新缓存和 bundle 恢复证明本地安装隔离，不能外推为跨发行版/架构兼容。DTC、真实 GCC/ARM、UML、PTY、模拟 MCU 与 FakeConnector 各有自己的证明边界；物理设备、私服鉴权和人工目视 E 项仍需对应前提。实际版本与命令见[软件总体验收](../development/final-acceptance.md)，后续文档读者任务记录位于 `docs/quality/`，不覆盖原发行证据。
+早期 `0.1.0-dev.2` 使用联合交付目录，保存 Core、四插件、bundle、离线手册和编辑器 VSIX。它们表示当时的一次验收，不代表当前版本。历史恢复步骤见[dev.2 恢复记录](../development/history/release-dev2.md)，签收信息见[封存报告](../development/final-acceptance.md)，只在恢复那次交付或调查历史问题时阅读。
+
+`release/final` 及其 manifest、包、bundle、HTML 和校验信息保持原样，不原地重建或覆盖。当前源码生成的 `docs/preview/index.html` 可以更新，但不能用新版预览替换旧发行物的签收身份。

@@ -15,10 +15,10 @@
 | pyOCD 地址/探针/读回安全 | `../jmake-pyocd/docs/agent/maintenance.md` → `docs/agent/routes.md` | 同包 JS API 与 Python worker | 同包离线 worker/JS 测试；实机 E 单列 |
 | Console Raw/PTY/退出恢复 | `../jmake-console/docs/agent/maintenance.md` → `docs/agent/routes.md` | 同包前台 CLI 与终端 worker | 同包 PTY 字节/恢复测试；真人键盘 E 单列 |
 | CTest Native、BuildProvider/receipt、其他场景 | `../jmake-ctest/docs/agent/maintenance.md` → `docs/agent/routes.md` | 同包 Jmake adapter、Native job、artifacts；以该路由为准 | 同包 Native/BuildProvider 精确测试；不要默认读 95 篇历史页 |
-| 安装发行版/编辑器/分发验收 | [发行教程](../guide/release.md)、[编辑器](../guide/editor.md) | `scripts/`、`integrations/vs-xtpl-js/`；按实际子任务再查 | `tests/release/installed.test.mjs`、`tests/release/review.test.mjs`（可能写原证据，文档任务禁用） |
-| 文档/链接/示例/预览 | [文档整改说明](../quality/README.md) | `docs/edoc.config.js`、`docs/quality/`；各包 docs 配置 | `python3 docs/quality/check.py`，隔离读者任务和浏览器检查 |
+| 安装发行版/编辑器/分发验收 | [发行教程](../guide/release.md)、[编辑器](../guide/editor.md) | `scripts/`、`integrations/vs-xtpl-js/`；按实际子任务再查 | `tests/release/installed.test.mjs`（单包隔离验证，普通文档任务不运行） |
+| 文档/链接/示例/预览 | [文档整改说明](../quality/README.md) | `docs/edoc.config.js`、`docs/quality/`；各包 docs 配置 | `uv run --no-project --no-managed-python python docs/quality/check.py`；显式 --workspace 检查五仓，另做示例与浏览器检查 |
 
-使用插件 HTML 时，下面的入口只跳到已组合的内容；源码路径仍按上表进入各自独立仓。五仓各自生成独立预览；Core中的跨工程稳定引用不表示内嵌插件正文，请打开对应相邻插件的 docs/preview/index.html。独立插件预览不会自动读取主仓历史。
+五仓各自生成独立预览。Core 中的跨工程引用只标识对应手册，不内嵌插件正文；阅读插件 HTML 时，打开对应相邻仓的 `docs/preview/index.html`。源码路径按上表进入各自独立仓。
 
 {% reference project="jmake-ctest" id="jmake-ctest:use:index" label="CTest 场景入口" /%}
 {% reference project="jmake-firmware" id="jmake-firmware:use:index" label="Firmware 使用手册" /%}

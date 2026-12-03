@@ -1,10 +1,14 @@
 # CTest 如何从一次构建取得可以测试的产物
 
-**最终已确认**　新 Git 工具 jmake-ctest 以旧 cautest 的 **JS/TS 核心为实现基础，可以直接 copy 并改造**；只删除/替换 Xmake 集成、旧独立 CLI 与独立 cautest.config.mjs 入口，新工程统一在 jmake.js 的 ctest 对象配置、由插件注册 jmake ctest 并提供 API。**原有测试功能按回归映射承接；配置/构建接入与已批准的 I023 差异明确列出**，不是重新发明测试框架或随意裁剪 Schema/Workflow。现有 Native、Kernel、Driver、MCU、System、Workflow/Case、CTP3、报告、日志、失败收集、资源释放及覆盖率均须核对。**已批准**：仅本次构建成功与所需产物/实例成功才签发测试执行凭据；不从旧产物路径推断成功。[实验](../plan/research.md)、[决策](../plan/decisions.md)。
+jmake-ctest 是独立测试插件，在工程 jmake.js 的 ctest 对象中配置，通过 `jmake ctest` 或公开 API 使用。Core 提供通用构建结果，插件在确认本次完整请求及所需实例、角色成功后，才授权测试运行；不能从旧产物路径推断成功。
+
+插件覆盖 Native、Kernel、Driver、MCU、System、Workflow、CTP3、报告、日志、失败收集、资源释放和覆盖率。分类筛选只作用于 Job，不改变 Workflow、Suite/Case 或执行器；原框架移植及后续不兼容调整通过迁移记录说明，不维护独立 cautest.config.mjs 或旧独立 CLI。历史来源与批准过程见[研究记录](../plan/research.md)和[决策记录](../plan/decisions.md)，具体使用从插件 README 进入。
 
 ## 枚举 Job 时不构建
 
-jmake.js 静态导出普通 ctest 对象。使用 JS Factory 组织方式，通过可延迟调用的 jobs(factory) 获取已安装模块提供的 API；当前签名与 BuildProvider 以插件使用手册和 TypeScript 声明为准，不再维护独立 cautest 配置文件。Job 描述的构造与执行必须分开：列举/计划不启动 build、测试、客体、探针或串口。原 Cautest 的 Job 选择、level/tag/collection/environment、Suite/Case/参数化/Fixture、超时、错误分类、Workflow build/run/collect/cleanup、Reporter/Artifact 及资源锁等全部列为回归基线。可继续使用旧实现和 C Runtime，移除 Xmake Adapter 不能导致任一通用能力消失。
+jmake.js 静态导出普通 ctest 对象，通过延迟调用的 `jobs(factory)` 获取已安装模块提供的 API。列举和计划只构造 Job 描述，不启动 build、测试、客体、探针或串口。Suite/Case/参数化/Fixture、超时、错误分类、Workflow、报告及资源清理仍由测试插件负责；Core 只提供通用构建与成功状态。
+
+当前 Job 分类只有 `scope`、`tags`、`environment`。旧 `level/collections/testEnvironment` 已由插件 0.2.0 的分类重构移除，不再是现行配置；默认范围和环境保护也按新规则执行。完整迁移表和精确签名以插件的 `docs/usage/reference/selection.md`、配置参考和 TypeScript 声明为准，Core 不另维护一套筛选实现。
 
 ```javascript
 export const ctest = {

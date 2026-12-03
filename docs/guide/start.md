@@ -17,7 +17,7 @@ gcc --version
 
 ## 用个人 prefix 安装
 
-以下命令从 npm 安装。已有本地发行文件时，把安装命令中的 `@wmem/jmake@0.3.0` 换成 `wmem-jmake-0.3.0.tgz` 的绝对路径。后续教程若以本地发行包举例，请将 `ReleaseDir` 设为存放这些 tgz 的目录。已经全局安装 Core 的用户也可以直接从 `$(npm root -g)/@wmem/jmake/examples/hello` 复制示例。
+以下命令从 npm 安装。已有本地发行文件时，把安装命令中的 `@wmem/jmake@0.4.0` 换成 `wmem-jmake-0.4.0.tgz` 的绝对路径。后续教程若以本地发行包举例，请将 `ReleaseDir` 设为存放这些 tgz 的目录。已经全局安装 Core 的用户也可以直接从 `$(npm root -g)/@wmem/jmake/examples/hello` 复制示例。
 
 ```sh
 DemoRoot="$(mktemp -d "${TMPDIR:-/tmp}/jmake-hello.XXXXXX")"
@@ -26,7 +26,7 @@ ConsumerProject="$DemoRoot/hello"
 mkdir -p "$ConsumerProject" "$DemoRoot/npm-cache"
 export npm_config_cache="$DemoRoot/npm-cache"
 npm install --prefix "$InstallPrefix" --cache "$DemoRoot/npm-cache" \
-  @wmem/jmake@0.3.0
+  @wmem/jmake@0.4.0
 export PATH="$InstallPrefix/node_modules/.bin:$PATH"
 InstalledCore="$InstallPrefix/node_modules/@wmem/jmake"
 cp -R "$InstalledCore/examples/hello/." "$ConsumerProject/"
@@ -34,7 +34,7 @@ cd "$ConsumerProject"
 jmake --version
 ```
 
-最后应显示 `0.3.0`。复制的是已安装包内的完整示例，而不是从相邻源码目录偶然加载文件。不要在 prefix 的 `lib/node_modules/@wmem/jmake` 内编辑工程；后面的相对路径都从 `ConsumerProject` 起算。
+最后应显示 `0.4.0`。复制的是已安装包内的完整示例，而不是从相邻源码目录偶然加载文件。不要在 prefix 的 `lib/node_modules/@wmem/jmake` 内编辑工程；后面的相对路径都从 `ConsumerProject` 起算。
 
 ## 先确认目标，再构建和运行
 
@@ -72,7 +72,7 @@ target("hello", binary({ toolchain: gcc(), files: ["src/main.c"] }))
 
 | 现象 | 检查与处理 |
 | --- | --- |
-| `jmake` 找不到 | 当前终端是否将 `InstallPrefix/bin` 放到 PATH 前面；新终端不会自动继承本例 export |
+| `jmake` 找不到 | 当前终端是否将 `InstallPrefix/node_modules/.bin` 放到 PATH 前面；新终端不会自动继承本例 export |
 | 找不到工程配置 | 当前目录应为 `ConsumerProject`；在其它目录显式使用 `jmake -P "$ConsumerProject" build hello`，工具不会向上猜工程 |
 | 目标不存在 | 确认复制了完整 hello，且运行的是该目录的 `jmake.js` |
 | GCC 或 Ninja 缺失 | 先准备对应工具并检查 PATH，不要期待 build 安装它们 |

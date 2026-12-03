@@ -9,14 +9,14 @@ Core 可以通过 npm 从 Git 源码构建并安装为全局 `jmake`。Git 来�
 先在终端把 `JMAKE_GIT_SOURCE` 设为真实的 `git+ssh` Core URL，可加 `#tag` 或 `#完整提交号` 固定版本，再执行：
 
 ```sh
-JMAKE_GIT_SOURCE='git+ssh://git@github.com/wmem/jmake-core.git'
+JMAKE_GIT_SOURCE='git+ssh://git@github.com/wmem/jmake.git'
 JmakePrefix="${JMAKE_PREFIX:-$(npm prefix --global)}"
 npm install --global --install-links --prefix "$JmakePrefix" "$JMAKE_GIT_SOURCE"
 export PATH="$JmakePrefix/bin:$PATH"
 jmake --version
 ```
 
-本版本应输出 `0.3.0`；安装其它固定版本时以该版本 package.json 为准。如果默认 prefix 不可写，可先设置 `JMAKE_PREFIX` 为自己的安装目录，无需改系统 npm 配置。
+本版本应输出 `0.4.0`；安装其它固定版本时以该版本 package.json 为准。如果默认 prefix 不可写，可先设置 `JMAKE_PREFIX` 为自己的安装目录，无需改系统 npm 配置。
 
 `--install-links` 是当前安装步骤的一部分。本次完整通过的组合是 Node 24.15.0 与 npm 11.12.1。Git 全局准备会继承全局参数，可能缺开发依赖或留下指向已删除临时 clone 的链接。Core 的准备脚本在这种不安全模式下明确报错，提示重试上述命令，而不宣称安装成功。它显式在源码目录运行局部依赖准备，阻止全局参数重定向；不修改 npm 本身或其它全局包。背景见 [npm 上游问题](https://github.com/npm/cli/issues/8440)。不带 `--install-links` 的全局 Git 命令不在当前已通过的安装路径内。
 

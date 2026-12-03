@@ -1,25 +1,32 @@
-# 文档质量整改与复验
+# 当前文档的检查与阅读验证
 
-本目录记录发行完成后的文档整改，范围为当前文档、Agent 路由及文档检查工具。它不更改产品行为，也不替代或重新签署原发行快照。`release/`、实现、分发资源及原证据均保护；新版预览位于 `docs/preview/` 和各独立包的 `docs/preview/`，与旧版 release HTML 内容不同。
+文档检查分为组织、事实和可执行性三部分。链接和 HTML 构建通过，只证明页面可以找到和渲染；还须对照公开类型、实际默认值及示例结果，判断读者是否能理解和使用。
 
-从发行版到 Hello 的步骤在[快速开始](../guide/start.md)，CTest 从插件 README 到 Native。作者和独立 Reviewer 分别在新临时目录、空 npm 缓存及独立安装前缀执行；PATH、命令、退出码和 Case 结果随本目录报告保存。读者不需要先安装源码开发依赖。
+## 检查当前修改
 
-## 只验证文档
-
-以下命令从主仓运行，要求环境已有 Node 24、edoc 和浏览器检查所需的 Playwright/Chromium。不会运行产品整仓测试或生成发行包。
+在 Core 仓执行以下命令；需要已有 Python、Node.js 24 和 edoc，不安装任何产品依赖或设备环境：
 
 ```sh
-python3 docs/quality/check.py
-python3 docs/quality/build.py
-node docs/quality/browser.mjs
-python3 docs/quality/readers.py hello
-python3 docs/quality/readers.py native
+uv run --no-project --no-managed-python python docs/quality/check.py
+edoc validate
+edoc
 ```
 
-`check.py` 检查各仓文档链接和示例语法，产物只写 `.cache/docs-quality/`。`build.py` 对主手册与四包运行 edoc validate、outline、build，生成未签收的当前预览。独立浏览器检查与保护基线记录见本目录报告。`readers.py` 原样抽取 README 示例在临时目录执行，日志写忽略的 `.cache/docs-quality/readers/`。浏览器工具路径可用 JMAKE_DOC_PLAYWRIGHT/JMAKE_DOC_CHROMIUM 指向已有安装。缺已有工具时记录 E，不执行系统安装。
+check.py 默认只检查 Core 当前 README、使用指南、参考、规范和维护入口的链接、路由文件路径及 JS/Shell 语法；README 中的本包 npm 安装版本也与 package.json 核对。当前页面指向历史报告时只检查目标文件存在，不把历史反例或旧版本配置当作当前示例。报告写入忽略的 `.cache/docs-quality/`，不执行示例命令。
 
-## 阅读成本怎么比较
+五仓源码都在相邻目录时，可显式运行 `uv run --no-project --no-managed-python python docs/quality/check.py --workspace`，检查五仓当前文档和跨仓路由。这个选项是工作区检查，不是 Core 运行或单仓文档构建的依赖。插件单独检查时使用各仓的 edoc validate 和 edoc；CTest 另有 node --test test/docs.test.js。
 
-路线演练从 AGENTS 到 routes，再选对应 API/场景页和准确源码/测试。记录实际文件和 Unicode 字符数，字符量不等于模型实际 token。宽泛语料总量只作规模对照，不能据此宣称每次旧流程都必须读完整仓或声称模型性能倍数。
+## 核对事实与实际使用
 
-正式审阅按 A 文档事实错误、B 可读性/导航质量、C 非阻断建议、D 新产品范围、E 环境未测分类。I023 空 Case 2→4 是既有批准差异；真实 MCU、UART、探针、私服鉴权、其它在役 Boot 版本及人工编辑器体验仍保留未测边界。详情、命令与本地提交见[整改交付记录](report.md)。
+- 新增或修改 API，逐项核对参数、类型、默认值、返回值、异常和适用场景；类型文件负责精确签名，参考页应能独立回答常用配置问题。
+- 新增或修改示例，在临时工程和独立安装目录验证前提、命令、退出码和产物。只读查询不能偷偷编译或占用设备。
+- 检查 README → 任务页 → 参数参考的路径：能否先判断支持什么，再按需要深入；普通使用不应要求阅读开发历史或搜索整个源码仓。
+- 用已有 Playwright CLI 与 Chromium 查看生成的 docs/preview/index.html，检查表格、代码、折叠内容和跳转。缺工具时说明未验证范围，不自动安装。
+
+人类可读性按 `/home/mem/.agent/edoc/` 的目录、文章、章节、段落与语言指南核对。缩短字数不能以丢失条件、边界或可运行步骤为代价；字符数也不等于模型实际 token 数。
+
+## 历史证据与封存边界
+
+本目录的 report、reader、cross-guide、review 和既有 JSON/日志记录过去的整改与验证，不随着当前检查重写。插件的旧 check.py/protected-baseline.json 用于其当时的保护基线，不能通过刷新旧基线冒充当前验证。
+
+旧 readers.py、reader-task.py 和相关 reader 记录可能依赖当时的封存 tgz；当前示例验证应选择实际版本和独立临时目录。build.py 是五仓预览的批量辅助，不是单仓前提。不要为文档改动运行产品发行流程，也不要覆盖 release/final 或原 evidence。

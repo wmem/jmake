@@ -2,30 +2,35 @@
 
 {% directory-order items=["guide/","reference/","spec/","development/","plan/"] /%}
 
-Jmake 用一份 jmake.js 组织源码、生成文件、库和交付物，再把文件依赖交给 Ninja。普通构建、依赖安装、测试和设备操作各有明确入口；先从一个可运行工程开始，再按需要引入模块。
+Jmake 用 JavaScript 描述工程，把文件依赖交给 Ninja 执行。Core 负责 Target、Profile、Rule、Task 和生命周期；C/GCC、Linux/Kbuild、SPM、DTC 是内置模块。CTest、Firmware、pyOCD 和 Console 是按工程安装的独立插件。
 
-首次使用请从[安装包到 hello](guide/start.md)开始：现成 dev.2 tgz 安装到个人 prefix，从包内复制完整例子，在新消费目录构建并实际运行。消费工程不需要编译 TypeScript，也不用先研究阶段任务书。
+当前 Core 源码版本为 `0.4.0`，运行需要 Node.js 24。第一次使用从[安装并运行 Hello](guide/start.md)开始；从 Git 安装看[源码安装](guide/git-install.md)。需要先判断工具是否适合当前工作时，直接查下面的功能入口。
 
-| 你现在要做什么 | 去哪里 |
+| 要了解的功能 | 使用和查询入口 |
 | --- | --- |
-| 完成工程操作，知道前提、命令、结果和失败处理 | [使用指南](guide/index.mdoc)：Hello → Profile/Rule → Task/Hook → 依赖 → DTC → CTest → 设备 → 发行 |
-| 查函数、字段、默认值和返回值 | [现行 API 参考](reference/index.mdoc)，精确类型以所列公开导出为准 |
-| 理解为什么这样执行、哪些结果能算成功 | [行为规范](spec/index.mdoc)：实例、图、安装、恢复与协议 |
-| 核对实际版本、命令、通过范围和仍未测环境 | [实现与验收证据](development/index.mdoc) |
-| 追溯决策、原型和实施计划 | [历史记录](plan/index.mdoc)，不作为当前操作或签名入口 |
+| 工程、Target/Profile、Rule、Task/Hook、构建与清理 | [使用指南](guide/index.mdoc)、[Core API](reference/core.md) |
+| C/C++、汇编、静态库、动态库与交叉编译 | [C/GCC 参数与接口](reference/c.md) |
+| 外部内核模块、已有 Makefile、符号依赖 | [Linux/Kbuild](reference/linux.md) |
+| npm/Git 工具包、源码依赖与两种版本锁 | [依赖准备](guide/dependencies.md)、[SPM](reference/spm.md) |
+| JS 数据查询、模板与生成文件 | [DTC 教程](guide/tools.md)、[DTC API](reference/dtc.md) |
+| Native、Kernel、Driver、MCU 或系统测试 | [CTest 接入](guide/ctest.md)及插件自己的使用手册 |
+| 固件包、探针烧录或前台串口 | [设备与固件工具接入](guide/device-tools.md)及对应插件手册 |
+| JS 模板的编辑器支持 | [模板编辑器](guide/editor.md) |
 
-Core 0.1.0-dev.2、四内置标准库和四独立工具的软件范围已有封存发行与独立验收。物理 probe/板卡/UART、真实私服、其他未提供的宿主和人工目视 E 项仍按实际前提单列；模拟/PTY/客体/离线检查不能互相代签。当前状态见[软件总验收](development/final-acceptance.md)。
+教程说明前提、操作和预期结果；[API 参考](reference/index.mdoc)集中说明参数与返回值；[行为规范](spec/index.mdoc)解释生命周期、增量、锁和失败恢复。普通使用不需要先读实现或历史报告。维护代码时，再从[任务路由](agent/routes.md)定位源码与测试。
 
-本仓独立预览用于阅读现行Core文档，输出到源码工作区 `docs/preview/index.html`。已封存 `release/final` 的 tgz、HTML 和 manifest 不原地更新，它们仍表示那次交付。
+支持环境及验证范围见[已知边界](guide/limitations.md)。[开发记录](development/index.mdoc)与[阶段计划](plan/index.mdoc)用于追溯过去的实现和验收；其中早期版本、历史命令和封存产物不能替代当前使用说明。
 
-{% section id="jmake:tool-manuals" title="配套工具手册" %}
+{% section id="jmake:tool-manuals" title="配套插件手册" %}
 
-四个工具分别位于相邻的 `../jmake-<name>/` 独立仓，入口是各仓README，各自生成 `docs/preview/index.html`。本Core手册不内嵌其它仓；Core Guide给出最小接入方法，各包手册负责完整参数、场景和报告。
+四个插件分别维护文档和版本。源码工作区中打开相邻仓的 README；离线阅读时使用各仓自己的 `docs/preview/index.html`。
 
-
-
-
-
+| 插件 | 功能与独立入口 |
+| --- | --- |
+| CTest | [C 测试、Workflow 与报告](https://github.com/wmem/jmake-ctest#readme) |
+| Firmware | [APP、升级、差分、产品信息和检查](https://github.com/wmem/jmake-firmware#readme) |
+| pyOCD | [芯片包、镜像检查、探针和设备操作](https://github.com/wmem/jmake-pyocd#readme) |
+| Console | [前台串口终端与退出恢复](https://github.com/wmem/jmake-console#readme) |
 
 {% /section %}
 {% /section %}
