@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {access,appendFile,chmod,copyFile,mkdir,mkdtemp,readFile,readdir,rm,stat,utimes,writeFile} from 'node:fs/promises';
+import {access,appendFile,chmod,copyFile,mkdir,mkdtemp,readFile,readdir,realpath as fsRealpath,rm,stat,symlink as createSymlink,utimes,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {tmpdir,release,availableParallelism} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 const repo=fileURLToPath(new URL('../../',import.meta.url)),cli=path.join(repo,'bin/jmake.mjs');
-const host=process.env.JMAKE_TEST_HOST_KERNEL_DIR??path.join('/lib/modules',release(),'build');
+const runningKernel=path.join('/lib/modules',release(),'build'),host=process.env.JMAKE_TEST_HOST_KERNEL_DIR??runningKernel;
 const evidence=process.env.JMAKE_LINUX_EVIDENCE?path.resolve(process.env.JMAKE_LINUX_EVIDENCE):undefined;
 const has=async p=>access(p).then(()=>true,()=>false),mtime=async p=>String((await stat(p,{bigint:true})).mtimeNs);
 async function command(argv,options={}) {
@@ -111,6 +111,19 @@ test('symbolDeps 消费者存在时模块可独立修改版本宏，后续消费
  const before=await Promise.all([ko,object].map(mtime));await jmake(p,['build','provider','--json'],0,{REPRO_REVISION:'2'});assert.deepEqual(await Promise.all([ko,object].map(mtime)),before);
  const result=JSON.parse((await jmake(p,['build','consumer','--json'],0,{REPRO_REVISION:'2'})).stdout);assert.equal(result.status,'success');assert.match(await readFile(root+'/Module.symvers','utf8'),/jmake_shared/);
  const owners=JSON.parse(await readFile(p+'/build/.jmake/ownership.json','utf8'));assert.deepEqual(owners.outputs[ko],['provider:','consumer:']);
+});
+
+test('未配置目录使用当前内核，进程环境/.env 选择同一内核保持真实 Kbuild 增量',{timeout:120000,skip:!await has(runningKernel+'/Module.symvers')},async t=>{
+ const p=await fixture(t,'kernel-directory');await writeFile(p+'/src/main.c','#include <linux/module.h>\nint directory_value(void);int directory_value(void){return 1;}MODULE_LICENSE("GPL");MODULE_VERSION("1");\n');
+ await config(p,`api.target('sample',kernelModule({files:['src/main.c'],jobs:${availableParallelism()}}));`);
+ const inherited={JMAKE_KERNEL_DIR:undefined},built=JSON.parse((await jmake(p,['build','sample','--json'],0,inherited)).stdout),actual=await fsRealpath(runningKernel);
+ assert.equal(built.instances[0].metadata.linux.kernelDir,actual);assert.equal(built.instances[0].metadata.linux.release,release());
+ const ko=p+'/build/sample/base/kbuild/sample.ko',object=p+'/build/sample/base/kbuild/sample-input-0.o',initial=await Promise.all([ko,object].map(mtime));assert.match((await readFile(ko)).toString('latin1'),/\0version=1\0/);
+ await writeFile(p+'/.env','JMAKE_KERNEL_DIR=missing-dotenv\n');await jmake(p,['build','sample','--json'],0,{JMAKE_KERNEL_DIR:runningKernel});assert.deepEqual(await Promise.all([ko,object].map(mtime)),initial);
+ await createSymlink(runningKernel,p+'/headers','dir');await writeFile(p+'/.env','JMAKE_KERNEL_DIR=./headers\n');await jmake(p,['build','sample','--json'],0,inherited);assert.deepEqual(await Promise.all([ko,object].map(mtime)),initial);
+ await writeFile(p+'/.env','# same kernel\nJMAKE_KERNEL_DIR=./headers\nUNRELATED=changed\n');await jmake(p,['build','sample','--json'],0,inherited);assert.deepEqual(await Promise.all([ko,object].map(mtime)),initial);
+ const invalid=await jmake(p,['build','sample','--json'],1,{JMAKE_KERNEL_DIR:'missing-environment'});assert.match(invalid.stderr,/missing-environment.*进程环境变量 JMAKE_KERNEL_DIR/);assert.deepEqual(await Promise.all([ko,object].map(mtime)),initial);
+ await writeFile(p+'/src/main.c',(await readFile(p+'/src/main.c','utf8')).replace('return 1','return 2').replace('VERSION("1")','VERSION("2")'));await jmake(p,['build','sample','--json'],0,inherited);assert.match((await readFile(ko)).toString('latin1'),/\0version=2\0/);assert.notEqual(await mtime(object),initial[1]);
 });
 
 test('interrupted private Kbuild scratch is discarded rather than certifying a torn object',{timeout:120000,skip:!await has(host+'/Module.symvers')},async t=>{

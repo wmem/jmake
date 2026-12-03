@@ -5,10 +5,13 @@ import {fileURLToPath} from 'node:url';
 import type {Context,Hook,Ref,Resolved,Rule,TargetSpec} from '../../core/types.js';
 import type {LinuxPlan} from './runner.js';
 import {legacyProducers} from '../../core/producer.js';
+import {kernelDirectory} from './kernel-directory.js';
 
 export interface KernelModuleOptions {
+ /** 显式配置固定内核；省略时在构建时从请求、JMAKE_KERNEL_DIR、工程 .env 或当前运行内核选择。 */
+ kernelDir?:string;
+ name?:string; modules?:string[]; arch?:string; crossCompile?:string;
  /** files 与 makefile 二选一，所有相对路径均以工程根目录为基准。 */
- kernelDir?:string; name?:string; modules?:string[]; arch?:string; crossCompile?:string;
  files?:string[]; includes?:string[]; makefile?:string; outputDir?:string;
  defines?:string[]|Record<string,string|number|boolean>; cflags?:string[]; ldflags?:string[];
  /** 单次 Kbuild 的并行任务数，默认为 1。 */
@@ -32,7 +35,7 @@ function merged(ctx:Context,options:KernelModuleOptions):KernelModuleOptions {
   if(!request||typeof request!=='object'||Array.isArray(request))throw Error('parameters.linux must be an object');
   for(const key of Object.keys(request))if(!['kernelDir','arch','crossCompile','extraSymbols','extraSymbolsByTarget','variant'].includes(key))throw Error('Unknown parameters.linux field: '+key);
   if(request.variant!==undefined&&(typeof request.variant!=='string'||!request.variant||Buffer.byteLength(request.variant)>160||!/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(request.variant)))throw Error('parameters.linux.variant must be a safe nonempty identifier (at most 160 bytes)');
-  for(const key of ['kernelDir','arch','crossCompile'] as const)if(request[key]!==undefined){if(typeof request[key]!=='string')throw Error('parameters.linux.'+key+' must be a string');value[key]=request[key];}
+  for(const key of ['arch','crossCompile'] as const)if(request[key]!==undefined){if(typeof request[key]!=='string')throw Error('parameters.linux.'+key+' must be a string');value[key]=request[key];}
   if(request.extraSymbols!==undefined){if(!Array.isArray(request.extraSymbols)||request.extraSymbols.some((file:any)=>typeof file!=='string'))throw Error('parameters.linux.extraSymbols must be a string array');value.extraSymbols=[...value.extraSymbols??[],...request.extraSymbols];}
   if(request.extraSymbolsByTarget!==undefined){
    const scoped=request.extraSymbolsByTarget;
@@ -65,8 +68,7 @@ async function resolveModule(ctx:Context,options:KernelModuleOptions):Promise<Re
  const jobs=config.jobs===undefined?1:config.jobs;
  if(!Number.isSafeInteger(jobs)||jobs<1) throw Error('kernelModule jobs must be a positive safe integer');
  if(!ctx.paths.targetDir) throw Error('kernelModule requires an instance targetDir');
- if(typeof config.kernelDir!=='string'||!config.kernelDir) throw Error('kernelModule requires kernelDir for the actual prepared target kernel');
- const kernelDir=makePath(await realpath(absolute(project,config.kernelDir)));
+ const kernelDir=makePath(await kernelDirectory(config.kernelDir,ctx.parameters?.linux?.kernelDir,project));
  // 仅编码内核路径身份：不同请求内核使用独立工作目录，不做文件内容变更检测。
  const variant=ctx.parameters?.linux?createHash('sha256').update(kernelDir).digest('hex').slice(0,16):undefined;
  const kernelTargetDir=variant?path.join(ctx.paths.targetDir,'kernels',variant):ctx.paths.targetDir;

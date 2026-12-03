@@ -71,6 +71,8 @@ exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResul
 
 Task 或插件可以调用 `ctx.build(['module'], {parameters: {linux: {kernelDir: '/prepared/kernel', arch: 'um'}}})`。`parameters` 是本次请求的只读数据，从 `dependencies`、`beforeBuild/before` 到 `resolve/after/afterBuild` 均可通过 `ctx.parameters` 读取；`buildTransient` 同样支持。省略时为空对象，下一次请求不会继承上次参数，也不修改全局环境或工程声明。
 
+内置 Linux 模块对 kernelDir 的请求值只在 Target/Profile 未固定目录时使用，再按 JMAKE_KERNEL_DIR、工程 .env、当前运行内核决定目录，见[内核选择规则](linux.md#在构建时选择内核)。
+
 参数只能包含有限数字、字符串、布尔、null、普通对象和数组；Core 独立复制并递归冻结，循环、函数及有状态对象会报错。Core 只传递数据，各模块自行解释字段。模块必须将影响构建的参数反映到 Rule 命令、输入或输出中；参数本身不是隐式文件依赖，也不会触发整个工程无条件重建。
 
 ## Command 与 Task

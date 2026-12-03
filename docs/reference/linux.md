@@ -2,11 +2,33 @@
 
 通过 `await use('@jmake/linux')` 获取 `kernelModule(options)`，创建构建 `.ko` 的 Target。它有两种输入方式，`files` 声明源码并由 Jmake 生成 Makefile，`makefile` 指定已有的可执行 Makefile。接口定义见 `src/modules/linux/index.ts`。
 
-## 准备目标内核
+## 在构建时选择内核
 
-`kernelDir` 指向实际目标已准备的内核头文件或构建输出目录。构建前检查 Makefile、配置、生成头文件、`include/config/kernel.release` 和 `Module.symvers`，并要求 `CONFIG_MODULES=y`。仅有内核源码或运行过 `modules_prepare`，可能仍缺少模块版本校验所需的符号表。
+正常开发建议在 Target 中省略 kernelDir，声明源码、头文件和编译参数，内核目录在每次构建的 resolve 阶段决定。选择顺序如下，高优先级有配置时直接使用：
 
-编译当前机器的驱动时，通常使用 `/lib/modules/$(uname -r)/build`。编译板端驱动时，应使用板端对应的内核构建目录，并配置架构和交叉编译器。
+1. Target 的有效 kernelDir，沿用 Profile 覆盖 Target 的配置规则。
+2. 本次请求的 parameters.linux.kernelDir。
+3. 进程环境变量 JMAKE_KERNEL_DIR。
+4. 工程根 .env 中的 JMAKE_KERNEL_DIR。
+5. 当前运行内核对应的 `/lib/modules/<内核版本>/build`。
+
+例如在本机工程 .env 中配置已准备的目标内核，工程声明可以在不同机器上复用：
+
+```dotenv
+JMAKE_KERNEL_DIR=/path/to/prepared/kernel
+```
+
+也可临时指定进程环境变量：
+
+```sh
+JMAKE_KERNEL_DIR=/path/to/prepared/kernel jmake build driver
+```
+
+只有未设置才查下一级；显式空值、不是目录、目录不存在或内核未准备好都直接报错，不换用其他来源。相对路径始终按所选工程根解释，含 `-P`；.env 仅在高优先级来源未设置时读取，不将其他变量写入 process.env。配置或环境在后续请求中变化时会重新选择，查询不写生成物。
+
+选中的目录必须是实际目标已准备的内核头文件或构建输出目录。构建前检查 Makefile、配置、生成头文件、include/config/kernel.release 和 Module.symvers，并要求 CONFIG_MODULES=y。仅有源码或运行过 modules_prepare，可能仍缺少模块版本校验所需的符号表。默认目录仅适用于 Linux，缺少当前内核的构建环境时会报错，不自动下载或安装。
+
+编译板端驱动时，通过 JMAKE_KERNEL_DIR 或请求选择板端对应的内核，并配置架构和交叉编译器。确实需要固定内核的 Target 可以显式填写 kernelDir；该目录不会被请求或环境覆盖。
 
 ## 由源码生成 Makefile
 
@@ -16,7 +38,6 @@
 export default async ({use, target}) => {
   const {kernelModule} = await use('@jmake/linux')
   target('driver', kernelModule({
-    kernelDir: '/path/to/prepared/kernel',
     files: ['driver/**/*.c'],
     includes: ['driver/include'],
     defines: {FEATURE: 1},
@@ -41,7 +62,6 @@ Jmake 还会从 Kbuild 的 `.cmd` 记录中读取实际编译、链接命令，�
 
 ```js
 target('driver', kernelModule({
-  kernelDir: '/path/to/prepared/kernel',
   makefile: 'driver/Makefile',
   name: 'my_driver',
   outputDir: 'driver/build',
@@ -64,7 +84,7 @@ target('driver', kernelModule({
 
 | 参数 | 含义 |
 | --- | --- |
-| `kernelDir` | 目标内核的已准备构建目录；普通构建必填，请求提供 parameters.linux.kernelDir 时可省略 |
+| `kernelDir` | 可选；显式固定目标内核的已准备构建目录。通常省略，在构建时按上文顺序选择 |
 | `files` / `makefile` | 二选一，源码列表或可执行 Makefile 路径 |
 | `name` / `modules` | 模块名，默认使用 Target 名。Makefile 模式可声明多个模块 |
 | `outputDir` | Makefile 模式的原始产物目录，按工程根目录解析 |
@@ -72,7 +92,7 @@ target('driver', kernelModule({
 | `includes` / `defines` / `cflags` | 头文件目录、宏和编译参数 |
 | `ldflags` | 链接参数，传给模块链接流程 |
 | `jobs` | 内部 make 并行数，正安全整数，默认 1 |
-| `make` / `makeVars` / `env` | make 可执行文件、变量和环境 |
+| `make` / `makeVars` / `env` | make 可执行文件、变量和子进程环境；env 不参与内核目录的来源选择 |
 | `extraSymbols` / `symbolDeps` | 外部 Module.symvers 路径，或其他模块 Target 的引用 |
 | `deps` / `dependencies` | 静态依赖和通过 Context 计算的依赖 |
 | `profiles` | Profile 配置。标量覆盖，数组追加，变量映射按键合并 |
@@ -84,7 +104,9 @@ target('driver', kernelModule({
 
 ## 从当前构建请求接收内核
 
-插件先准备测试内核时，可通过 `BuildOptions.parameters.linux` 传入 `kernelDir`、`arch`、`crossCompile` 和 `extraSymbols`。前三个字段覆盖声明中的对应值，`extraSymbols` 追加到本次构建涉及的各模块。还可用 `extraSymbolsByTarget: {目标名: [符号表路径]}` 仅向指定实例追加符号表，键使用 Core Ref 字符串：目标名选择默认 Profile，target:profile 指定 Profile，target: 选择基础实例。这样避免把该目标自身或下游符号表传回它的依赖，造成构建环；空 `crossCompile` 明确选择本机工具链。可选 variant 指定本次请求的独立构建变体，详见下文。其他字段会报错。未提供请求参数时，保持原来的 `kernelDir` 配置方式；两处都未提供内核目录则报错。
+插件先准备测试内核时，可通过 `BuildOptions.parameters.linux` 传入 kernelDir、arch、crossCompile 和 extraSymbols。kernelDir 在 Target/Profile 没有配置目录时生效，优先于进程环境、.env 和当前内核默认值；arch、crossCompile 仍覆盖声明中的对应值。extraSymbols 追加到本次构建涉及的各模块。
+
+还可用 `extraSymbolsByTarget: {目标名: [符号表路径]}` 仅向指定实例追加符号表，键使用 Core Ref 字符串：目标名选择默认 Profile，target:profile 指定 Profile，target: 选择基础实例。这样避免把该目标自身或下游符号表传回它的依赖，造成构建环；空 crossCompile 明确选择本机工具链。可选 variant 指定本次请求的独立构建变体，详见下文。其他字段会报错。
 
 ```js
 // 声明一次，由调用者提供本次使用的内核。
@@ -101,6 +123,8 @@ variant 必须是最多 160 字节的标识符，首字符为 ASCII 字母、数
 消费者应读取当前请求的 `ko/symvers/abi` 角色，不拼接工作目录。已有 Makefile 的原始输出隔离仍由该 Makefile 通过 outputDir/makeVars 负责；variant 只隔离 Jmake 管理的计划与发布产物。
 
 Core 仅提供通用请求数据和内置 Linux 构建能力。CTest 如何自动准备 UML、传递符号并加载模块，由独立插件负责；Core 不导入或依赖 CTest。
+
+相较之前的行为，未配置目录不再立即报错，而是使用环境配置或当前运行内核；请求 kernelDir 也不再覆盖显式 Target/Profile 目录。用于普通构建和 UML 测试的同一 Target 应省略 kernelDir，CTest 才能通过请求提供测试内核。如果固定目录与测试内核不一致，现有架构/ABI 校验会拒绝使用，不会静默替换固定内核。两种输入模式和原有构建并发默认值保持不变。
 
 ## 产物、依赖和恢复
 

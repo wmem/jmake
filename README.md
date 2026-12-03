@@ -10,7 +10,7 @@ Core 负责工程描述、依赖图和构建执行；内置模块提供常用构
 | --- | --- | --- |
 | 组织和构建工程 | Target/Profile、文件 Rule、Task/Hook，`install/build/clean` 和只读查询 | [第一个工程](docs/guide/start.md)、[Core API](docs/reference/core.md) |
 | 编译 C/C++、汇编、程序和库 | 内置 `@jmake/c`，支持 GCC/Clang、逐源参数、单对象、交叉工具链及编译/链接副产物 | [C 构建参数与产物](docs/reference/c.md) |
-| 编译 Linux 内核模块 | 内置 `@jmake/linux`，源码生成 Makefile 或执行已有 Makefile、符号依赖和内部并行 | [Linux/Kbuild](docs/reference/linux.md) |
+| 编译 Linux 内核模块 | 内置 `@jmake/linux`，源码或已有 Makefile、符号依赖和内部并行；内核在构建时由请求、JMAKE_KERNEL_DIR 或当前内核目录选择 | [Linux/Kbuild](docs/reference/linux.md) |
 | 安装工程工具包 | `install.modules`，npm/Git/本地来源及 `jmodules-lock.json` | [依赖准备](docs/guide/dependencies.md)、[安装规范](docs/spec/install.md) |
 | 获取源码依赖并初始化 | 内置 SPM，`install.spm`、递归 Git 依赖及 `spm-lock.json` | [SPM 配置与维护](docs/reference/spm.md) |
 | 从 JS 数据和模板生成文件 | 内置 `@jmake/dtc`，命名分组、按组查询与生成、模板渲染和构建 Rule；`jmake dtc app` 选择一组，省略名称执行全部 | [DTC 教程](docs/guide/tools.md)、[DTC API](docs/reference/dtc.md) |
