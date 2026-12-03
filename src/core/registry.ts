@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {withPhase} from './phases.js';
+import {legacyProducers} from './producer.js';
 import type {ConfigAPI, Context, Ref, TargetSpec, Rule, Hook, CommandSpec, Instance, Plan} from './types.js';
 const reserved = new Set(['install','build','clean','help','version']);
 function name(value:string, kind:string):void {
@@ -85,7 +86,11 @@ export class Registry {
    instance.artifacts=Object.fromEntries(Object.entries(value.artifacts??{}).map(([k,p])=>[k,path.resolve(this.projectDir,p as string)]));
    instance.metadata={...value.metadata};instance.resolved=true;
    const staticShared=!instance.spec.resolve&&!(instance.profile!==null&&Object.hasOwn(instance.spec.profiles?.[instance.profile]??{},'rules'));
-   rules.push(...(value.rules??[]).map((rule:Rule)=>staticShared?{...rule,producerKey:rule.producerKey??'target:'+instance.name+':'+JSON.stringify(rule.outputs.map(p=>path.resolve(this.projectDir,p)).sort())}:rule));
+   // 身份跟随声明实例和输出组，配方变化只影响判脏。静态共享规则保留跨 Profile 的身份。
+   rules.push(...(value.rules??[]).map((rule:Rule)=>{
+    const resolved={...rule,producerKey:rule.producerKey??'target:'+(staticShared?instance.name:instance.key)+':'+JSON.stringify(rule.outputs.map(p=>path.resolve(this.projectDir,p)).sort())};
+    const history=legacyProducers.get(rule);if(history)legacyProducers.set(resolved,history);return resolved;
+   }));
   }
   return {projectDir:this.projectDir,buildRoot:this.buildRoot,instances,rules,outputs:[...new Set(instances.flatMap(i=>i.outputs))]};
  }

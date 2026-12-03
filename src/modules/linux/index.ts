@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import type {Context,Hook,Ref,Resolved,Rule,TargetSpec} from '../../core/types.js';
 import type {LinuxPlan} from './runner.js';
+import {legacyProducers} from '../../core/producer.js';
 
 export interface KernelModuleOptions {
  /** files 与 makefile 二选一，所有相对路径均以工程根目录为基准。 */
@@ -153,6 +154,27 @@ async function resolveModule(ctx:Context,options:KernelModuleOptions):Promise<Re
   {outputs:[manifestFile],inputs:[helper],command:[process.execPath,helper,'--manifest',manifestFile,...chunks],restat:true,description:'Plan kernel module '+modules.join(', ')},
   {inputs,outputs,command:[process.execPath,helper,'--build',manifestFile],always:true,restat:true,env:config.env,description:`Kbuild ${modules.join(', ')} (${kernel.release}, ARCH=${kernel.arch}, -j${jobs})`}
  ];
+ // 仅在 Graph 遇到旧配方身份冲突时读取旧计划，普通构建不增加输出扫描。
+ const previousPlan=async()=>{
+  let text:string;try{text=await readFile(manifestFile,'utf8');}catch(error:any){if(error.code==='ENOENT')return;throw error;}
+  let previous:LinuxPlan;try{previous=JSON.parse(text);}catch{return;}
+  if(previous?.version!==2||!['generated','makefile'].includes(previous.mode)||previous.targetDir!==targetDir||previous.moduleDir!==moduleDir||previous.abiFile!==abiFile||!Array.isArray(previous.outputs)||JSON.stringify([...previous.outputs].sort())!==JSON.stringify([...outputs].sort()))return;
+  return {text,previous};
+ };
+ legacyProducers.set(rules[0],async()=>{
+  const saved=await previousPlan();if(!saved)return;
+  const previousChunks=Buffer.from(saved.text).toString('base64').match(/.{1,24000}/g)??[];
+  return {...rules[0],command:[process.execPath,helper,'--manifest',manifestFile,...previousChunks]};
+ });
+ legacyProducers.set(rules[1],async()=>{
+  const saved=await previousPlan();if(!saved)return;const previous=saved.previous;
+  const strings=(value:unknown):value is string[]=>Array.isArray(value)&&value.every(item=>typeof item==='string');
+  if(!strings(previous.kernelInputs)||!strings(previous.sources)||!strings(previous.makeArgs)||typeof previous.makeExecutable!=='string'||typeof previous.cwd!=='string'||!previous.env||typeof previous.env!=='object'||Object.values(previous.env).some(value=>typeof value!=='string'))return;
+  const makefileIndex=previous.makeArgs.indexOf('-f');if(previous.mode==='makefile'&&(makefileIndex<0||!previous.makeArgs[makefileIndex+1]))return;
+  const makefile=previous.mode==='makefile'?path.resolve(previous.cwd,previous.makeArgs[makefileIndex+1]):undefined;
+  const symbols=previous.makeArgs.find(arg=>arg.startsWith('KBUILD_EXTRA_SYMBOLS='))?.slice('KBUILD_EXTRA_SYMBOLS='.length).split(' ').filter(Boolean)??[];
+  return {...rules[1],env:previous.env,inputs:[manifestFile,helper,previous.makeExecutable,...previous.kernelInputs,...previous.sources,...(makefile?[makefile]:[]),...symbols]};
+ });
  const artifacts:Record<string,string>={primary:ko[0],ko:ko[0],symvers,abi:abiFile};for(let i=0;i<modules.length;i++) artifacts[modules[i]+'.ko']=ko[i];
  return {outputs,artifacts,rules,metadata:{...config.metadata,linux:{kernelDir,release:kernel.release,arch:kernel.arch,moduleDir,modules,ko,symvers,symbolDependencies,abi:abiFile,innerJobs:jobs,mode}}};
 

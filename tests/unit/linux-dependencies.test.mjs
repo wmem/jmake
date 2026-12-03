@@ -55,3 +55,59 @@ test('Linux 请求变体隔离全部受管输出，重复解析稳定且非法�
  for(const variant of ['',null,7,'../escape','a/b','.','..','with space','x'.repeat(161)])await assert.rejects(spec.resolve(context(variant)),/variant/);
  await assert.rejects(stat(p+'/build'),{code:'ENOENT'});
 });
+
+async function legacyModuleFixture(t,options={}){
+ const {kernelModule}=await import('../../dist/modules/linux/index.js'),{Registry}=await import('../../dist/core/registry.js'),{prepareGraph}=await import('../../dist/core/graph.js');
+ const p=await mkdtemp('/tmp/jmake-linux-producer-');t.after(()=>rm(p,{recursive:true,force:true}));
+ for(const [file,text]of Object.entries({'Makefile':'# fixture','.config':'CONFIG_UML=y\nCONFIG_MODULES=y\n','include/config/kernel.release':'unit','include/config/auto.conf':'','include/generated/autoconf.h':'','Module.symvers':'','module.c':'int module;','entry.Makefile':'# module fixture','old.symvers':''})){await mkdir(path.dirname(p+'/'+file),{recursive:true});await writeFile(p+'/'+file,text);}
+ const plan=async(revision,refs=['provider'],overrides={})=>{
+  const registry=new Registry(p,{default({target}){
+   target('provider',kernelModule({kernelDir:p,files:['module.c'],defines:{REVISION:revision},...options,...overrides}));
+   target('consumer',kernelModule({kernelDir:p,files:['module.c'],symbolDeps:['provider']}));
+  }},async()=>{});await registry.configure();return registry.resolve(await registry.select(refs));
+ };
+ const original=await plan(1,['consumer']);
+ // 模拟旧版本：没有 Target 身份，仅用配方指纹登记；生成真实计划，不执行伪内核的 Kbuild。
+ await prepareGraph({...original,rules:original.rules.map(({producerKey,...rule})=>rule)});
+ for(const rule of original.rules.filter(rule=>rule.command.includes('--manifest')))await run(rule.command[0],rule.command.slice(1),{cwd:p});
+ const ownership=p+'/build/.jmake/ownership.json',manifest=p+'/build/provider/base/linux-plan.json';
+ return {p,plan,ownership,manifest,oldOwnership:await readFile(ownership,'utf8'),oldManifest:await readFile(manifest,'utf8')};
+}
+
+test('旧 Linux 配方身份由保存计划核对后升级，查询不写入，消费者引用不阻止独立更新',async t=>{
+ const {prepareGraph,validateGraph}=await import('../../dist/core/graph.js'),f=await legacyModuleFixture(t),next=await f.plan(2);
+ await validateGraph(next);assert.equal(await readFile(f.ownership,'utf8'),f.oldOwnership);assert.equal(await readFile(f.manifest,'utf8'),f.oldManifest);
+ await prepareGraph(next);
+ const owners=JSON.parse(await readFile(f.ownership,'utf8')),prior=JSON.parse(f.oldOwnership);
+ assert.match(owners.producerKeys[f.manifest],/^target:provider:/);assert.notEqual(owners.producerRecipes[f.manifest],prior.producerRecipes[f.manifest]);assert.deepEqual(owners.outputs[f.manifest],['provider:','consumer:']);
+ const consumerManifest=f.p+'/build/consumer/base/linux-plan.json';assert.equal(owners.producerKeys[consumerManifest],prior.producerKeys[consumerManifest]);
+ // 已登记稳定身份后不再依赖旧计划；损坏的计划仍可正常重新生成。
+ await writeFile(f.manifest,'invalid saved manifest');await validateGraph(await f.plan(3));
+});
+
+test('旧 Linux 构建边可核对环境及输入列表变化，保留后续增量依赖',async t=>{
+ const {prepareGraph,validateGraph}=await import('../../dist/core/graph.js'),f=await legacyModuleFixture(t);
+ await writeFile(f.p+'/extra.c','int extra;');await writeFile(f.p+'/extra.symvers','');
+ const next=await f.plan(2,['provider'],{files:['module.c','extra.c'],extraSymbols:['extra.symvers'],env:{REPRO_ENV:'2'}});
+ await validateGraph(next);assert.equal(await readFile(f.ownership,'utf8'),f.oldOwnership);await prepareGraph(next);
+ const owners=JSON.parse(await readFile(f.ownership,'utf8')),prior=JSON.parse(f.oldOwnership),ko=f.p+'/build/provider/base/kbuild/provider.ko';
+ assert.match(owners.producerKeys[ko],/^target:provider:/);assert.notEqual(owners.producerRecipes[ko],prior.producerRecipes[ko]);assert.deepEqual(owners.outputs[ko],['provider:','consumer:']);
+});
+
+test('旧 Makefile 模式按保存的入口、外部符号表和环境核对后升级',async t=>{
+ const {prepareGraph}=await import('../../dist/core/graph.js'),f=await legacyModuleFixture(t,{files:undefined,makefile:'entry.Makefile',extraSymbols:['old.symvers'],env:{REPRO_ENV:'old'}});
+ const old=JSON.parse(f.oldManifest);assert(old.makeArgs.some(arg=>arg.includes('old.symvers')));
+ await writeFile(f.p+'/new.Makefile','# changed entry');const next=await f.plan(2,['provider'],{makefile:'new.Makefile',extraSymbols:[],env:{REPRO_ENV:'new'}});await prepareGraph(next);
+ const owners=JSON.parse(await readFile(f.ownership,'utf8')),ko=f.p+'/build/provider/base/kbuild/provider.ko';assert.match(owners.producerKeys[ko],/^target:provider:/);assert.deepEqual(owners.outputs[ko],['provider:','consumer:']);
+});
+
+test('旧 Linux 身份升级拒绝缺失、篡改、其他实例计划和已有稳定生产者，失败不写状态',async t=>{
+ const {prepareGraph,validateGraph}=await import('../../dist/core/graph.js'),f=await legacyModuleFixture(t),next=await f.plan(2),previous=JSON.parse(f.oldManifest);
+ const variants=[undefined,'invalid JSON',JSON.stringify({...previous,targetDir:f.p+'/build/other/base'}),JSON.stringify({...previous,moduleDir:f.p+'/elsewhere'}),JSON.stringify({...previous,outputs:[f.p+'/build/other.ko']}),JSON.stringify({...previous,makefileText:previous.makefileText+'# tampered\n'})];
+ for(const text of variants){
+  if(text===undefined)await rm(f.manifest);else await writeFile(f.manifest,text);
+  for(const check of [validateGraph,prepareGraph]){await assert.rejects(check(next),/Managed output producer conflict/);assert.equal(await readFile(f.ownership,'utf8'),f.oldOwnership);}
+ }
+ await writeFile(f.manifest,f.oldManifest);const foreign=JSON.parse(f.oldOwnership);foreign.producerKeys[f.manifest]='target:other:stable';const foreignText=JSON.stringify(foreign);await writeFile(f.ownership,foreignText);
+ for(const check of [validateGraph,prepareGraph]){await assert.rejects(check(next),/Managed output producer conflict/);assert.equal(await readFile(f.ownership,'utf8'),foreignText);}
+});

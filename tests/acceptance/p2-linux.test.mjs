@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {access,appendFile,chmod,copyFile,mkdir,mkdtemp,readFile,readdir,rm,stat,utimes,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
-import {tmpdir,release} from 'node:os';
+import {tmpdir,release,availableParallelism} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -97,6 +97,20 @@ test('shared symvers supplies a real exported symbol; omission fails MODPOST and
  }
  await writeFile(path.join(alternate,'include/config/kernel.release'),'incompatible-test-release');
  await config(p,`api.target('provider',kernelModule({kernelDir:${JSON.stringify(host)},files:['provider/provider.c']}));api.target('consumer',kernelModule({kernelDir:${JSON.stringify(alternate)},files:['consumer/consumer.c'],symbolDeps:['provider']}));`);const mismatch=await jmake(p,['build','consumer','--plan','--json'],1);assert.match(mismatch.stderr,/ABI does not match/);
+});
+
+test('symbolDeps 消费者存在时模块可独立修改版本宏，后续消费和 no-op 保持正常',{timeout:120000,skip:!await has(host+'/Module.symvers')},async t=>{
+ const p=await fixture(t,'producer-update');
+ await writeFile(p+'/src/provider.c','#include <linux/module.h>\n#define STRING_(x) #x\n#define STRING(x) STRING_(x)\nint jmake_shared(void);int jmake_shared(void){return REPRO_REVISION;}EXPORT_SYMBOL_GPL(jmake_shared);MODULE_LICENSE("GPL");MODULE_VERSION(STRING(REPRO_REVISION));\n');
+ await writeFile(p+'/src/consumer.c','#include <linux/module.h>\nextern int jmake_shared(void);static int __init start(void){return jmake_shared()<0;}static void __exit stop(void){}module_init(start);module_exit(stop);MODULE_LICENSE("GPL");\n');
+ const declaration=`const common={kernelDir:${JSON.stringify(host)},jobs:${availableParallelism()}};api.target('provider',kernelModule({...common,files:['src/provider.c'],defines:{REPRO_REVISION:process.env.REPRO_REVISION??'1'}}));api.target('consumer',kernelModule({...common,files:['src/consumer.c'],symbolDeps:['provider']}));`;
+ await config(p,declaration);await jmake(p,['build','consumer','--json'],0,{REPRO_REVISION:'1'});
+ const root=p+'/build/provider/base/kbuild',ko=root+'/provider.ko',consumer=p+'/build/consumer/base/kbuild/consumer.ko',object=root+'/provider-input-0.o';
+ assert.match((await readFile(ko)).toString('latin1'),/\0version=1\0/);const oldConsumer=await mtime(consumer),oldObject=await mtime(object);
+ await jmake(p,['build','provider','--json'],0,{REPRO_REVISION:'2'});assert.match((await readFile(ko)).toString('latin1'),/\0version=2\0/);assert.notEqual(await mtime(object),oldObject);assert.equal(await mtime(consumer),oldConsumer);
+ const before=await Promise.all([ko,object].map(mtime));await jmake(p,['build','provider','--json'],0,{REPRO_REVISION:'2'});assert.deepEqual(await Promise.all([ko,object].map(mtime)),before);
+ const result=JSON.parse((await jmake(p,['build','consumer','--json'],0,{REPRO_REVISION:'2'})).stdout);assert.equal(result.status,'success');assert.match(await readFile(root+'/Module.symvers','utf8'),/jmake_shared/);
+ const owners=JSON.parse(await readFile(p+'/build/.jmake/ownership.json','utf8'));assert.deepEqual(owners.outputs[ko],['provider:','consumer:']);
 });
 
 test('interrupted private Kbuild scratch is discarded rather than certifying a torn object',{timeout:120000,skip:!await has(host+'/Module.symvers')},async t=>{

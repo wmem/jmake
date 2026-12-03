@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Plan, Rule, GraphOptions, PreparedGraph, GraphResult, EdgeResult } from './types.js';
 import { beginTrace, traceCount, traceMetric, traceEnabled } from './trace.js';
 import { withProjectLock, runLockedCommand, runnerPath, abortError, waitForLockedCommandIdle } from './lock.js';
+import {legacyProducers} from './producer.js';
 
 type Edge={id:string; rule:Rule; inputs:string[]; outputs:string[]; orderOnly:string[]; depfile:string; command:string[]; cwd:string; spec:string; generation:string; dependencies:string[]};
 type Owned={version:1; projectDir:string; buildRoot:string; outputs:Record<string,string[]>; producerKeys?:Record<string,string>; producerRecipes?:Record<string,string>};
@@ -90,17 +91,30 @@ function producerRecipe(edge:Edge):string {
  traceCount('graph.producerRecipe.calls');traceCount('graph.producerRecipe.inputEntries',edge.inputs.length);
  return 'recipe:'+digest({command:edge.command,inputs:[...new Set(edge.inputs)].sort(),cwd:edge.cwd,env:Object.entries(edge.rule.env??{}).sort(([a],[b])=>a.localeCompare(b)),depfile:edge.depfile});
 }
-function checkProducerOwnership(owners:Owned,edges:Edge[],claims:Map<string,Set<string>>) {
+async function legacyProducerRecipe(edge:Edge,project:string):Promise<string|undefined> {
+ const previous=await legacyProducers.get(edge.rule)?.();if(!previous)return;
+ // 历史配方必须属于同一个输出组，不能借另一个产物的记录取得所有权。
+ const outputs=previous.outputs.map(file=>pathOf(project,file));
+ if(JSON.stringify(outputs.sort())!==JSON.stringify([...edge.outputs].sort()))return;
+ const cwd=pathOf(project,previous.cwd??project),env=previous.env??{};
+ const command=[await toolIdentity(previous.command[0],cwd,env),...previous.command.slice(1)];
+ return producerRecipe({...edge,rule:previous,command,cwd,inputs:(previous.inputs??[]).map(file=>pathOf(project,file)),depfile:previous.depfile?pathOf(project,previous.depfile):''});
+}
+async function checkProducerOwnership(owners:Owned,edges:Edge[],claims:Map<string,Set<string>>,project:string) {
  const endTrace=beginTrace('graph.checkProducerOwnership');try {
  for(const edge of edges){
-  traceCount('graph.checkProducerOwnership.edges');const recipe=producerRecipe(edge),key=edge.rule.producerKey??recipe;
+  traceCount('graph.checkProducerOwnership.edges');const recipe=producerRecipe(edge),key=edge.rule.producerKey??recipe;let legacyRecipe:Promise<string|undefined>|undefined;
   for(const output of [...edge.outputs,...(edge.depfile?[edge.depfile]:[])]){
    traceCount('graph.checkProducerOwnership.paths');const previous=owners.producerKeys?.[output];
    if(previous===undefined&&(owners.outputs[output]??[]).some(owner=>!claims.get(output)?.has(owner)))throw Error(`Historical managed producer is unknown: ${output}; clean its owners or request them together before replacement`);
    const previousRecipe=owners.producerRecipes?.[output]??(previous?.startsWith('recipe:')?previous:undefined);
    if(previous!==undefined&&previous!==key&&previousRecipe!==recipe){
     const outside=(owners.outputs[output]??[]).filter(owner=>!claims.get(output)?.has(owner));
-    if(outside.length)throw Error(`Managed output producer conflict: ${output}; referenced by ${outside.join(', ')}`);
+    if(outside.length){
+     // 只允许缺少逻辑身份的旧配方升级，已有的不同稳定生产者不能通过迁移接管。
+     if(edge.rule.producerKey&&previous.startsWith('recipe:')&&previous===previousRecipe&&previous===await (legacyRecipe??=legacyProducerRecipe(edge,project)))continue;
+     throw Error(`Managed output producer conflict: ${output}; referenced by ${outside.join(', ')}`);
+    }
    }
   }
  }
@@ -222,7 +236,7 @@ export async function validateGraph(plan:Plan):Promise<void> {
  await noAliases(pending);if(await exists(pending)&&(await readdir(pending)).length) throw Error('Interrupted outputs are pending recovery; run build or clean before querying this graph');
  const graph=await inspectGraph(plan);
  const owners=await ownership(path.join(graph.state,'ownership.json'),graph.project,graph.root);
- checkProducerOwnership(owners,graph.edges,claimsFor(plan,graph.producer,graph.project,graph.edges));
+ await checkProducerOwnership(owners,graph.edges,claimsFor(plan,graph.producer,graph.project,graph.edges),graph.project);
  }finally{endTrace();}
 }
 /** Recover before before/resolve scans; callers may already hold the reentrant lock. */
@@ -253,7 +267,7 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
   }finally{endOutputs();}
   const ownerFile=path.join(state,'ownership.json'),endOwnership=beginTrace('graph.prepareGraph.ownership');try {
   const owners=await ownership(ownerFile,project,root);
-  const claims=claimsFor(plan,producer,project,edges);checkProducerOwnership(owners,edges,claims);
+  const claims=claimsFor(plan,producer,project,edges);await checkProducerOwnership(owners,edges,claims,project);
   // Historical ownership remains until clean; a live other owner cannot silently
   // switch logical producer merely because its Profile is absent from this request.
   for(const [output,keys] of claims){const refs=owners.outputs[output]??=[];for(const key of keys)if(!refs.includes(key))refs.push(key)}

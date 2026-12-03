@@ -31,3 +31,17 @@ test('resolve 不可消费未声明依赖的旁支，factory 不能绕过约束'
  await assert.rejects(r.resolve(await r.select(['other','consumer'])),/未声明实例依赖/);
  }
 });
+
+test('默认动态生产者身份随实例和输出组稳定，显式身份与静态共享语义保留',async()=>{
+ let revision=1;
+ const rule=()=>({outputs:['build/shared'],command:['echo',String(revision)]});
+ const r=new Registry('/tmp/jmake-registry',{default({target,rule:publicRule}){
+  target('dynamic',{profiles:{a:{},b:{}},resolve:()=>({outputs:['build/shared'],rules:[rule()]})});
+  target('explicit',{resolve:()=>({outputs:['build/shared'],rules:[{...rule(),producerKey:'explicit'}]})});
+  target('static',{profiles:{a:{},b:{}},outputs:['build/shared'],rules:[rule()]});publicRule({...rule(),outputs:['build/public']});
+ }},async()=>{});await r.configure();
+ const key=async ref=>(await r.resolve(await r.select([ref]))).rules.at(-1).producerKey;
+ const a=await key('dynamic:a');revision=2;assert.equal(await key('dynamic:a'),a);assert.notEqual(await key('dynamic:b'),a);
+ assert.equal(await key('explicit'),'explicit');assert.equal(await key('static:a'),await key('static:b'));
+ const plan=await r.resolve(await r.select(['dynamic:a']));assert.match(plan.rules[0].producerKey,/^public:/);
+});

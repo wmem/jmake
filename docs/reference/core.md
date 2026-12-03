@@ -40,7 +40,11 @@ plugin(extension: ((api: Pick<ConfigAPI, 'rule' | 'task'>) => unknown)
 | `pool` | `string` 或 `{name: string, depth: number}` |
 | `description` | `string`；动作说明 |
 
-路径按工程根解释，`cwd` 单独控制子进程工作目录。普通输入集合变化和命令变化参与判脏；默认不读取文件内容 hash。共享输出须有兼容的生产者和 recipe，不能用同一个 `producerKey` 掩盖不同配置。
+路径按工程根解释，`cwd` 单独控制子进程工作目录。普通输入集合变化和命令变化参与判脏；默认不读取文件内容 hash。
+
+生产者身份说明谁负责生成文件，recipe 说明本次采用的命令、输入和环境。`resolve()` 返回的规则未指定 `producerKey` 时，Core 按 Target、Profile 和输出组补充稳定身份；直接声明的静态共享规则与工程级 `rule()` 保留原有共享身份。同一生产者修改配方后可以单独更新，已有消费者引用继续保留，不要求把消费者一起构建。消费者随后构建时按正常文件依赖判断是否更新。
+
+不同 Target/Profile 使用不同配方覆盖仍被历史实例引用的同一路径会报生产者冲突，同一请求中重复声明输出也会拒绝。共享输出须有兼容的生产者和 recipe；需要分别保留的不同构建变体应使用独立身份及输出路径，不能用相同 `producerKey` 掩盖配置差异。
 
 ## 执行上下文
 

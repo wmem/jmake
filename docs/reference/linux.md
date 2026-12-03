@@ -108,6 +108,10 @@ Core 仅提供通用请求数据和内置 Linux 构建能力。CTest 如何自�
 
 用 `symbolDeps: ['provider']` 可以建立依赖，并把提供者的当前 `symvers` 传入 `KBUILD_EXTRA_SYMBOLS`。提供者与消费者必须使用相同的内核构建目录、架构和 release。`extraSymbols` 用于另外准备的符号表。普通 `deps` 仅建立目标依赖关系。
 
+消费者构建过后，提供者仍可独立更新。例如修改 provider 的版本宏后执行 `jmake build provider`，会更新它自己的计划和模块，consumer 的引用不会阻止该更新；后续执行 `jmake build consumer` 时再按文件依赖和 Kbuild 规则处理消费者。同一 Target/Profile 的参数更新不会被当成另一个生产者。
+
+升级前仅以 recipe 登记生产者的 Linux 模块目录，会在需要时读取保存的 `linux-plan.json`，核对实例目录、输出组和历史配方后补齐稳定身份；正常缓存无需先清理或同时构建消费者。查询只核对，不写入升级结果。旧计划缺失、内容与历史配方不符或产物已属于另一个稳定生产者时，继续拒绝未经核实的替换。
+
 源码模式发生中断后，会在下次构建时清理该实例的未确认中间文件，再由 Kbuild 重新编译。已有 Makefile 的内部恢复行为由 Makefile 自己负责。两种模式的最终产物均受 Core 的构建结果确认和清理机制管理。更完整的 Target 使用方式见[目标与 Rule](../guide/targets-rules.md)。
 
 Kbuild 的路径表示有额外限制。当前源码路径、内核目录和受管模块目录支持 Unicode 字母数字及 `_ . / + @ -`，遇到空白或无法表示的 Make 元字符时会在规划阶段诊断。真实构建回归位于 `tests/acceptance/p2-linux.test.mjs`。
