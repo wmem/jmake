@@ -84,7 +84,7 @@ target('driver', kernelModule({
 
 ## 从当前构建请求接收内核
 
-插件先准备测试内核时，可通过 `BuildOptions.parameters.linux` 传入 `kernelDir`、`arch`、`crossCompile` 和 `extraSymbols`。前三个字段覆盖声明中的对应值，`extraSymbols` 追加到本次构建涉及的各模块。还可用 `extraSymbolsByTarget: {目标名: [符号表路径]}` 仅向指定实例追加符号表，键使用 Core Ref 字符串：目标名选择默认 Profile，target:profile 指定 Profile，target: 选择基础实例。这样避免把该目标自身或下游符号表传回它的依赖，造成构建环；空 `crossCompile` 明确选择本机工具链。其他字段会报错。未提供请求参数时，保持原来的 `kernelDir` 配置方式；两处都未提供内核目录则报错。
+插件先准备测试内核时，可通过 `BuildOptions.parameters.linux` 传入 `kernelDir`、`arch`、`crossCompile` 和 `extraSymbols`。前三个字段覆盖声明中的对应值，`extraSymbols` 追加到本次构建涉及的各模块。还可用 `extraSymbolsByTarget: {目标名: [符号表路径]}` 仅向指定实例追加符号表，键使用 Core Ref 字符串：目标名选择默认 Profile，target:profile 指定 Profile，target: 选择基础实例。这样避免把该目标自身或下游符号表传回它的依赖，造成构建环；空 `crossCompile` 明确选择本机工具链。可选 variant 指定本次请求的独立构建变体，详见下文。其他字段会报错。未提供请求参数时，保持原来的 `kernelDir` 配置方式；两处都未提供内核目录则报错。
 
 ```js
 // 声明一次，由调用者提供本次使用的内核。
@@ -94,7 +94,11 @@ target('cmoe', kernelModule({default: false, files: ['src/**/*.c'], includes: ['
 await ctx.build(['cmoe'], {parameters: {linux: {kernelDir: preparedKernel, arch: 'um'}}})
 ```
 
-这是调用片段，`preparedKernel` 必须指向实际准备好的内核目录。请求模式将产物放在实例下的 `kernels/<内核路径标识>/kbuild/`，不同测试内核不会覆盖彼此产物；路径标识只编码内核目录，不做文件内容 hash。消费者应读取当前请求的 `ko/symvers/abi` 角色，不拼接工作目录。已有 Makefile 的原始输出隔离仍由该 Makefile 负责。
+这是调用片段，`preparedKernel` 必须指向实际准备好的内核目录。请求模式将产物放在实例下的 `kernels/<内核路径标识>/kbuild/`，不同测试内核不会覆盖彼此产物；路径标识只编码内核目录，不做文件内容 hash。`parameters.linux.variant` 将当前请求的全部模块放在 `kernels/<内核路径标识>/variants/<variant>/` 下，包含 linux-plan.json、Kbuild 中间文件、ko、symvers 和 ABI 文件。同一请求中递归的 symbolDeps 使用同一变体，Target 和 Profile 仍分别隔离；不传 variant 时沿用原来的目录规则。
+
+variant 必须是最多 160 字节的标识符，首字符为 ASCII 字母、数字或下划线，后续可包含点和短横线；空值、路径分隔符和其他字符会在写入前拒绝。调用方应使用稳定标识：同一个变体重复构建可增量复用，不要使用每次运行随机生成的名字。Core 不解释该标识是否属于测试 Job。
+
+消费者应读取当前请求的 `ko/symvers/abi` 角色，不拼接工作目录。已有 Makefile 的原始输出隔离仍由该 Makefile 通过 outputDir/makeVars 负责；variant 只隔离 Jmake 管理的计划与发布产物。
 
 Core 仅提供通用请求数据和内置 Linux 构建能力。CTest 如何自动准备 UML、传递符号并加载模块，由独立插件负责；Core 不导入或依赖 CTest。
 

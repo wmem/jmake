@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,stat,rm,utimes} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
@@ -39,4 +40,18 @@ test('请求符号按完整目标/Profile 匹配，默认实例不会污染其�
   const result=await spec.resolve({name:'module',profile,spec,parameters:{linux:{kernelDir:p,extraSymbols:['runtime.symvers'],extraSymbolsByTarget}},paths:{projectDir:p,buildRoot:p+'/build',targetDir:p+'/build/module/'+(profile??'base')}});
   const inputs=result.rules.at(-1).inputs;assert(inputs.includes(p+'/'+expected));assert(inputs.includes(p+'/runtime.symvers'));assert(!inputs.includes(p+'/'+absent));
  }
+});
+
+test('Linux 请求变体隔离全部受管输出，重复解析稳定且非法名称在写入前拒绝',async t=>{
+ const {kernelModule}=await import('../../dist/modules/linux/index.js');
+ const p=await mkdtemp('/tmp/jmake-linux-variants-');t.after(()=>rm(p,{recursive:true,force:true}));
+ for(const [file,text]of Object.entries({'Makefile':'# fixture','.config':'CONFIG_UML=y\nCONFIG_MODULES=y\n','include/config/kernel.release':'unit','include/config/auto.conf':'','include/generated/autoconf.h':'','Module.symvers':'','module.c':'int module;'})){await mkdir(path.dirname(p+'/'+file),{recursive:true});await writeFile(p+'/'+file,text);}
+ const spec=kernelModule({files:['module.c'],profiles:{debug:{},release:{}}});
+ const context=variant=>({name:'module',profile:null,spec,parameters:{linux:{kernelDir:p,...(variant===undefined?{}:{variant})}},paths:{projectDir:p,buildRoot:p+'/build',targetDir:p+'/build/module/base'}});
+ const a=await spec.resolve(context('ctest.first')),again=await spec.resolve(context('ctest.first')),b=await spec.resolve(context('ctest.second')),plain=await spec.resolve(context(undefined));
+ assert.deepEqual(a,again);assert(a.rules.flatMap(r=>r.outputs).every(f=>f.includes('/variants/ctest.first/')));assert(b.rules.flatMap(r=>r.outputs).every(f=>f.includes('/variants/ctest.second/')));
+ const debug=await spec.resolve({...context('ctest.first'),profile:'debug',paths:{...context('ctest.first').paths,targetDir:p+'/build/module/profiles/debug'}});const release=await spec.resolve({...context('ctest.first'),profile:'release',paths:{...context('ctest.first').paths,targetDir:p+'/build/module/profiles/release'}});assert.notEqual(debug.artifacts.ko,release.artifacts.ko);assert(debug.artifacts.ko.includes('/profiles/debug/'));assert(release.artifacts.ko.includes('/profiles/release/'));
+ assert(!plain.outputs.some(f=>f.includes('/variants/')));assert.equal(a.metadata.linux.kernelDir,b.metadata.linux.kernelDir);assert.notEqual(a.artifacts.ko,b.artifacts.ko);
+ for(const variant of ['',null,7,'../escape','a/b','.','..','with space','x'.repeat(161)])await assert.rejects(spec.resolve(context(variant)),/variant/);
+ await assert.rejects(stat(p+'/build'),{code:'ENOENT'});
 });

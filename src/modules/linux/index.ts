@@ -29,7 +29,8 @@ function merged(ctx:Context,options:KernelModuleOptions):KernelModuleOptions {
  const request=ctx.parameters?.linux;
  if(request!==undefined){
   if(!request||typeof request!=='object'||Array.isArray(request))throw Error('parameters.linux must be an object');
-  for(const key of Object.keys(request))if(!['kernelDir','arch','crossCompile','extraSymbols','extraSymbolsByTarget'].includes(key))throw Error('Unknown parameters.linux field: '+key);
+  for(const key of Object.keys(request))if(!['kernelDir','arch','crossCompile','extraSymbols','extraSymbolsByTarget','variant'].includes(key))throw Error('Unknown parameters.linux field: '+key);
+  if(request.variant!==undefined&&(typeof request.variant!=='string'||!request.variant||Buffer.byteLength(request.variant)>160||!/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(request.variant)))throw Error('parameters.linux.variant must be a safe nonempty identifier (at most 160 bytes)');
   for(const key of ['kernelDir','arch','crossCompile'] as const)if(request[key]!==undefined){if(typeof request[key]!=='string')throw Error('parameters.linux.'+key+' must be a string');value[key]=request[key];}
   if(request.extraSymbols!==undefined){if(!Array.isArray(request.extraSymbols)||request.extraSymbols.some((file:any)=>typeof file!=='string'))throw Error('parameters.linux.extraSymbols must be a string array');value.extraSymbols=[...value.extraSymbols??[],...request.extraSymbols];}
   if(request.extraSymbolsByTarget!==undefined){
@@ -67,7 +68,9 @@ async function resolveModule(ctx:Context,options:KernelModuleOptions):Promise<Re
  const kernelDir=makePath(await realpath(absolute(project,config.kernelDir)));
  // 仅编码内核路径身份：不同请求内核使用独立工作目录，不做文件内容变更检测。
  const variant=ctx.parameters?.linux?createHash('sha256').update(kernelDir).digest('hex').slice(0,16):undefined;
- const targetDir=makePath(variant?path.join(ctx.paths.targetDir,'kernels',variant):ctx.paths.targetDir),moduleDir=path.join(targetDir,'kbuild');
+ const kernelTargetDir=variant?path.join(ctx.paths.targetDir,'kernels',variant):ctx.paths.targetDir;
+ const requestVariant=ctx.parameters?.linux?.variant;
+ const targetDir=makePath(requestVariant?path.join(kernelTargetDir,'variants',requestVariant):kernelTargetDir),moduleDir=path.join(targetDir,'kbuild');
  const kernel=await preparedKernel(kernelDir,config.arch),modules=(config.modules??[config.name??ctx.name!]).map(safeName);
  if(!modules.length||new Set(modules).size!==modules.length) throw Error('Declare unique module names');
 
