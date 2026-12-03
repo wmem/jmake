@@ -11,8 +11,9 @@ export interface JmakePathAPI {
  scriptPath(value:string):string;
  cwdPath(value:string):string;
 }
+export interface JmakeAPI extends JmakePathAPI {use(name:string):Promise<any>}
 export interface PathContext {readonly projectDir:string;readonly cwd:string}
-declare global {var jmake:Readonly<JmakePathAPI>}
+declare global {var jmake:Readonly<JmakeAPI>}
 
 const contexts=new AsyncLocalStorage<PathContext>();
 const self=fileURLToPath(import.meta.url);
@@ -38,7 +39,8 @@ function resolve(value:string,base:()=>string):string {
  if(typeof value!=='string'||value.includes('\0'))throw Error('jmake 路径必须是无 NUL 的字符串');
  return path.isAbsolute(value)?path.normalize(value):path.resolve(base(),value);
 }
-export const jmake:Readonly<JmakePathAPI>=Object.freeze({
+export const jmake:Readonly<JmakeAPI>=Object.freeze({
+ use:async(name:string)=>(await import('./builtins.js')).useBuiltin(name),
  projectDir:()=>active().projectDir,scriptDir,cwd:()=>active().cwd,
  projectPath:(value:string)=>resolve(value,()=>active().projectDir),
  scriptPath:(value:string)=>resolve(value,scriptDir),

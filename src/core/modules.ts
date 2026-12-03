@@ -7,9 +7,8 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import {withPathContext,pathContext} from './paths.js';
 import {withPhase} from './phases.js';
 import type {Context} from './types.js';
+import {builtinFiles,builtinNames,useBuiltin} from './builtins.js';
 const preparation=new AsyncLocalStorage<ModuleManager>();
-const builtinNames=['@jmake/c','@jmake/linux','@jmake/spm','@jmake/dtc'];
-const builtinFiles=new Map(builtinNames.map(n=>[n,new URL(`../modules/${n.slice(7)}/index.js`,import.meta.url)]));
 const plain=(v:unknown):v is Record<string,any>=>v!==null&&typeof v==='object'&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
 async function exists(p:string){try{await fs.access(p);return true}catch{return false}}
 async function json(p:string){return JSON.parse(await fs.readFile(p,'utf8'))}
@@ -88,7 +87,7 @@ export class ModuleManager {
    try{const value=await import(url);this.cache.set(url,value);return value}
    catch(error){throw new Error(`无法加载本地模块 ${n} (${filename}): ${String(error)}`,{cause:error})}
   }
-  const builtin=builtinFiles.get(n);if(builtin){if(this.cache.has(n))return this.cache.get(n);const value=await import(builtin.href);this.cache.set(n,value);return value}
+  if(builtinFiles.has(n)){if(this.cache.has(n))return this.cache.get(n);const value=await useBuiltin(n);this.cache.set(n,value);return value}
   if(!Object.hasOwn(this.declarations,n))throw new Error(`模块 ${n} 未在 install.modules 直接声明`);
   try{await this.ready(true)}catch(error){throw new Error(`模块 ${n} 未就绪: ${String(error)}`)}await this.validateTree(n);
   if(this.cache.has(n))return this.cache.get(n);

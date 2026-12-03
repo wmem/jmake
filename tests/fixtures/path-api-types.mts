@@ -6,3 +6,7 @@ jmake.scriptPath(1);
 // @ts-expect-error API 对象只读。
 jmake.cwd=()=>'';
 void values;
+
+await jmake.use('@jmake/dtc');
+// @ts-expect-error 模块名必须是字符串。
+await jmake.use(1);

@@ -7,6 +7,7 @@ import {prepareGraph,runGraph,recoverGraph} from './graph.js';
 import {withProjectLock} from './lock.js';
 import {BuildError} from './types.js';
 import {withPhase,assertBuildAllowed,assertManagedAllowed} from './phases.js';
+import {withOutput} from './output.js';
 import type {BuildOptions,BuildResult,Context,GraphResult,Instance,InstanceResult,Plan,Ref,Rule,TargetSpec} from './types.js';
 
 export interface LifecycleRegistry {
@@ -57,7 +58,7 @@ export class Lifecycle {
   },signal);
  }
  async build(refs?:Ref[],options:BuildOptions={}):Promise<BuildResult> {
-  assertBuildAllowed();return withPathContext(this.pathScope,()=>withPhase('build request',()=>this.buildRequest(refs,options)));
+  assertBuildAllowed();return withOutput(options.onOutput,()=>withPathContext(this.pathScope,()=>withPhase('build request',()=>this.buildRequest(refs,options))));
  }
  private async buildRequest(refs?:Ref[],options:BuildOptions={}):Promise<BuildResult> {
   const signal=options.signal??this.signal;

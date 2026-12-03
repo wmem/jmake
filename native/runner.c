@@ -262,8 +262,12 @@ static int holder(const char *path,pid_t parent) {
    else {line[len]=0;len=0;
     if(!strcmp(line,"CANCEL")) {if(child) {kill(-child,SIGINT); kill(child,SIGINT);} stopped=1;}
     else if(!strcmp(line,"CLOSE")) closing=1;
-    else if(!strncmp(line,"RUN ",4)&&!child) {char **argv=readspec(line+4); child=fork(); if(child<0) die("fork");
-     if(!child) {setsid(); prctl(PR_SET_PDEATHSIG,SIGKILL); dup2(2,1); execvp(argv[0],argv); perror(argv[0]); _exit(127);}}
+    else if((!strncmp(line,"RUN ",4)||!strncmp(line,"RUN_LOG ",8))&&!child) {int capture=!strncmp(line,"RUN_LOG ",8);char **argv=readspec(line+(capture?8:4)); child=fork(); if(child<0) die("fork");
+     if(!child) {setsid(); prctl(PR_SET_PDEATHSIG,SIGKILL);
+      if(capture) {if(!argv[0]||!argv[1]||!argv[2])_exit(64);
+       for(int i=0;i<2;i++){int out=open(argv[i],O_WRONLY|O_TRUNC|O_CLOEXEC|O_NOFOLLOW);if(out<0)die("output");if(dup2(out,i+1)<0)die("dup2");close(out);}argv+=2;
+      }else dup2(2,1);
+      execvp(argv[0],argv); perror(argv[0]); _exit(127);}}
     else {fprintf(stderr,"invalid guardian request\n");closing=1;}
    }
   }

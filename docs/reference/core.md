@@ -25,6 +25,12 @@ plugin(extension: ((api: Pick<ConfigAPI, 'rule' | 'task'>) => unknown)
 
 `TargetSpec` 支持 `default`、`defaultProfile`、`profiles`、`deps`、异步 `dependencies(ctx)`、`before`、`after`、延迟 `resolve(ctx)`，以及简单目标的 `outputs`、`artifacts`、`rules`、`metadata`。`resolve` 返回 `Resolved`：必填 `outputs: string[]`，可选 `artifacts: Record<string,string>`、`rules: Rule[]`、`metadata`。Profile 不隐含编译参数。`Ref` 为字符串或 `{target: string, profile?: string | null}`；`null` 和 `name:` 选基础实例。
 
+## 顶层加载内置模块
+
+`jmake.use(name): Promise<any>` 在入口脚本顶层即可调用，只接受 `@jmake/c`、`@jmake/linux`、`@jmake/spm` 和 `@jmake/dtc`。它从当前 Core 安装位置加载，无需 install.modules 声明或先运行 install；与回调 use 返回同一个 Node 模块 namespace，重复调用沿用模块缓存。外部包和本地脚本在这个入口会明确拒绝，工程回调 use/ctx.use 的原有加载范围不变。
+
+顶层可使用 await，例如 `const {evaluate} = await jmake.use('@jmake/dtc')`，随后根据数据初始化命名导出 install。完整例子见 [DTC 顶层配置读取](dtc.md#在入口顶层读取项目配置)。全局 help/version 仍不加载工程；正常命令加载工程时会执行顶层数据读取。模块缓存与多工程路径上下文的边界见下一节。
+
 ## 全局路径 API
 
 配置拆成多个 JS 文件后，普通构建字段仍相对于主工程，无法表达“这个辅助脚本旁边的源码”。全局 `jmake` 提供明确的路径基准，在导入入口 jmake.js 之前注入，入口顶层、静态 import、本地 use 模块及 Jmake 回调中均可直接使用，无需等待 default 回调。
@@ -67,7 +73,7 @@ export async function register({use, target}) {
 
 Node 模块缓存保持原样，共享模块的顶层只执行一次。scriptPath 定义的模块自身路径可放顶层；同一进程跨工程复用模块时，依赖 projectDir/cwd 的值应在调用函数中取得，避免把首次求值的工程信息保存成常量。
 
-包根也导出同一个 `jmake` 对象及 `JmakePathAPI` 类型，类型入口包含全局声明；独立导入 API 不会自行建立工程上下文，缺少上下文时 projectDir/cwd 及其相对 Path 解析会报错。
+包根也导出同一个 `jmake` 对象及 `JmakeAPI`、`JmakePathAPI` 类型，类型入口包含全局声明；独立导入 API 不会自行建立工程上下文，缺少上下文时 projectDir/cwd 及其相对 Path 解析会报错。
 
 程序化 Registry/ModuleManager 在各自操作中建立工程上下文，继承创建时的启动 cwd；没有活动上下文时才捕获对象创建时的 process.cwd。CLI 始终在启动时捕获 cwd。
 
@@ -109,9 +115,19 @@ log(message: unknown): void
 exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResult>
 ```
 
-`BuildOptions` 为 `jobs?`、`verbose?`、`explain?`、`signal?`、`parameters?`。`ExecOptions` 为 `cwd?`、`env?`、`stdio?: 'inherit'|'pipe'`、`signal?`、`allowFailure?`；结果为 `{code, stdout, stderr}`。非零默认抛错，默认 cwd 是工程根，相对 options.cwd 也按工程根解析。
+`BuildOptions` 为 `jobs?`、`verbose?`、`explain?`、`signal?`、`parameters?`、`onOutput?`。`ExecOptions` 为 `cwd?`、`env?`、`stdio?: 'inherit'|'pipe'`、`signal?`、`allowFailure?`；结果为 `{code, stdout, stderr}`。非零默认抛错，默认 cwd 是工程根，相对 options.cwd 也按工程根解析。
 
 `target()` 只查询已解析描述，不构建也不签发成功证明。Task/Command 可等待 `build()`；Hook、Installer、配置和规划阶段不能递归构建。`buildTransient()` 使用同一完整生命周期，但只在本次请求增加临时声明，不重新执行工程 default。`managed()` 使用同一锁、所有权和失败保护，**不调用构建 Hook**。锁可重入，长操作须传播取消信号。
+
+### 接管构建输出
+
+`BuildOptions.onOutput?: (channel: 'stdout' | 'stderr', text: string) => void` 接收本次构建输出，并接管这些内容的终端显示。适用于 build、buildTransient 和 managed；不提供时保留原有输出。调用方可流式写入日志文件，再统一更新自己的进度界面，Core 不依赖测试插件。
+
+回调覆盖 Ninja/Kbuild、当前生命周期中的 ctx.log，以及默认继承输出的 ctx.exec；嵌套 managed 自动继承当前回调，也可显式提供自己的回调。显式 `ctx.exec(..., {stdio: 'pipe'})` 仍只返回 stdout/stderr，不额外转发。直接使用 console 或 process 写入的工程代码保持 Node 原行为，不在此通道范围内。
+
+text 是任意大小的文本块，不保证每块恰好一行；UTF8 跨块字符保持完整，各输出流内部保序，两个流之间不提供全局排序。Ninja 本身可能缓冲命令输出。构建完成或取消后先收尽输出，再结束请求；下一请求使用独立通道。处理器应同步消费文本，返回的 Promise 不会被等待；回调抛错会结束当前执行并使构建失败，不能签发成功产物。
+
+使用回调执行受锁命令时，Core 在私有临时目录中转存输出并流式读取，请求结束后清理；该文件不参与增量判断。锁、进程回收和取消语义保持原样。CTest 在插件中负责完整日志、失败摘要和终端重画，见其[构建交接说明](https://github.com/wmem/jmake-ctest#readme)。
 
 ### 传递本次构建的参数
 

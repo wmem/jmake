@@ -337,7 +337,7 @@ export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):P
   traceMetric('graph.runGraph.lastShape',{edges:graph.edges.length,instances:plan.instances.length,jobs});
   const argv=['ninja','-C',plan.projectDir,'-f',online,'-k0','-j',String(jobs),...(options.verbose?['-v']:[]),...(options.explain?['-d','explain']:[]),...goals];
   const endNinja=beginTrace('graph.runGraph.ninja');
-  let exited=false,exitCode=1;const running=runLockedCommand(argv,options.signal).then(code=>{exited=true;exitCode=code;}).finally(endNinja);
+  let exited=false,exitCode=1,executionError:unknown;const running=runLockedCommand(argv,options.signal,options.onOutput).then(code=>{exitCode=code;},error=>{executionError=error;}).finally(()=>{exited=true;endNinja();});
   const started=new Set<string>();let serial=Promise.resolve();let active=0;
   const check=async()=>{
    traceCount('graph.runGraph.readinessPolls');for(const i of plan.instances) {
@@ -357,6 +357,7 @@ export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):P
   };
   while(!exited) {await check();await delay(10);}
   await running;
+  if(executionError){await serial;throw executionError;}
   // Successful independent instances are still completed after a failed Ninja branch.
   for(;;) {await check();if(active) {await serial;continue;}break;}
   const cancelled=!!options.signal?.aborted||exitCode===130;

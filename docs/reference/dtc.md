@@ -2,6 +2,35 @@
 
 DTC 用同步 JS 数据和四标签模板生成文件。一个工程可以声明 app、boot 等多组配置，按名称生成或查询；构建 Target 也可以引用同一组规则。完整可运行工程见[生成教程](../guide/tools.md)，数据与模板的精确语义见 [DTC 规范](../spec/dtc.md)。
 
+## 在入口顶层读取项目配置
+
+工程信息、安装来源和构建参数可以保存在一棵 DTC 数据树中。jmake.js 顶层先加载内置 DTC，再读取数据，因此首次 install 也能取得安装声明。下面是完整的最小例子。
+
+config/project.mjs：
+
+```js
+export default {
+  project: {name: 'demo', version: '1.0.0'},
+  install: {modules: {}}
+}
+```
+
+jmake.js：
+
+```js
+const {evaluate} = await jmake.use('@jmake/dtc')
+const config = await evaluate('config/project.mjs', {metadata: false})
+
+export const install = config.install
+export default ({project}) => project(config.project)
+```
+
+evaluate 返回整棵数据树，执行已有的 dtc_include/update 等同步数据操作，不要求 tpl，也不写生成文件。读取一次后用 config.xxx 访问各项；反复调用 query 会反复创建 Worker。这里显式 metadata:false，避免为安装映射等普通配置对象添加 name 字段；原 evaluate 默认值不变。
+
+顶层 jmake.js 可以 await，DTC 数据脚本仍按同步合同执行，不接受 top-level await，最终数据须可序列化。带函数的 Target、Job 等对象由工程 JS 根据数据创建。用于决定 install 的基础数据应随工程源码存在，不能依赖尚待本次 install 下载的文件或包。
+
+全局 jmake.use 仅加载 Core 内置模块；外部插件仍在回调中通过 use/ctx.use 加载。正常 CLI 调用重新加载工程并读取数据，不增加跨调用数据树缓存；纯 help/version 继续绕过工程。需要生成头文件时，另外使用下文的 dtcTarget 或 dtcRules 声明文件依赖。
+
 ## 声明命名组
 
 在 jmake.js 顶层导出 `dtc`。每个名称对应一个 `DTCConfig`，有自己的数据入口、模板任务和调试输出：

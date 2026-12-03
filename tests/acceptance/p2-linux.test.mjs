@@ -38,14 +38,14 @@ for(const mode of ['generated','existing']) test(`host ${mode} Kbuild: dual prof
  const built=await jmake(p,['build','sample:a','sample:b','-j','4','--json']);const result=JSON.parse(built.stdout);assert.equal(result.status,'success');assert.equal(result.instances.length,2);assert(built.stderr.includes('"-j3"'));assert(built.stderr.includes('"-j2"'));assert.deepEqual(result.instances.map(item=>item.metadata.linux.innerJobs),[3,2]);await assertSource(p,original);
  const a=p+'/build/sample/profiles/a/kbuild',b=p+'/build/sample/profiles/b/kbuild';
  const objectRoot=mode==='existing'?p+'/origin-a':a;
- const mainObject=mode==='existing'?objectRoot+'/main.o':objectRoot+'/sample-input-0.o';
- const valueObject=mode==='existing'?objectRoot+'/sub/value.o':objectRoot+'/sample-input-1.o';assert.equal(await has(a+'/.git'),false);assert.equal(await has(a+'/build'),false);const firstSource=await snapshot(p+'/src');const initial=[await mtime(a+'/sample.ko'),await mtime(mainObject),await mtime(valueObject)],other=await mtime(b+'/sample.ko');
+ const mainObject=mode==='existing'?objectRoot+'/main.o':objectRoot+'/obj/project/src/main.c.o';
+ const valueObject=mode==='existing'?objectRoot+'/sub/value.o':objectRoot+'/obj/project/src/sub/value.c.o';assert.equal(await has(a+'/.git'),false);assert.equal(await has(a+'/build'),false);const firstSource=await snapshot(p+'/src');const initial=[await mtime(a+'/sample.ko'),await mtime(mainObject),await mtime(valueObject)],other=await mtime(b+'/sample.ko');
  if(mode==='generated'){
   assert.equal(await has(a+'/main.c'),false);
   assert.equal(await has(a+'/sub/value.c'),false);
-  const dependencies=await readFile(a+'/.sample-input-0.o.cmd','utf8');
+  const dependencies=await readFile(a+'/obj/project/src/.main.c.o.cmd','utf8');
   assert(dependencies.includes(p+'/src/main.c'));
-  assert((await readFile(a+'/.sample-input-1.o.cmd','utf8')).includes(p+'/src/include/value.h'));
+  assert((await readFile(a+'/obj/project/src/sub/.value.c.o.cmd','utf8')).includes(p+'/src/include/value.h'));
  }
  const abi=JSON.parse(await readFile(a+'/.jmake-abi.json','utf8'));assert.equal(abi.release,(await readFile(host+'/include/config/kernel.release','utf8')).trim());assert(built.stderr.includes('ARCH='+abi.arch));assert(abi.modules[0].vermagic.startsWith(abi.release+' '));assert(abi.modules[0].elfMachine>0);
  const generatedMakefileTime=mode==='generated'?await mtime(a+'/Makefile'):undefined;
@@ -79,7 +79,7 @@ for(const mode of ['generated','existing']) test(`host ${mode} Kbuild: dual prof
 
 test('real prepared host ABI module and generated name/main collision', {timeout:120000,skip:!await has(host+'/Module.symvers')},async t=>{
  const p=await fixture(t,'host');await writeFile(p+'/src/sample.c','#include <linux/module.h>\nstatic int __init sample_init(void){return 0;}\nstatic void __exit sample_exit(void){}\nmodule_init(sample_init);module_exit(sample_exit);MODULE_LICENSE("GPL");MODULE_DESCRIPTION("Jmake actual host headers fixture");\n');
- await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/sample.c']}));`);const original=await snapshot(p+'/src');const built=await jmake(p,['build','sample','-j','2','--json']);assert(built.stderr.includes('"-j1"'));assert.equal(JSON.parse(built.stdout).instances[0].metadata.linux.innerJobs,1);const m=p+'/build/sample/base/kbuild';assert.equal(await has(m+'/sample.c'),false);assert.equal(await has(m+'/sample-input-0.o'),true);await assertSource(p,original);
+ await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/sample.c']}));`);const original=await snapshot(p+'/src');const built=await jmake(p,['build','sample','-j','2','--json']);assert(built.stderr.includes('"-j1"'));assert.equal(JSON.parse(built.stdout).instances[0].metadata.linux.innerJobs,1);const m=p+'/build/sample/base/kbuild';assert.equal(await has(m+'/sample.c'),false);assert.equal(await has(m+'/obj/project/src/sample.c.o'),true);await assertSource(p,original);
  const abi=JSON.parse(await readFile(m+'/.jmake-abi.json','utf8'));assert.equal(abi.release,(await readFile(host+'/include/config/kernel.release','utf8')).trim());assert(abi.arch);assert(abi.modules[0].vermagic.startsWith(abi.release+' '));await preserve('host-module',m+'/sample.ko',m+'/.jmake-abi.json',m+'/Module.symvers');
 });
 
@@ -105,7 +105,7 @@ test('symbolDeps 消费者存在时模块可独立修改版本宏，后续消费
  await writeFile(p+'/src/consumer.c','#include <linux/module.h>\nextern int jmake_shared(void);static int __init start(void){return jmake_shared()<0;}static void __exit stop(void){}module_init(start);module_exit(stop);MODULE_LICENSE("GPL");\n');
  const declaration=`const common={kernelDir:${JSON.stringify(host)},jobs:${availableParallelism()}};api.target('provider',kernelModule({...common,files:['src/provider.c'],defines:{REPRO_REVISION:process.env.REPRO_REVISION??'1'}}));api.target('consumer',kernelModule({...common,files:['src/consumer.c'],symbolDeps:['provider']}));`;
  await config(p,declaration);await jmake(p,['build','consumer','--json'],0,{REPRO_REVISION:'1'});
- const root=p+'/build/provider/base/kbuild',ko=root+'/provider.ko',consumer=p+'/build/consumer/base/kbuild/consumer.ko',object=root+'/provider-input-0.o';
+ const root=p+'/build/provider/base/kbuild',ko=root+'/provider.ko',consumer=p+'/build/consumer/base/kbuild/consumer.ko',object=root+'/obj/project/src/provider.c.o';
  assert.match((await readFile(ko)).toString('latin1'),/\0version=1\0/);const oldConsumer=await mtime(consumer),oldObject=await mtime(object);
  await jmake(p,['build','provider','--json'],0,{REPRO_REVISION:'2'});assert.match((await readFile(ko)).toString('latin1'),/\0version=2\0/);assert.notEqual(await mtime(object),oldObject);assert.equal(await mtime(consumer),oldConsumer);
  const before=await Promise.all([ko,object].map(mtime));await jmake(p,['build','provider','--json'],0,{REPRO_REVISION:'2'});assert.deepEqual(await Promise.all([ko,object].map(mtime)),before);
@@ -118,7 +118,7 @@ test('未配置目录使用当前内核，进程环境/.env 选择同一内核�
  await config(p,`api.target('sample',kernelModule({files:['src/main.c'],jobs:${availableParallelism()}}));`);
  const inherited={JMAKE_KERNEL_DIR:undefined},built=JSON.parse((await jmake(p,['build','sample','--json'],0,inherited)).stdout),actual=await fsRealpath(runningKernel);
  assert.equal(built.instances[0].metadata.linux.kernelDir,actual);assert.equal(built.instances[0].metadata.linux.release,release());
- const ko=p+'/build/sample/base/kbuild/sample.ko',object=p+'/build/sample/base/kbuild/sample-input-0.o',initial=await Promise.all([ko,object].map(mtime));assert.match((await readFile(ko)).toString('latin1'),/\0version=1\0/);
+ const ko=p+'/build/sample/base/kbuild/sample.ko',object=p+'/build/sample/base/kbuild/obj/project/src/main.c.o',initial=await Promise.all([ko,object].map(mtime));assert.match((await readFile(ko)).toString('latin1'),/\0version=1\0/);
  await writeFile(p+'/.env','JMAKE_KERNEL_DIR=missing-dotenv\n');await jmake(p,['build','sample','--json'],0,{JMAKE_KERNEL_DIR:runningKernel});assert.deepEqual(await Promise.all([ko,object].map(mtime)),initial);
  await createSymlink(runningKernel,p+'/headers','dir');await writeFile(p+'/.env','JMAKE_KERNEL_DIR=./headers\n');await jmake(p,['build','sample','--json'],0,inherited);assert.deepEqual(await Promise.all([ko,object].map(mtime)),initial);
  await writeFile(p+'/.env','# same kernel\nJMAKE_KERNEL_DIR=./headers\nUNRELATED=changed\n');await jmake(p,['build','sample','--json'],0,inherited);assert.deepEqual(await Promise.all([ko,object].map(mtime)),initial);
@@ -127,7 +127,7 @@ test('未配置目录使用当前内核，进程环境/.env 选择同一内核�
 });
 
 test('interrupted private Kbuild scratch is discarded rather than certifying a torn object',{timeout:120000,skip:!await has(host+'/Module.symvers')},async t=>{
- const p=await fixture(t,'recovery');await writeFile(p+'/src/main.c','#include <linux/module.h>\nMODULE_LICENSE("GPL");int jmake_valid(void);int jmake_valid(void){return 5;}\n');await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/main.c']}));`);await jmake(p,['build','sample','-j','2','--json']);const m=p+'/build/sample/base/kbuild';await writeFile(m+'/sample-input-0.o','torn');await writeFile(m+'/.jmake-inflight','interrupted\n');await jmake(p,['build','sample','-j','2','--json']);assert.match((await command(['nm',m+'/sample-input-0.o'])).stdout,/jmake_valid/);
+ const p=await fixture(t,'recovery');await writeFile(p+'/src/main.c','#include <linux/module.h>\nMODULE_LICENSE("GPL");int jmake_valid(void);int jmake_valid(void){return 5;}\n');await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/main.c']}));`);await jmake(p,['build','sample','-j','2','--json']);const m=p+'/build/sample/base/kbuild';await writeFile(m+'/obj/project/src/main.c.o','torn');await writeFile(m+'/.jmake-inflight','interrupted\n');await jmake(p,['build','sample','-j','2','--json']);assert.match((await command(['nm',m+'/obj/project/src/main.c.o'])).stdout,/jmake_valid/);
 });
 
 test('prepared-kernel, unsafe makeVars, and missing generated sources fail read-only planning',async t=>{
@@ -137,12 +137,12 @@ test('prepared-kernel, unsafe makeVars, and missing generated sources fail read-
 
 test('actual CLI SIGINT drains paused Kbuild and repairs torn private objects while keeping an independent output',{timeout:120000,skip:!await has(host+'/Module.symvers')},async t=>{
  const p=await fixture(t,'cancel');await writeFile(p+'/src/main.c','#include <linux/module.h>\nMODULE_LICENSE("GPL");int jmake_cancel_value(void);int jmake_cancel_value(void){return 7;}\n');await writeFile(p+'/source','stable');
- const wrapper=p+'/make-wrapper';await writeFile(wrapper,`#!/bin/sh\nset -eu\nfor arg do case "$arg" in M=*) m=\${arg#M=};; esac; done\nif test -e '${p}/pause'; then echo torn > "$m/sample-input-0.o"; echo $$ > '${p}/writer'; touch '${p}/started'; sleep 30; fi\nexec /usr/bin/make "$@"\n`);await chmod(wrapper,0o755);
+ const wrapper=p+'/make-wrapper';await writeFile(wrapper,`#!/bin/sh\nset -eu\nfor arg do case "$arg" in M=*) m=\${arg#M=};; esac; done\nif test -e '${p}/pause'; then echo torn > "$m/obj/project/src/main.c.o"; echo $$ > '${p}/writer'; touch '${p}/started'; sleep 30; fi\nexec /usr/bin/make "$@"\n`);await chmod(wrapper,0o755);
  await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/main.c'],make:${JSON.stringify(wrapper)}}));api.target('good',{outputs:['build/good/base/out'],rules:[{inputs:['source'],outputs:['build/good/base/out'],command:['cp','source','build/good/base/out']}]});`);
  await jmake(p,['build','sample','good','-j','4','--json']);const original=await snapshot(p+'/src'),good=p+'/build/good/base/out',stable=await mtime(good);await writeFile(p+'/pause','');
  const argv=[process.execPath,cli,'-P',p,'build','sample','good','-j','4','--json'];const child=spawn(argv[0],argv.slice(1),{cwd:repo,stdio:['ignore','pipe','pipe']});let stdout='',stderr='';child.stdout.on('data',c=>stdout+=c);child.stderr.on('data',c=>stderr+=c);const closed=new Promise(resolve=>child.once('close',(code,signal)=>resolve({code,signal})));
  for(let i=0;i<600&&!await has(p+'/started');i++) await delay(10);assert(await has(p+'/started'));const writer=Number(await readFile(p+'/writer','utf8'));child.kill('SIGINT');const result=await closed;if(evidence) await appendFile(path.join(evidence,'commands.jsonl'),JSON.stringify({argv,...result,stdout,stderr})+'\n');assert.equal(result.code,130,stdout+stderr);assert.equal(JSON.parse(stdout).status,'cancelled');assert.equal(await has('/proc/'+writer),false);
- await rm(p+'/pause');await jmake(p,['build','sample','good','-j','4','--json']);assert.match((await command(['nm',p+'/build/sample/base/kbuild/sample-input-0.o'])).stdout,/jmake_cancel_value/);assert.equal(await mtime(good),stable);await assertSource(p,original);
+ await rm(p+'/pause');await jmake(p,['build','sample','good','-j','4','--json']);assert.match((await command(['nm',p+'/build/sample/base/kbuild/obj/project/src/main.c.o'])).stdout,/jmake_cancel_value/);assert.equal(await mtime(good),stable);await assertSource(p,original);
 });
 
 
@@ -167,10 +167,17 @@ test('source globs and external same-name C files build directly without rewriti
  await writeFile(p+'/src/shared.c','#include <linux/module.h>\nextern int first(void);extern int second(void);static int __init start(void){return first()+second()==3?0:-1;}static void __exit stop(void){}module_init(start);module_exit(stop);MODULE_LICENSE("GPL");\n');
  await writeFile(p+'/src/other/shared.c','int first(void);int first(void){return 1;}\n');
  await writeFile(external+'/shared.c','int second(void);int second(void){return 2;}\n');
+ await writeFile(p+'/src/extra.c','int extra_c(void);int extra_c(void){return 0;}\n');
+ await writeFile(p+'/src/extra.inc','.text\n');
+ await writeFile(p+'/src/extra.s',`.include "${p}/src/extra.inc"\n.section .note.GNU-stack,"",@progbits\n`);
  await writeFile(p+'/src/extra.S','#ifndef ASM_FEATURE\n#error missing assembly definition\n#endif\n.section .note.GNU-stack,"",@progbits\n');
- await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/**/*.c','src/extra.S',${JSON.stringify(external+'/shared.c')}],defines:{ASM_FEATURE:1},ldflags:['--build-id=none'],jobs:3}));`);
- await jmake(p,['build','sample','--json']);
+ await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/**/*.c','src/extra.S','src/extra.s',${JSON.stringify(external+'/shared.c')}],defines:{ASM_FEATURE:1},ldflags:['--build-id=none'],jobs:3}));`);
+ const original=await snapshot(p+'/src');
+ const built=await jmake(p,['build','sample','--json']);
  const dir=p+'/build/sample/base/kbuild';
+ for(const file of ['obj/project/src/shared.c.o','obj/project/src/other/shared.c.o','obj/project/src/extra.c.o','obj/project/src/extra.S.o','obj/project/src/extra.s.o','obj/external/'+external.slice(1)+'/shared.c.o'])assert.equal(await has(dir+'/'+file),true,file);
+ assert.match(built.stderr,/obj\/project\/src\/shared\.c\.o/);
+ await assertSource(p,original);
  const text=await readFile(dir+'/Makefile','utf8');
  for(const source of [p+'/src/shared.c',p+'/src/other/shared.c',external+'/shared.c'])assert(text.includes(source));
  const stamp=await mtime(dir+'/Makefile'),binary=await mtime(dir+'/sample.ko');
@@ -178,6 +185,8 @@ test('source globs and external same-name C files build directly without rewriti
  assert.equal(await mtime(dir+'/Makefile'),stamp);
  assert.equal(await mtime(dir+'/sample.ko'),binary);
  assert.equal(await has(dir+'/shared.c'),false);
+ const assembly=dir+'/obj/project/src/extra.s.o',before=await mtime(assembly);await writeFile(p+'/src/extra.inc','.text\n# changed\n');await jmake(p,['build','sample','--json']);assert.notEqual(await mtime(assembly),before);
+ const state=JSON.parse(await readFile(dir+'/.jmake-kernel.json','utf8'));state.version=2;await writeFile(dir+'/.jmake-kernel.json',JSON.stringify(state));await writeFile(dir+'/sample-input-0.o','old layout');await jmake(p,['build','sample','--json']);assert.equal(await has(dir+'/sample-input-0.o'),false);assert.equal(JSON.parse(await readFile(dir+'/.jmake-kernel.json','utf8')).version,3);
 });
 
 
@@ -216,7 +225,7 @@ for(const mode of ['generated','existing']) test(`host ${mode} Kbuild: compiler/
  await compilerScript(1);await linkerScript(1);await sectionScript(1);
  if(mode==='existing')await writeFile(p+'/src/Makefile','ifneq ($(KERNELRELEASE),)\nobj-m := sample.o\nsample-y := main.o\nelse\n.PHONY: all\nall:\n\t$(MAKE) -C $(KDIR) M=$(CURDIR) modules\nendif\n');
  await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},${mode==='existing'?"makefile:'src/Makefile'":"files:['src/main.c']"},makeVars:{CC:${JSON.stringify(cc)},LD:${JSON.stringify(ld)}},ldflags:['-T',${JSON.stringify(script)}]}));`);
- const dir=p+'/build/sample/base/kbuild',raw=mode==='existing'?p+'/src':dir,object=raw+(mode==='existing'?'/main.o':'/sample-input-0.o');
+ const dir=p+'/build/sample/base/kbuild',raw=mode==='existing'?p+'/src':dir,object=raw+(mode==='existing'?'/main.o':'/obj/project/src/main.c.o');
  async function section(name){const result=await command(['objdump','-s','-j',name,dir+'/sample.ko']);assert.equal(result.code,0,result.stderr);return result.stdout.match(/^\s*0000\s+([0-9a-f]+)/m)?.[1];}
  async function linkValue(){const result=await command(['nm',dir+'/sample.ko']);assert.equal(result.code,0,result.stderr);return Number.parseInt(result.stdout.match(/^([0-9a-f]+) A jmake_link_byte$/m)?.[1]??'NaN',16);}
  await jmake(p,['build','sample','--json']);

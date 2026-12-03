@@ -48,9 +48,11 @@ export default async ({use, target}) => {
 }
 ```
 
-Jmake 将匹配结果去重并排序，在 Target 的 `kbuild/` 目录生成 Makefile。对象文件使用独立名称，因此不同目录的同名 C 文件也可以一起编译。Makefile 中的编译规则直接引用原始源码，头文件通过原始文件的相对引用和 `includes` 查找。
+Jmake 将匹配结果去重并排序，在 Target 的 `kbuild/` 目录生成 Makefile。对象文件保留源码路径和扩展名，例如 `src/base/cm_class.c` 对应 `obj/project/src/base/cm_class.c.o`；工程外源码位于 `obj/external/<绝对源码路径去掉根分隔符>.o`。不同目录以及同名的 .c/.S/.s 使用不同对象名，新增源码不会使其它名称随排序变化。Makefile 中的编译规则直接引用原始源码，头文件通过原始文件的相对引用和 `includes` 查找。
 
-普通实例的目录为 `build/<target>/base/kbuild/`，Profile 实例为 `build/<target>/profiles/<profile>/kbuild/`。`linux-plan.json` 保存在其上一级。原始源码和头文件按原位置读取，编译产物写入构建目录。
+原始源码被声明为只读输入，Make 不会通过 .c/.S 到 .s 的隐式规则改写它。小写 .s 的依赖收集使用 GNU assembler 的 --MD，支持其 .include 变更；Clang 集成汇编器不支持这个小写入口，使用预处理汇编 .S 时沿用 Kbuild 原有规则。
+
+普通实例的目录为 `build/<target>/base/kbuild/`，Profile 实例为 `build/<target>/profiles/<profile>/kbuild/`。`linux-plan.json` 保存在其上一级。原始源码和头文件按原位置读取，编译产物写入构建目录。升级对象布局后，第一次构建会自动重建该实例的私有 Kbuild 中间目录；无需手动 clean，后续无变更构建继续保持增量。
 
 每次构建重新展开 `files`，生成内容相同时保留 Makefile 的修改时间。修改 C 文件或头文件由 Kbuild 自身的依赖文件触发增量编译。新增、删除匹配的源文件时更新对象列表并重建该实例；目录中的无关文件不会参与构建。生成模式要求最终匹配至少一个源文件，单个 Target 生成一个模块。
 

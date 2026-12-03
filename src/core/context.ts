@@ -2,6 +2,7 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {withProjectLock} from './lock.js';
 import {assertBuildAllowed,assertManagedAllowed} from './phases.js';
+import {currentOutput} from './output.js';
 import type {BuildOptions, BuildResult, Context, ExecOptions, ExecResult, GraphResult, Instance, Paths, Ref, Rule, TargetSpec} from './types.js';
 
 export interface ContextServices {
@@ -22,7 +23,7 @@ export function createContext(services:ContextServices):Context {
   config:instance?.config,spec:instance?.spec,options:services.options??{},args:services.args??[],signal,update:services.update,
   target:services.target,use:services.use,
   withProjectLock(fn){return withProjectLock(services.paths.projectDir,fn,signal)},
-  log(message) {const line=typeof message==='string'?message:JSON.stringify(message);(services.json?process.stderr:process.stdout).write(`${line}\n`)},
+  log(message) {const line=typeof message==='string'?message:JSON.stringify(message),channel=services.json?'stderr':'stdout',output=currentOutput();if(output)output(channel,`${line}\n`);else process[channel].write(`${line}\n`)},
   build(refs,options) {
    if(services.phase&&services.phase!=='task'&&services.phase!=='command') return Promise.reject(new Error(`ctx.build is not allowed during ${services.phase}`));
    try{assertBuildAllowed()}catch(error){return Promise.reject(error)}
@@ -47,20 +48,24 @@ export function createContext(services:ContextServices):Context {
 export async function execute(program:string,args:string[]=[],options:ExecOptions={},json=false):Promise<ExecResult> {
  options.signal?.throwIfAborted();
  return await new Promise((resolve,reject)=>{
-  const pipe=options.stdio==='pipe'||json;
+  const output=currentOutput(),collect=options.stdio==='pipe'||json,pipe=collect||!!output;
   const child=spawn(program,args,{cwd:options.cwd,env:{...process.env,...options.env},stdio:pipe?['inherit','pipe','pipe']:'inherit',detached:process.platform!=='win32'});
-  let stdout='',stderr='',timer:NodeJS.Timeout|undefined;
+  let stdout='',stderr='',timer:NodeJS.Timeout|undefined,outputError:unknown;
   const kill=(signal:NodeJS.Signals)=>{try {if(child.pid&&process.platform!=='win32')process.kill(-child.pid,signal);else child.kill(signal)}catch{}};
-  const abort=()=>{kill('SIGTERM');timer=setTimeout(()=>kill('SIGKILL'),1000);timer.unref()};
+  let terminating=false;
+  const abort=()=>{if(terminating)return;terminating=true;kill('SIGTERM');timer=setTimeout(()=>kill('SIGKILL'),1000);timer.unref()};
   options.signal?.addEventListener('abort',abort,{once:true});
   if(options.signal?.aborted)abort();
-  child.stdout?.on('data',chunk=>{stdout+=chunk;if(json&&options.stdio!=='pipe')process.stderr.write(chunk)});
-  child.stderr?.on('data',chunk=>{stderr+=chunk;if(json&&options.stdio!=='pipe')process.stderr.write(chunk)});
+  for(const channel of ['stdout','stderr'] as const)child[channel]?.setEncoding('utf8').on('data',(text:string)=>{
+   if(collect){if(channel==='stdout')stdout+=text;else stderr+=text;}
+   if(options.stdio!=='pipe')try{if(output)output(channel,text);else if(json)process.stderr.write(text);}catch(error){outputError??=error instanceof Error?error:new Error('输出回调失败：'+String(error));abort();}
+  });
   const cleanup=()=>{if(timer)clearTimeout(timer);options.signal?.removeEventListener('abort',abort)};
   child.on('error',error=>{cleanup();reject(new Error(`Cannot execute ${program} in ${options.cwd??process.cwd()}: ${error.message}`,{cause:error}))});
   child.on('close',(code,signal)=>{
    if(options.signal?.aborted)kill('SIGKILL');
    cleanup();const result={code:code??(signal==='SIGINT'?130:1),stdout,stderr};
+   if(outputError){reject(outputError);return;}
    if(options.signal?.aborted) {reject(options.signal.reason??new Error('Execution cancelled'));return}
    if(result.code!==0&&!options.allowFailure)reject(new Error(`${program} exited ${result.code} in ${options.cwd??process.cwd()}${stderr?`: ${stderr.trim()}`:''}`));else resolve(result);
   });

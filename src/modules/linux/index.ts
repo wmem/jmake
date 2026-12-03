@@ -105,13 +105,15 @@ async function resolveModule(ctx:Context,options:KernelModuleOptions):Promise<Re
   }
   sources.push(...[...selected].sort());
   if(!sources.length) throw Error('Generated kernelModule files matched no sources');
-  for(let i=0;i<sources.length;i++){
-   const source=sources[i];
+  for(const source of sources){
    if(!/\.(?:c|S|s)$/.test(source)) throw Error('Unsupported Kbuild source: '+source);
-   const object=modules[0]+'-input-'+i+'.o';objects.push(object);
-   const recipe=source.endsWith('.c')?'cc_o_c':'as_o_S';
-   body+=`$(obj)/${object}: $(obj)/%.o: ${source} $(recordmcount_source) FORCE\n\t$(call if_changed_rule,${recipe})\n`;
+   const relative=path.relative(project,source),local=relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative);
+   const object=path.join('obj',local?'project':'external',local?relative:source.slice(path.parse(source).root.length))+'.o';objects.push(object);
+   const recipe=source.endsWith('.c')?'cc_o_c':source.endsWith('.s')?'jmake_as_o_s':'as_o_S';
+   // 禁止 Make 通过内置的 .c/.S -> .s 隐式规则重写传入的原始源码。
+   body+=`${source}: ;\n$(obj)/${object}: $(obj)/%.o: ${source} $(recordmcount_source) FORCE\n\t$(call if_changed_rule,${recipe})\n`;
   }
+  if(sources.some(source=>source.endsWith('.s')))body+='quiet_cmd_jmake_as_o_s = $(quiet_cmd_as_o_S)\ncmd_jmake_as_o_s = $(CC) $(a_flags) -Wa,--MD,$(depfile) -c -o $@ $< && sed -i \'1s|:|: $<|\' $(depfile) $(cmd_objtool)\ndefine rule_jmake_as_o_s\n\t$(call cmd_and_fixdep,jmake_as_o_s)\n\t$(call cmd,gen_objtooldep)\nendef\n';
   body=`obj-m := ${modules[0]}.o\n${modules[0]}-y := ${objects.join(' ')}\n`+body;
  }
  const flags=(config.includes??[]).map(include=>'-I'+absolute(project,include));

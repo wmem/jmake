@@ -55,7 +55,7 @@ async function execute(plan:LinuxPlan) {
  const kernelFile=path.join(plan.moduleDir,'.jmake-kernel.json');
  if(plan.mode==='generated') {
   const state=JSON.stringify({
-   version:2,kernelDir:plan.kernelDir,release:plan.release,arch:plan.arch,sources:plan.sources,
+   version:3,kernelDir:plan.kernelDir,release:plan.release,arch:plan.arch,sources:plan.sources,
    inputs:await Promise.all(plan.kernelInputs.map(async file=>[file,await signature(file)]))
   });
   const previous=await readFile(kernelFile,'utf8').catch(()=>undefined);

@@ -24,7 +24,8 @@ export interface CommandSpec {summary?:string; errorExitCode?:number; configKey?
 export interface ConfigAPI {project(info:{name?:string; version?:string; buildRoot?:string}):void; defaults(options:Record<string,unknown>):void; use(name:string):Promise<any>; target(name:string,spec:TargetSpec):void; rule(spec:Rule):void; task(name:string,spec:Hook|CommandSpec):void; plugin(extension:((api:Pick<ConfigAPI,'rule'|'task'>)=>unknown)|{setup(api:Pick<ConfigAPI,'rule'|'task'>):unknown}):Promise<void>}
 export interface Instance {key:string; name:string; profile:string|null; spec:TargetSpec; config:Record<string,any>; paths:Paths; dependencies:string[]; outputs:string[]; artifacts:Record<string,string>; metadata:Record<string,any>; resolved:boolean}
 export interface Plan {projectDir:string; buildRoot:string; instances:Instance[]; rules:Rule[]; outputs:string[]}
-export interface BuildOptions {jobs?:number; verbose?:boolean; explain?:boolean; signal?:AbortSignal; parameters?:Readonly<Record<string,any>>}
+export type OutputHandler=(channel:'stdout'|'stderr',text:string)=>void;
+export interface BuildOptions {jobs?:number; verbose?:boolean; explain?:boolean; signal?:AbortSignal; parameters?:Readonly<Record<string,any>>;onOutput?:OutputHandler}
 export interface GraphOptions extends BuildOptions {onInstanceReady?:(key:string)=>Promise<void>}
 export interface EdgeResult {id:string; outputs:string[]; status:'success'|'failed'|'blocked'|'unknown'; error?:string}
 export interface InstanceResult {key:string; name:string; profile:string|null; files:'success'|'failed'|'blocked'|'unknown'; lifecycle:'success'|'failed'|'blocked'|'not-started'|'unknown'; artifacts:Record<string,string>; metadata?:Record<string,any>; error?:string}

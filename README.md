@@ -1,6 +1,6 @@
 # Jmake Core
 
-Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.6.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
+Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.7.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
 
 ## 支持哪些功能
 
@@ -16,7 +16,7 @@ Core 负责工程描述、依赖图和构建执行；内置模块提供常用构
 | 从 JS 数据和模板生成文件 | 内置 `@jmake/dtc`，命名分组、按组查询与生成、模板渲染和构建 Rule；`jmake dtc app` 选择一组，省略名称执行全部 | [DTC 教程](docs/guide/tools.md)、[DTC API](docs/reference/dtc.md) |
 | 运行 C、驱动、MCU 或系统测试 | 插件 `@wmem/jmake-ctest`，Job、Workflow、筛选及 JSON/JUnit/HTML 报告 | [CTest 接入](docs/guide/ctest.md)、[插件手册](https://github.com/wmem/jmake-ctest#readme) |
 | 制作和检查固件包 | 插件 `@wmem/jmake-firmware`，APP 头、升级、差分、产品信息及压缩 | [插件手册](https://github.com/wmem/jmake-firmware#readme) |
-| 查看芯片支持、烧录和读回 | 插件 `@wmem/jmake-pyocd`，芯片包、镜像检查、探针和设备操作 | [插件手册](https://github.com/wmem/jmake-pyocd#readme) |
+| 查看芯片支持、烧录和读回 | 插件 `@wmem/jmake-pyocd`，芯片包、镜像检查、探针、命名下载和 `jmake flash [名称]` | [插件手册](https://github.com/wmem/jmake-pyocd#readme) |
 | 与串口设备交互 | 插件 `@wmem/jmake-console`，前台 raw 终端、`.env` 配置和退出恢复 | [插件手册](https://github.com/wmem/jmake-console#readme) |
 
 查常用构建操作先看[使用指南](docs/guide/index.mdoc)，查执行和失败边界再看[行为规范](docs/spec/index.mdoc)。修改实现时用[任务路由](docs/agent/routes.md)定位源码和测试。
@@ -28,7 +28,7 @@ npm 包包含原生 runner，已验证的环境为 Linux x86_64（glibc）和 No
 以下 npm 命令要求所选版本已经发布；版本尚未发布或需要固定源码提交时，使用后面的 Git 安装，或安装实际生成的本地 tgz。
 
 ```sh
-npm install --global @wmem/jmake@0.6.0
+npm install --global @wmem/jmake@0.7.0
 jmake --version
 ```
 
@@ -46,6 +46,20 @@ Git 默认安装远端默认分支，可在 URL 末尾加 `#<提交号>` 固定�
 工程安装的工具模块使用根 `jmodules-lock.json` 锁定 npm/Git 依赖，源码依赖使用根 `spm-lock.json`。两份锁应提交到 Git；`.jmake/` 保存本机安装树和状态，可以整体忽略。详情见[依赖教程](docs/guide/dependencies.md)与[安装和锁规范](docs/spec/install.md)。
 
 Core 的工程互斥锁位于 `.jmake/project.lock`，构建产物及 Ninja 状态默认在 `build/`，SPM 源码默认在 `deps/`。[自动文件清单](docs/guide/dependencies.md#自动生成的文件放在哪里)说明各目录的用途和 Git 管理方式；运行期间不能删除工程 `.jmake/`。
+
+## 顶层读取项目配置
+
+入口脚本顶层可以通过 `jmake.use()` 加载内置模块。例如将安装声明和工程信息保存在 DTC 数据中：
+
+```js
+const {evaluate} = await jmake.use('@jmake/dtc')
+const config = await evaluate('config/project.mjs', {metadata: false})
+
+export const install = config.install
+export default ({project}) => project(config.project)
+```
+
+此处 config/project.mjs 应提供 install 和 project 数据；读取不要求模板、不生成文件，也不需要先 install。全局 use 只支持 Core 自带的 C/Linux/SPM/DTC，外部插件在回调中通过 use/ctx.use 加载。[DTC 配置读取](docs/reference/dtc.md#在入口顶层读取项目配置)说明数据组织、首次安装和同步脚本边界。
 
 ## 拆分本地配置
 
