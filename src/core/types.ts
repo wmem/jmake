@@ -6,6 +6,8 @@ export interface ExecResult {code: number; stdout: string; stderr: string}
 export interface OptionSpec {type: 'string'|'boolean'|'number'; default?: string|boolean|number|(string|boolean|number)[]; repeatable?:boolean; required?: boolean; description?: string; alias?: string}
 export interface Context {
  readonly parameters:Readonly<Record<string,any>>;
+ /** 本次请求显式指定的构建并行度；未覆盖时各构建器读取自身默认配置。 */
+ readonly jobs?:number;
  paths: Paths; name?: string; profile?: string|null; artifacts?: Record<string,string>;
  defaults?: Record<string,unknown>; config?: Record<string,any>; spec?: TargetSpec;
  options: Record<string,any>; args: string[]; signal: AbortSignal; update?: boolean;

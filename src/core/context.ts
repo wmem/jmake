@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process';
 import {withProjectLock} from './lock.js';
 import {assertBuildAllowed,assertManagedAllowed} from './phases.js';
 import {currentOutput} from './output.js';
+import {currentBuildJobs} from './jobs.js';
 import type {BuildOptions, BuildResult, Context, ExecOptions, ExecResult, GraphResult, Instance, Paths, Ref, Rule, TargetSpec} from './types.js';
 
 export interface ContextServices {
@@ -18,6 +19,7 @@ export function createContext(services:ContextServices):Context {
  const signal=services.signal??new AbortController().signal;
  const context:Context={
   parameters:services.parameters??Object.freeze({}),
+  jobs:currentBuildJobs(),
   paths:instance?.paths??services.paths,name:instance?.name,profile:instance?.profile,
   artifacts:instance?.resolved?{...instance.artifacts}:undefined,defaults:services.defaults,
   config:instance?.config,spec:instance?.spec,options:services.options??{},args:services.args??[],signal,update:services.update,

@@ -6,6 +6,7 @@ import type {Context,Hook,Ref,Resolved,Rule,TargetSpec} from '../../core/types.j
 import type {LinuxPlan} from './runner.js';
 import {legacyProducers} from '../../core/producer.js';
 import {kernelDirectory} from './kernel-directory.js';
+import {buildJobs} from '../../core/jobs.js';
 
 export interface KernelModuleOptions {
  /** 显式配置固定内核；省略时在构建时从请求、JMAKE_KERNEL_DIR、工程 .env 或当前运行内核选择。 */
@@ -65,7 +66,7 @@ async function preparedKernel(root:string,requestedArch?:string) {
 }
 async function resolveModule(ctx:Context,options:KernelModuleOptions):Promise<Resolved> {
  const config=merged(ctx,options),project=ctx.paths.projectDir;
- const jobs=config.jobs===undefined?1:config.jobs;
+ const jobs=await buildJobs(project,config.jobs);
  if(!Number.isSafeInteger(jobs)||jobs<1) throw Error('kernelModule jobs must be a positive safe integer');
  if(!ctx.paths.targetDir) throw Error('kernelModule requires an instance targetDir');
  const kernelDir=makePath(await kernelDirectory(config.kernelDir,ctx.parameters?.linux?.kernelDir,project));

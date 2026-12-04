@@ -10,6 +10,7 @@ import {Lifecycle} from './core/lifecycle.js';
 import {prepareGraph,cleanGraph,validateGraph} from './core/graph.js';
 import {withProjectLock} from './core/lock.js';
 import {BuildError} from './core/types.js';
+import {withBuildJobs} from './core/jobs.js';
 
 const globalHelp=`Usage: jmake [-P DIR] <command> [options] [arguments]
 
@@ -88,8 +89,11 @@ export async function main(argv:string[]=process.argv.slice(2)):Promise<number> 
     print(options.json?data:data.map(target=>`${target.name}${target.defaultProfile?`:${target.defaultProfile}`:''}`).join('\n'));return 0;
    }
    if(queries.length) {
-    const instances=await traceAsync('cli.select',()=>registry.select(refs));
-    const plan=await traceAsync('cli.resolve',()=>registry.resolve(instances));
+    const {instances,plan}=await withBuildJobs(options.jobs,async()=>{
+     const instances=await traceAsync('cli.select',()=>registry.select(refs));
+     const plan=await traceAsync('cli.resolve',()=>registry.resolve(instances));
+     return {instances,plan};
+    });
     if(options.show) {print(options.json?instances:JSON.stringify(instances,null,2));return 0}
     if(options.plan) {await validateGraph(plan);print(options.json?plan:JSON.stringify(plan,null,2));return 0}
     const ninjaFile=await withProjectLock(project.projectDir,async()=>{

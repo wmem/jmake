@@ -35,7 +35,7 @@ for(const mode of ['generated','existing']) test(`host ${mode} Kbuild: dual prof
  await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},${mode==='existing'?"makefile:'src/Makefile'":"files:['src/main.c','src/sub/*.c'], includes:['src/include']"},cflags:['-DEXTRA_OPTION=2'],jobs:2,profiles:{a:{jobs:3,${mode==='existing'?`makeVars:{VARIANT:10,MODULE_OUTPUT:${JSON.stringify(p+'/origin-a')}},outputDir:${JSON.stringify(p+'/origin-a')}`:"defines:{VARIANT:10}"}},b:{${mode==='existing'?`makeVars:{VARIANT:20,MODULE_OUTPUT:${JSON.stringify(p+'/origin-b')}},outputDir:${JSON.stringify(p+'/origin-b')}`:"defines:{VARIANT:20}"}}},after:async ctx=>fs.appendFile(ctx.paths.projectDir+'/after',ctx.profile+'\\n')}));`);
  await mkdir(p+'/src/.git',{recursive:true});await writeFile(p+'/src/.git/keep','metadata');await mkdir(p+'/src/build',{recursive:true});await writeFile(p+'/src/build/not-source','excluded');
  const original=await snapshot(p+'/src');const query=await jmake(p,['build','sample:a','sample:b','--plan','--json']);assert.equal(JSON.parse(query.stdout).instances.length,2);assert.equal(await has(p+'/build'),false);
- const built=await jmake(p,['build','sample:a','sample:b','-j','4','--json']);const result=JSON.parse(built.stdout);assert.equal(result.status,'success');assert.equal(result.instances.length,2);assert(built.stderr.includes('"-j3"'));assert(built.stderr.includes('"-j2"'));assert.deepEqual(result.instances.map(item=>item.metadata.linux.innerJobs),[3,2]);await assertSource(p,original);
+ const built=await jmake(p,['build','sample:a','sample:b','--json']);const result=JSON.parse(built.stdout);assert.equal(result.status,'success');assert.equal(result.instances.length,2);assert(built.stderr.includes('"-j3"'));assert(built.stderr.includes('"-j2"'));assert.deepEqual(result.instances.map(item=>item.metadata.linux.innerJobs),[3,2]);await assertSource(p,original);
  const a=p+'/build/sample/profiles/a/kbuild',b=p+'/build/sample/profiles/b/kbuild';
  const objectRoot=mode==='existing'?p+'/origin-a':a;
  const mainObject=mode==='existing'?objectRoot+'/main.o':objectRoot+'/obj/project/src/main.c.o';
@@ -70,7 +70,7 @@ for(const mode of ['generated','existing']) test(`host ${mode} Kbuild: dual prof
  const beforeJobsChange=await mtime(b+'/sample.ko');
  const current=await readFile(p+'/jmake.js','utf8');
  await writeFile(p+'/jmake.js',current.replace('jobs:2','jobs:4'));
- const changedJobs=await jmake(p,['build','sample:b','-j','2','--json']);
+ const changedJobs=await jmake(p,['build','sample:b','--json']);
  assert(changedJobs.stderr.includes('"-j4"'));
  assert.equal(JSON.parse(changedJobs.stdout).instances[0].metadata.linux.innerJobs,4);
  assert.equal(await mtime(b+'/sample.ko'),beforeJobsChange);
@@ -79,7 +79,7 @@ for(const mode of ['generated','existing']) test(`host ${mode} Kbuild: dual prof
 
 test('real prepared host ABI module and generated name/main collision', {timeout:120000,skip:!await has(host+'/Module.symvers')},async t=>{
  const p=await fixture(t,'host');await writeFile(p+'/src/sample.c','#include <linux/module.h>\nstatic int __init sample_init(void){return 0;}\nstatic void __exit sample_exit(void){}\nmodule_init(sample_init);module_exit(sample_exit);MODULE_LICENSE("GPL");MODULE_DESCRIPTION("Jmake actual host headers fixture");\n');
- await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/sample.c']}));`);const original=await snapshot(p+'/src');const built=await jmake(p,['build','sample','-j','2','--json']);assert(built.stderr.includes('"-j1"'));assert.equal(JSON.parse(built.stdout).instances[0].metadata.linux.innerJobs,1);const m=p+'/build/sample/base/kbuild';assert.equal(await has(m+'/sample.c'),false);assert.equal(await has(m+'/obj/project/src/sample.c.o'),true);await assertSource(p,original);
+ await config(p,`api.target('sample',kernelModule({kernelDir:${JSON.stringify(host)},files:['src/sample.c']}));`);const original=await snapshot(p+'/src');const built=await jmake(p,['build','sample','-j','2','--json']);assert(built.stderr.includes('"-j2"'));assert.equal(JSON.parse(built.stdout).instances[0].metadata.linux.innerJobs,2);const m=p+'/build/sample/base/kbuild';assert.equal(await has(m+'/sample.c'),false);assert.equal(await has(m+'/obj/project/src/sample.c.o'),true);await assertSource(p,original);
  const abi=JSON.parse(await readFile(m+'/.jmake-abi.json','utf8'));assert.equal(abi.release,(await readFile(host+'/include/config/kernel.release','utf8')).trim());assert(abi.arch);assert(abi.modules[0].vermagic.startsWith(abi.release+' '));await preserve('host-module',m+'/sample.ko',m+'/.jmake-abi.json',m+'/Module.symvers');
 });
 

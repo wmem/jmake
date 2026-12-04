@@ -93,7 +93,7 @@ target('driver', kernelModule({
 | `arch` / `crossCompile` | 架构和交叉编译前缀，架构可从内核配置识别 |
 | `includes` / `defines` / `cflags` | 头文件目录、宏和编译参数 |
 | `ldflags` | 链接参数，传给模块链接流程 |
-| `jobs` | 内部 make 并行数，正安全整数，默认 1 |
+| `jobs` | 内部 make 并行数，正安全整数；未配置时使用 JMAKE_JOBS 或全部可用 CPU，本次显式 -j 优先 |
 | `make` / `makeVars` / `env` | make 可执行文件、变量和子进程环境；env 不参与内核目录的来源选择 |
 | `extraSymbols` / `symbolDeps` | 外部 Module.symvers 路径，或其他模块 Target 的引用 |
 | `deps` / `dependencies` | 静态依赖和通过 Context 计算的依赖 |
@@ -102,7 +102,7 @@ target('driver', kernelModule({
 
 源码模式把编译参数写入生成的 Makefile。已有 Makefile 模式通过 `KCFLAGS` 传入 `includes/defines/cflags`。两种模式均通过 `LDFLAGS_MODULE` 传递 `ldflags`，源码模式还设置中间链接的 `ldflags-y`。同时通过相应的 `makeVars` 指定同一组参数会报冲突。
 
-`jmake build -jN` 控制外层 Ninja 并发，`kernelModule({jobs})` 控制单次 make 并发，两个值独立。`makeVars` 不能覆盖 `M`、`O`、`MO`、Make 调度参数等由构建流程控制的变量。
+`jmake build -jN` 同时覆盖外层 Ninja 和内部 Make。未指定本次覆盖时，`kernelModule({jobs})` 可单独配置内部 Make；省略则按进程环境 `JMAKE_JOBS`、工程 `.env` 的 `JMAKE_JOBS`、全部可用 CPU 的顺序选择。两个调度器分别使用该值，不限制嵌套后的总并发。完整优先级见 [Core 构建并行度](core.md#构建并行度)。`makeVars` 不能覆盖 `M`、`O`、`MO`、Make 调度参数等由构建流程控制的变量。
 
 ## 从当前构建请求接收内核
 
@@ -126,7 +126,7 @@ variant 必须是最多 160 字节的标识符，首字符为 ASCII 字母、数
 
 Core 仅提供通用请求数据和内置 Linux 构建能力。CTest 如何自动准备 UML、传递符号并加载模块，由独立插件负责；Core 不导入或依赖 CTest。
 
-相较之前的行为，未配置目录不再立即报错，而是使用环境配置或当前运行内核；请求 kernelDir 也不再覆盖显式 Target/Profile 目录。用于普通构建和 UML 测试的同一 Target 应省略 kernelDir，CTest 才能通过请求提供测试内核。如果固定目录与测试内核不一致，现有架构/ABI 校验会拒绝使用，不会静默替换固定内核。两种输入模式和原有构建并发默认值保持不变。
+相较之前的行为，未配置目录不再立即报错，而是使用环境配置或当前运行内核；请求 kernelDir 也不再覆盖显式 Target/Profile 目录。用于普通构建和 UML 测试的同一 Target 应省略 kernelDir，CTest 才能通过请求提供测试内核。如果固定目录与测试内核不一致，现有架构/ABI 校验会拒绝使用，不会静默替换固定内核。两种输入模式保持不变；当前构建并行度按上文配置。
 
 ## 产物、依赖和恢复
 

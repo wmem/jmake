@@ -1,6 +1,6 @@
 # Jmake Core
 
-Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.7.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
+Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.8.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
 
 ## 支持哪些功能
 
@@ -28,7 +28,7 @@ npm 包包含原生 runner，已验证的环境为 Linux x86_64（glibc）和 No
 以下 npm 命令要求所选版本已经发布；版本尚未发布或需要固定源码提交时，使用后面的 Git 安装，或安装实际生成的本地 tgz。
 
 ```sh
-npm install --global @wmem/jmake@0.7.0
+npm install --global @wmem/jmake@0.8.0
 jmake --version
 ```
 
@@ -46,6 +46,8 @@ Git 默认安装远端默认分支，可在 URL 末尾加 `#<提交号>` 固定�
 工程安装的工具模块使用根 `jmodules-lock.json` 锁定 npm/Git 依赖，源码依赖使用根 `spm-lock.json`。两份锁应提交到 Git；`.jmake/` 保存本机安装树和状态，可以整体忽略。详情见[依赖教程](docs/guide/dependencies.md)与[安装和锁规范](docs/spec/install.md)。
 
 Core 的工程互斥锁位于 `.jmake/project.lock`，构建产物及 Ninja 状态默认在 `build/`，SPM 源码默认在 `deps/`。[自动文件清单](docs/guide/dependencies.md#自动生成的文件放在哪里)说明各目录的用途和 Git 管理方式；运行期间不能删除工程 `.jmake/`。
+
+普通构建和 Linux 模块默认使用全部可用 CPU。`jmake build -j8` 同时覆盖外层 Ninja 和内部 Linux Make；进程环境变量或工程 `.env` 中的 `JMAKE_JOBS=8` 可配置默认值。CTest 使用独立的 `JMAKE_CTEST_JOBS` 和 `jmake ctest -j`；详见[构建并行度](docs/reference/core.md#构建并行度)。
 
 ## 顶层读取项目配置
 

@@ -63,3 +63,16 @@ test('-P 以所选工程根读取 .env 和相对环境目录，查询不创建�
  result=run({JMAKE_KERNEL_DIR:'environment'});assert.equal(result.status,0,result.stdout+result.stderr);assert.equal(JSON.parse(result.stdout).instances[0].metadata.linux.kernelDir,f.root+'/environment');
  await assert.rejects(fs.stat(f.root+'/build'),{code:'ENOENT'});await assert.rejects(fs.stat(f.root+'/.jmake'),{code:'ENOENT'});
 });
+
+test('Linux 并行度使用 JMAKE_JOBS，-j 同时覆盖查询和 API 请求中的局部配置',async t=>{
+ const f=await fixture(t),previous=process.env.JMAKE_JOBS;delete process.env.JMAKE_JOBS;t.after(()=>{if(previous===undefined)delete process.env.JMAKE_JOBS;else process.env.JMAKE_JOBS=previous;});
+ const spec=kernelModule({kernelDir:'configured',files:['module.c']});
+ assert.equal((await spec.resolve(f.context(spec))).metadata.linux.innerJobs,os.availableParallelism());
+ await f.put('.env','JMAKE_JOBS=7\n');assert.equal((await spec.resolve(f.context(spec))).metadata.linux.innerJobs,7);
+ process.env.JMAKE_JOBS='5';assert.equal((await spec.resolve(f.context(spec))).metadata.linux.innerJobs,5);
+ const local=kernelModule({kernelDir:'configured',files:['module.c'],jobs:3});assert.equal((await local.resolve(f.context(local))).metadata.linux.innerJobs,3);
+ await f.put('jmake.js',"export default async api=>{const {kernelModule}=await api.use('@jmake/linux');api.target('sample',kernelModule({kernelDir:'configured',files:['module.c'],jobs:3}));}");
+ const result=spawnSync(process.execPath,[cli,'-P',f.root,'build','sample','--plan','-j2','--json'],{cwd:os.tmpdir(),env:{...process.env,JMAKE_JOBS:'invalid'},encoding:'utf8'});
+ assert.equal(result.status,0,result.stdout+result.stderr);assert.equal(JSON.parse(result.stdout).instances[0].metadata.linux.innerJobs,2);
+ await assert.rejects(fs.stat(f.root+'/build'),{code:'ENOENT'});
+});

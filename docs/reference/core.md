@@ -119,6 +119,18 @@ exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResul
 
 `target()` 只查询已解析描述，不构建也不签发成功证明。Task/Command 可等待 `build()`；Hook、Installer、配置和规划阶段不能递归构建。`buildTransient()` 使用同一完整生命周期，但只在本次请求增加临时声明，不重新执行工程 default。`managed()` 使用同一锁、所有权和失败保护，**不调用构建 Hook**。锁可重入，长操作须传播取消信号。
 
+### 构建并行度
+
+普通构建的 Ninja 和内置 Linux 模块的 Make 均默认使用 Node `availableParallelism()`，即当前进程可用的全部 CPU 并行度。可用 `jmake build -j8`、`-j 8` 或 `--jobs 8` 覆盖本次请求，也可在进程环境或所选工程根 `.env` 配置 `JMAKE_JOBS`：
+
+```dotenv
+JMAKE_JOBS=8
+```
+
+优先级为本次显式 `-j/--jobs` 或 `BuildOptions.jobs`、构建器局部 `jobs`、进程环境变量、工程 `.env`、自动检测。值必须为正安全整数；显式空值和非法值直接报错。`-P` 使用所选工程的 `.env`，不向上查找，也不将文件内容注入 `process.env`。普通构建不读取 `JMAKE_CTEST_JOBS`。
+
+本次显式值同时传入 Linux Make，查询 `--plan/--show/--generate` 也采用该值；可从构建 Context 的只读 `jobs?: number` 读取该请求覆盖，未显式覆盖时为 undefined。外层与内层分别应用并行度，不提供嵌套总预算。CTest 使用独立的 `JMAKE_CTEST_JOBS` 和 `jmake ctest -j`，详见插件命令手册。
+
 ### 接管构建输出
 
 `BuildOptions.onOutput?: (channel: 'stdout' | 'stderr', text: string) => void` 接收本次构建输出，并接管这些内容的终端显示。适用于 build、buildTransient 和 managed；不提供时保留原有输出。调用方可流式写入日志文件，再统一更新自己的进度界面，Core 不依赖测试插件。

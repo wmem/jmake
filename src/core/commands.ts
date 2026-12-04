@@ -69,7 +69,7 @@ export function parseOptions(argv:string[],schema:Record<string,OptionSpec>={}):
   seen.add(name);
  }
  for(const [name,spec] of Object.entries(schema)) if(spec.required&&options[name]===undefined) throw new Error(`Missing required option --${name}`);
- if(options.jobs!==undefined&&(!Number.isInteger(options.jobs)||options.jobs<1)) throw new Error('--jobs must be a positive integer');
+ if(options.jobs!==undefined&&(!Number.isSafeInteger(options.jobs)||options.jobs<1)) throw new Error('--jobs must be a positive safe integer');
  return {options,args};
 }
 export function commandHelp(name:string,spec:CommandSpec|undefined,schema:Record<string,OptionSpec>=spec?.options??{}):string {

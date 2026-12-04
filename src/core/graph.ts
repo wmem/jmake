@@ -2,7 +2,7 @@ import { access, lstat, mkdir, readFile, realpath, readdir, rename, rm, stat, wr
 import path from 'node:path';
 import type {BigIntStats,Stats} from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
-import { availableParallelism } from 'node:os';
+import {buildJobs} from './jobs.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Plan, Rule, GraphOptions, PreparedGraph, GraphResult, EdgeResult } from './types.js';
 import { beginTrace, traceCount, traceMetric, traceEnabled } from './trace.js';
@@ -329,9 +329,7 @@ export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):P
   for(const i of plan.instances) {const marker=markers.get(i.key)!;const outputs=i.outputs.map(p=>pathOf(plan.projectDir,p));
    lines.push(`build ${ninja(marker)}: jmake_instance_ready${outputs.length?' '+outputs.map(ninja).join(' '):''}`,`  stamp = ${commandLine([runnerPath,'--stamp',marker,...outputs])}`);}
   const online=path.join(request,'online.ninja');await atomic(online,lines.join('\n')+'\n');
-  let jobs=options.jobs;
-  if(jobs!==undefined&&(!Number.isInteger(jobs)||jobs<1)) throw Error('jobs must be a positive integer');
-  if(jobs===undefined) jobs=availableParallelism();
+  const jobs=await buildJobs(plan.projectDir,options.jobs);
   const goals=plan.instances.length?[...markers.values()]:plan.outputs.map(p=>pathOf(plan.projectDir,p));
   if(!goals.length) return {status:'success',code:0,edges:[],instances};
   traceMetric('graph.runGraph.lastShape',{edges:graph.edges.length,instances:plan.instances.length,jobs});
