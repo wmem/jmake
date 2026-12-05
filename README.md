@@ -1,6 +1,8 @@
 # Jmake Core
 
-Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.8.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
+Jmake 用 JS 声明工程、Target、Profile、Rule 和 Task，通过统一 Ninja 图构建。当前版本 `0.9.0`，需要 Node.js 24；C、Linux、SPM、DTC 为内置模块，Firmware、pyOCD、Console、CTest 在相邻独立仓维护。
+
+0.9.0 新增 `ctx.isolateBuild(name)`，为独立构建请求提供可并发的产物目录和图状态，同时保留各自的完整生命周期、失败判定与进程回收。普通工程写操作继续使用工程独占锁，接口和适用边界见[显式隔离并发构建](docs/reference/core.md#显式隔离并发构建)。
 
 ## 支持哪些功能
 
@@ -28,7 +30,7 @@ npm 包包含原生 runner，已验证的环境为 Linux x86_64（glibc）和 No
 以下 npm 命令要求所选版本已经发布；版本尚未发布或需要固定源码提交时，使用后面的 Git 安装，或安装实际生成的本地 tgz。
 
 ```sh
-npm install --global @wmem/jmake@0.8.0
+npm install --global @wmem/jmake@0.9.0
 jmake --version
 ```
 

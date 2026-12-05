@@ -4,7 +4,8 @@ import {randomUUID} from 'node:crypto';
 import {requestParameters} from './parameters.js';
 import {createContext} from './context.js';
 import {prepareGraph,runGraph,recoverGraph} from './graph.js';
-import {withProjectLock} from './lock.js';
+import {withProjectLock,withIsolatedBuildLock} from './lock.js';
+import path from 'node:path';
 import {BuildError} from './types.js';
 import {withPhase,assertBuildAllowed,assertManagedAllowed} from './phases.js';
 import {withOutput} from './output.js';
@@ -15,12 +16,13 @@ export interface LifecycleRegistry {
  buildRoot:string;defaultOptions:Record<string,unknown>;
  contextFactory?:(instance?:Instance,phase?:string)=>Context;
  forkWithTargets?(targets:Record<string,TargetSpec>):LifecycleRegistry;
+ forkWithBuildRoot?(buildRoot:string):LifecycleRegistry;
  select(refs?:Ref[]):Promise<Instance[]>;resolve(instances:Instance[]):Promise<Plan>;get(ref:Ref):Readonly<Instance>;
 }
 export class Lifecycle {
  private readonly pathScope;
  private currentOptions:BuildOptions={};
- constructor(readonly projectDir:string,readonly exports:Record<string,any>,readonly registry:LifecycleRegistry,readonly modules:{use:(name:string)=>Promise<any>},readonly json=false,readonly signal:AbortSignal=new AbortController().signal) {
+ constructor(readonly projectDir:string,readonly exports:Record<string,any>,readonly registry:LifecycleRegistry,readonly modules:{use:(name:string)=>Promise<any>},readonly json=false,readonly signal:AbortSignal=new AbortController().signal,private readonly isolated=false) {
   this.pathScope=pathContext(this.projectDir);
   registry.contextFactory=(instance,phase)=>this.context(phase??'resolve',instance);
  }
@@ -35,19 +37,26 @@ export class Lifecycle {
      if(!allowed.has(target.key))throw new Error(`${instance.key} cannot read ${target.key}: target is not a declared dependency`);
     }
     return target;
-   },use:name=>this.modules.use(name),build:(refs,opts)=>this.build(refs,opts),buildTransient:(targets,refs,opts)=>this.buildTransient(targets,refs,opts),managed:(rules,opts)=>this.managed(rules,opts)});
+   },use:name=>this.modules.use(name),build:(refs,opts)=>this.build(refs,opts),buildTransient:(targets,refs,opts)=>this.buildTransient(targets,refs,opts),managed:(rules,opts)=>this.managed(rules,opts),isolateBuild:name=>{
+    if(this.isolated)throw new Error('不能嵌套创建隔离构建上下文');
+    if(typeof name!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,191}$/.test(name)||name.includes('..'))throw new Error('隔离构建名称必须是安全标识符');
+    if(!this.registry.forkWithBuildRoot)throw new Error('Registry does not support isolated builds');
+    const root=path.join(this.registry.buildRoot,'.jmake','isolated',name),fork=this.registry.forkWithBuildRoot(root);
+    return withPathContext(this.pathScope,()=>new Lifecycle(this.projectDir,this.exports,fork,this.modules,this.json,this.signal,true)).context(phase,undefined,options,args);
+   }});
  }
  async buildTransient(targets:Record<string,TargetSpec>,refs?:Ref[],options:BuildOptions={}):Promise<BuildResult>{
   assertBuildAllowed();
   if(!this.registry.forkWithTargets)throw new Error('Registry does not support transient targets');
   const fork=this.registry.forkWithTargets(targets);
-  const lifecycle=withPathContext(this.pathScope,()=>new Lifecycle(this.projectDir,this.exports,fork,this.modules,this.json,options.signal??this.signal));
+  const lifecycle=withPathContext(this.pathScope,()=>new Lifecycle(this.projectDir,this.exports,fork,this.modules,this.json,options.signal??this.signal,this.isolated));
   return lifecycle.build(refs?.length?refs:Object.keys(targets),options);
  }
  async managed(rules:Rule[],options:{owner?:string;outputs?:string[]}&BuildOptions={}):Promise<GraphResult> {
   assertManagedAllowed();
   const signal=options.signal??this.signal;
-  return withProjectLock(this.projectDir,async()=>{
+  const locked=this.isolated ? <T>(fn:()=>Promise<T>)=>withIsolatedBuildLock(this.projectDir,this.registry.buildRoot,fn,signal) : <T>(fn:()=>Promise<T>)=>withProjectLock(this.projectDir,fn,signal);
+  return locked(async()=>{
    signal.throwIfAborted();
    const key=options.owner??'managed',outputs=options.outputs??rules.flatMap(rule=>rule.outputs);
    const instance:Instance={key,name:key,profile:null,spec:{},config:{},paths:{projectDir:this.projectDir,buildRoot:this.registry.buildRoot},dependencies:[],outputs,artifacts:{},metadata:{},resolved:true};
@@ -56,7 +65,7 @@ export class Lifecycle {
    const result=await runGraph(graph,{...options,signal});
    if(result.status!=='success')throw new Error(`Managed graph ${result.status}`);
    return result;
-  },signal);
+  });
  }
  async build(refs?:Ref[],options:BuildOptions={}):Promise<BuildResult> {
   assertBuildAllowed();return withBuildJobs(options.jobs,()=>withOutput(options.onOutput,()=>withPathContext(this.pathScope,()=>withPhase('build request',()=>this.buildRequest(refs,options)))));
@@ -65,7 +74,8 @@ export class Lifecycle {
   const signal=options.signal??this.signal;
   const result:BuildResult={requestId:randomUUID(),status:'failed',projectDir:this.projectDir,buildRoot:this.registry.buildRoot,instances:[],edges:[]};
   try {
-   return await withProjectLock(this.projectDir,async()=>{
+   const locked=this.isolated ? <T>(fn:()=>Promise<T>)=>withIsolatedBuildLock(this.projectDir,this.registry.buildRoot,fn,signal) : <T>(fn:()=>Promise<T>)=>withProjectLock(this.projectDir,fn,signal);
+   return await locked(async()=>{
     this.currentOptions={...options,signal,parameters:requestParameters(options.parameters)};
     let instances:Instance[]=[],phase='selection',active:InstanceResult|undefined;
     const states=new Map<string,InstanceResult>();
@@ -108,7 +118,7 @@ export class Lifecycle {
      if(active) {active.lifecycle=signal.aborted?'unknown':'failed';active.error=String(error)}
      throw new BuildError(`Build ${result.requestId} ${result.status} during ${phase}: ${String(error)}`,result);
     } finally {this.currentOptions={}}
-   },signal);
+   });
   } catch(error) {if(error instanceof BuildError)throw error;result.status=signal.aborted?'cancelled':'failed';throw new BuildError(`Build ${result.status}: ${String(error)}`,result)}
  }
  private async hook(hook:unknown,context:Context):Promise<void> {

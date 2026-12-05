@@ -12,6 +12,8 @@ export interface Context {
  defaults?: Record<string,unknown>; config?: Record<string,any>; spec?: TargetSpec;
  options: Record<string,any>; args: string[]; signal: AbortSignal; update?: boolean;
  withProjectLock<T>(fn:()=>Promise<T>|T):Promise<T>;
+ /** 显式派生独立构建根、图状态与请求上下文；不同名称可并行，同名互斥。 */
+ isolateBuild(name:string):Context;
  target(ref: Ref): Readonly<Instance>; build(refs?: Ref[], options?: BuildOptions): Promise<BuildResult>;
  buildTransient(targets:Record<string,TargetSpec>,refs?:Ref[],options?:BuildOptions):Promise<BuildResult>;
  managed(rules: Rule[], options?: {owner?:string; outputs?:string[]} & BuildOptions): Promise<GraphResult>;

@@ -248,10 +248,16 @@ static void drain(void) {pid_t p[4096]; for(;;) {int n=children(p,4096); if(!n) 
 static void reap_orphans(pid_t keep) {
  pid_t p[4096];int n=children(p,4096);for(int i=0;i<n;i++) if(p[i]!=keep) {kill(p[i],SIGKILL);while(waitpid(p[i],NULL,0)<0&&errno==EINTR) {}}
 }
-static int holder(const char *path,pid_t parent) {
+static int holder(const char *path,const char *shared_path,pid_t parent) {
  signal(SIGINT,stop); signal(SIGTERM,stop); signal(SIGPIPE,SIG_IGN);
  if(prctl(PR_SET_CHILD_SUBREAPER,1) || prctl(PR_SET_PDEATHSIG,SIGTERM)) die("prctl");
  if(getppid()!=parent) return 130;
+ /* 同一监督进程持有工程共享锁和隔离目录独占锁，回收全部子进程后才释放。 */
+ int shared_fd=-1;
+ if(shared_path) {
+  shared_fd=open(shared_path,O_CREAT|O_RDWR|O_CLOEXEC|O_NOFOLLOW,0600);if(shared_fd<0)die("shared lock");
+  while(flock(shared_fd,LOCK_SH|LOCK_NB)) {if(errno!=EWOULDBLOCK&&errno!=EINTR)die("shared flock");if(stopped)return 130;struct timespec t={0,10000000};nanosleep(&t,NULL);}
+ }
  int fd=open(path,O_CREAT|O_RDWR|O_CLOEXEC|O_NOFOLLOW,0600); if(fd<0) die("lock");
  while(flock(fd,LOCK_EX|LOCK_NB)) {if(errno!=EWOULDBLOCK&&errno!=EINTR) die("flock"); if(stopped) return 130; struct timespec t={0,10000000}; nanosleep(&t,NULL);}
  puts("READY"); fflush(stdout); pid_t child=0; int closing=0; char line[PATH_MAX+32]; size_t len=0;
@@ -273,7 +279,7 @@ static int holder(const char *path,pid_t parent) {
   }
   if(child) {reap_orphans(child);int status; pid_t done=waitpid(child,&status,WNOHANG); if(done==child) {child=0;drain();printf("DONE %d\n",waitcode(status));fflush(stdout);}}
  }
- if(child) {kill(-child,SIGKILL);kill(child,SIGKILL);} drain(); close(fd); return stopped?130:0;
+ if(child) {kill(-child,SIGKILL);kill(child,SIGKILL);} drain(); close(fd); if(shared_fd>=0)close(shared_fd); return stopped?130:0;
 }
 int main(int argc,char **argv) {
  if(argc>=3&&!strcmp(argv[1],"--stamp")) {
@@ -283,6 +289,7 @@ int main(int argc,char **argv) {
  }
  if(argc==6&&!strcmp(argv[1],"--restore")) return restore_edge(argv[2],argv[3],argv[4],argv[5]);
  if(argc==5&&!strcmp(argv[1],"--edge")) return edge(argv[2],argv[3],argv[4]);
- if(argc==4&&!strcmp(argv[1],"--lock")) return holder(argv[2],(pid_t)atoi(argv[3]));
+ if(argc==4&&!strcmp(argv[1],"--lock")) return holder(argv[2],NULL,(pid_t)atoi(argv[3]));
+ if(argc==5&&!strcmp(argv[1],"--lock-scope")) return holder(argv[3],argv[2],(pid_t)atoi(argv[4]));
  fprintf(stderr,"jmake-runner: invalid invocation\n"); return 64;
 }

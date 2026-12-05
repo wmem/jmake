@@ -10,20 +10,48 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const runnerPath = fileURLToPath(new URL('../jmake-runner', import.meta.url));
-type Session = {project:string; child:ChildProcessWithoutNullStreams; run?:(code:number)=>void; closed:boolean; queue:Promise<void>};
+type Session = {project:string; root?:string; child:ChildProcessWithoutNullStreams; run?:(code:number)=>void; closed:boolean; queue:Promise<void>};
 const storage = new AsyncLocalStorage<Session>();
 export function abortError():Error { const e=new Error('Operation cancelled'); e.name='AbortError'; return e; }
 export async function withProjectLock<T>(projectDir:string, fn:()=>Promise<T>|T, signal?:AbortSignal):Promise<T> {
+ return acquireLock(projectDir,undefined,fn,signal);
+}
+/** 仅用于显式隔离上下文；共享工程锁防止普通构建/清理与隔离构建交错。 */
+export async function withIsolatedBuildLock<T>(projectDir:string,buildRoot:string,fn:()=>Promise<T>|T,signal?:AbortSignal):Promise<T> {
+ return acquireLock(projectDir,path.resolve(buildRoot),fn,signal);
+}
+/** 文件图只能复用当前隔离根，不能借共享锁写另一个图的状态。 */
+export async function withGraphLock<T>(projectDir:string,buildRoot:string,fn:()=>Promise<T>|T,signal?:AbortSignal):Promise<T> {
+ const inherited=storage.getStore(),project=await realpath(projectDir);
+ if(inherited?.project===project&&inherited.root!==undefined) {
+  if(inherited.root!==path.resolve(buildRoot))throw Error('隔离构建不能访问其他构建根的图状态');
+  signal?.throwIfAborted();return fn();
+ }
+ return withProjectLock(project,fn,signal);
+}
+async function acquireLock<T>(projectDir:string,root:string|undefined,fn:()=>Promise<T>|T,signal?:AbortSignal):Promise<T> {
  const project=await realpath(projectDir);
  const inherited=storage.getStore();
- if(inherited?.project===project) {if(signal?.aborted) throw abortError();return fn();}
+ if(inherited?.project===project) {
+  if(inherited.root!==undefined&&inherited.root!==root)throw Error('隔离构建中不能升级工程独占锁或切换隔离根');
+  if(signal?.aborted) throw abortError();return fn();
+ }
  if(signal?.aborted) throw abortError();
  const state=path.join(project,'.jmake');
  try {await mkdir(state);}catch(error:any){if(error.code!=='EEXIST')throw error;}
  if(!(await lstat(state)).isDirectory())throw Error(`工程状态路径必须是实际目录，不能使用符号链接: ${state}`);
  if(signal?.aborted)throw abortError();
- const child=spawn(runnerPath,['--lock',path.join(state,'project.lock'),String(process.pid)],{stdio:['pipe','pipe','pipe']});
- const session:Session={project,child,closed:false,queue:Promise.resolve()};
+ let args=['--lock',path.join(state,'project.lock'),String(process.pid)];
+ if(root!==undefined) {
+  const relative=path.relative(project,root);
+  if(!relative||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))throw Error('隔离构建根必须位于工程内');
+  const directory=path.join(state,'build-locks',relative);
+  await mkdir(directory,{recursive:true});
+  if(await realpath(directory)!==directory)throw Error('隔离锁目录不能包含符号链接');
+  args=['--lock-scope',path.join(state,'project.lock'),path.join(directory,'build.lock'),String(process.pid)];
+ }
+ const child=spawn(runnerPath,args,{stdio:['pipe','pipe','pipe']});
+ const session:Session={project,...(root===undefined?{}:{root}),child,closed:false,queue:Promise.resolve()};
  // Cancellation may close the guardian before the final protocol write.
  child.stdin.on('error',()=>{if(!session.closed)child.kill('SIGTERM')});
  child.stderr.pipe(process.stderr,{end:false});

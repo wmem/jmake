@@ -12,6 +12,7 @@ export interface ContextServices {
  target:(ref:Ref)=>Readonly<Instance>; use:(name:string)=>Promise<any>;
  build:(refs?:Ref[],options?:BuildOptions)=>Promise<BuildResult>;
  buildTransient?:(targets:Record<string,TargetSpec>,refs?:Ref[],options?:BuildOptions)=>Promise<BuildResult>;
+ isolateBuild?:(name:string)=>Context;
  managed:(rules:Rule[],options?:{owner?:string;outputs?:string[]}&BuildOptions)=>Promise<GraphResult>;
 }
 export function createContext(services:ContextServices):Context {
@@ -25,6 +26,12 @@ export function createContext(services:ContextServices):Context {
   config:instance?.config,spec:instance?.spec,options:services.options??{},args:services.args??[],signal,update:services.update,
   target:services.target,use:services.use,
   withProjectLock(fn){return withProjectLock(services.paths.projectDir,fn,signal)},
+  isolateBuild(name) {
+   if(services.phase&&services.phase!=='task'&&services.phase!=='command')throw new Error(`ctx.isolateBuild is not allowed during ${services.phase}`);
+   assertBuildAllowed();signal.throwIfAborted();
+   if(!services.isolateBuild)throw new Error('Isolated builds are unavailable in this context');
+   return services.isolateBuild(name);
+  },
   log(message) {const line=typeof message==='string'?message:JSON.stringify(message),channel=services.json?'stderr':'stdout',output=currentOutput();if(output)output(channel,`${line}\n`);else process[channel].write(`${line}\n`)},
   build(refs,options) {
    if(services.phase&&services.phase!=='task'&&services.phase!=='command') return Promise.reject(new Error(`ctx.build is not allowed during ${services.phase}`));

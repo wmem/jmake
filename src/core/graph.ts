@@ -6,7 +6,7 @@ import {buildJobs} from './jobs.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Plan, Rule, GraphOptions, PreparedGraph, GraphResult, EdgeResult } from './types.js';
 import { beginTrace, traceCount, traceMetric, traceEnabled } from './trace.js';
-import { withProjectLock, runLockedCommand, runnerPath, abortError, waitForLockedCommandIdle } from './lock.js';
+import { withGraphLock, runLockedCommand, runnerPath, abortError, waitForLockedCommandIdle } from './lock.js';
 import {legacyProducers} from './producer.js';
 
 type Edge={id:string; rule:Rule; inputs:string[]; outputs:string[]; orderOnly:string[]; depfile:string; command:string[]; cwd:string; spec:string; generation:string; dependencies:string[]};
@@ -242,7 +242,7 @@ export async function validateGraph(plan:Plan):Promise<void> {
 /** Recover before before/resolve scans; callers may already hold the reentrant lock. */
 export async function recoverGraph(projectDir:string,buildRoot:string,signal?:AbortSignal):Promise<void> {
  const endTrace=beginTrace('graph.recoverGraph');try {
- return await withProjectLock(projectDir,async()=>{
+ return await withGraphLock(projectDir,buildRoot,async()=>{
   await waitForLockedCommandIdle();
   const project=await realpath(projectDir),root=pathOf(project,buildRoot),state=path.join(root,'.jmake');await noAliases(root);await noAliases(state);
   if(signal?.aborted) throw abortError();
@@ -252,7 +252,7 @@ export async function recoverGraph(projectDir:string,buildRoot:string,signal?:Ab
 }
 export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<PreparedGraph> {
  const endTrace=beginTrace('graph.prepareGraph');try {
- return await withProjectLock(plan.projectDir,async()=>{
+ return await withGraphLock(plan.projectDir,plan.buildRoot,async()=>{
   if(options.signal?.aborted) throw abortError();
   await waitForLockedCommandIdle();
   const project=await realpath(plan.projectDir),root=pathOf(project,plan.buildRoot),state=path.join(root,'.jmake');
@@ -311,7 +311,7 @@ export async function prepareGraph(plan:Plan,options:GraphOptions={}):Promise<Pr
 
 export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):Promise<GraphResult> {
  const endTrace=beginTrace('graph.runGraph');try {
- return await withProjectLock<GraphResult>(prepared.plan.projectDir,async()=>{
+ return await withGraphLock<GraphResult>(prepared.plan.projectDir,prepared.plan.buildRoot,async()=>{
   let graph=prepared as Graph;const state=graph.stateDir;
   await waitForLockedCommandIdle();
   const endRecovery=beginTrace('graph.runGraph.recovery');try {
@@ -391,11 +391,16 @@ export async function runGraph(prepared:PreparedGraph,options:GraphOptions={}):P
 
 export async function cleanGraph(projectDir:string,buildRoot:string,keys?:string[],all=false):Promise<string[]> {
  const endTrace=beginTrace('graph.cleanGraph');try {
- return await withProjectLock(projectDir,async()=>{
+ return await withGraphLock(projectDir,buildRoot,async()=>{
   await waitForLockedCommandIdle();
   const project=await realpath(projectDir),root=pathOf(project,buildRoot),state=path.join(root,'.jmake');await noAliases(root);
   if(!await exists(state)) return [];await noAliases(state);await recover(state,root);
   const file=path.join(state,'ownership.json'),owners=await ownership(file,project,root),removed:string[]=[];
+  const isolated=path.join(state,'isolated');await noAliases(isolated);
+  if(await exists(isolated))for(const entry of await readdir(isolated,{withFileTypes:true})) {
+   if(!entry.isDirectory()||entry.isSymbolicLink())throw Error(`Invalid isolated build directory: ${entry.name}`);
+   removed.push(...await cleanGraph(project,path.join(isolated,entry.name),keys,all));
+  }
   const matches=(owner:string)=>all||!keys?.length||keys.some(key=>owner===key||(!key.includes(':')&&owner.startsWith(key+':')));
   // Validate all planned deletions before touching a file, including historical targets.
   const deletions=Object.entries(owners.outputs).filter(([,refs])=>refs.some(matches)&&refs.every(matches));

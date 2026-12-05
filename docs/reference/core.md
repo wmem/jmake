@@ -110,6 +110,7 @@ buildTransient(targets: Record<string, TargetSpec>, refs?: Ref[],
 managed(rules: Rule[], options?: {owner?: string; outputs?: string[]}
   & BuildOptions): Promise<GraphResult>
 withProjectLock<T>(fn: () => Promise<T> | T): Promise<T>
+isolateBuild(name: string): Context
 use(name: string): Promise<any>
 log(message: unknown): void
 exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResult>
@@ -118,6 +119,32 @@ exec(program: string, args?: string[], options?: ExecOptions): Promise<ExecResul
 `BuildOptions` 为 `jobs?`、`verbose?`、`explain?`、`signal?`、`parameters?`、`onOutput?`。`ExecOptions` 为 `cwd?`、`env?`、`stdio?: 'inherit'|'pipe'`、`signal?`、`allowFailure?`；结果为 `{code, stdout, stderr}`。非零默认抛错，默认 cwd 是工程根，相对 options.cwd 也按工程根解析。
 
 `target()` 只查询已解析描述，不构建也不签发成功证明。Task/Command 可等待 `build()`；Hook、Installer、配置和规划阶段不能递归构建。`buildTransient()` 使用同一完整生命周期，但只在本次请求增加临时声明，不重新执行工程 default。`managed()` 使用同一锁、所有权和失败保护，**不调用构建 Hook**。锁可重入，长操作须传播取消信号。
+
+### 显式隔离并发构建
+
+Task/Command 可以通过 `ctx.isolateBuild(name)` 创建独立构建上下文，用于同时构建多个互不依赖的产品。该操作只派生上下文，不执行构建或重新调用工程 default。名称必须是 1–192 位安全标识符，仅含字母、数字、点、下划线和连字符，不能含 `..`，首位为字母或数字。
+
+```js
+export default ({task}) => {
+  task('parallel', async ctx => {
+    const build = name => {
+      const isolated = ctx.isolateBuild(name)
+      const output = isolated.paths.buildRoot + '/out'
+      return isolated.buildTransient({generated: {
+        outputs: [output], artifacts: {primary: output},
+        rules: [{outputs: [output], command: ['touch', output]}],
+      }})
+    }
+    return Promise.all([build('one'), build('two')])
+  })
+}
+```
+
+各上下文的 `paths.buildRoot` 位于原构建根的 `.jmake/isolated/<name>`，Target 目录、所有权、pending/confirmed 和 Ninja 状态随之隔离。不同名称可并行，同名根跨进程互斥；每次构建仍保留独立 requestId、参数、日志、完整生命周期与 BuildResult。一个请求失败或取消不会授权其旧产物，也不会使其他独立请求失效。
+
+隔离构建同时持有工程共享锁和自身根的独占锁。普通构建、安装、生成与 clean 继续持有工程独占锁，等待全部隔离写入者回收后才执行；`clean` 同时查阅隔离根的历史所有权。锁由同一原生监督进程持有，收束子进程后才释放，锁文件不删除或替换。若调用者已持有工程独占锁，隔离构建保留该外层约束，不获得并发。
+
+该能力要求调用方明确保证不同上下文的外部副作用互不冲突。Rule 输出必须位于所属构建根；写死在普通 `build/` 目录的规则会拒绝。Hook 保留，但不能在隔离构建内部调用 `withProjectLock` 升级工程独占锁，也不能嵌套派生隔离上下文或访问其他根的图状态。需要共享输出或全局写操作时，继续使用普通构建。各请求的 `jobs` 独立，不提供跨请求总 CPU 预算。
 
 ### 构建并行度
 

@@ -41,6 +41,14 @@ export class Registry {
   try{for(const [key,value] of Object.entries(targets))fork.api.target(key,value)}finally{fork.configuring=false}
   fork.configured=true;return fork;
  }
+ forkWithBuildRoot(buildRoot:string):Registry {
+  if(!this.configured)throw new Error('隔离构建只能从已配置工程派生');
+  const fork=withPathContext(this.pathScope,()=>new Registry(this.projectDir,this.exports,this.use));
+  fork.info={...this.info,buildRoot};fork.defaultOptions={...this.defaultOptions};
+  for(const [key,value]of this.targets)fork.targets.set(key,value);
+  for(const [key,value]of this.tasks)fork.tasks.set(key,value);
+  fork.publicRules.push(...this.publicRules);fork.configured=true;return fork;
+ }
  private identity(ref:Ref):{key:string;name:string;profile:string|null;spec:TargetSpec}{
   let n:string,p:string|null|undefined;
   if(typeof ref==='string'){const parts=ref.split(':');if(parts.length>2)throw new Error(`非法实例引用: ${ref}`);n=parts[0];p=parts.length===2?(parts[1]||null):undefined}
@@ -57,7 +65,7 @@ export class Registry {
   const target=(ref:Ref)=>{const key=this.identity(ref).key;if(!allowed.has(key))throw new Error(`${instance.key} 未声明实例依赖 ${key}`);return this.get(ref)};
   if(this.contextFactory)return {...this.contextFactory(instance,phase),target};
   const unavailable=()=>{throw new Error(`${phase} 阶段不可执行此操作`)};
-  return {parameters:Object.freeze({}),paths:instance.paths,name:instance.name,profile:instance.profile,config:instance.config,spec:instance.spec,defaults:this.defaultOptions,options:{},args:[],signal:new AbortController().signal,target,withProjectLock:unavailable,use:this.use,log:()=>{},build:unavailable,buildTransient:unavailable,managed:unavailable,exec:unavailable};
+  return {parameters:Object.freeze({}),paths:instance.paths,name:instance.name,profile:instance.profile,config:instance.config,spec:instance.spec,defaults:this.defaultOptions,options:{},args:[],signal:new AbortController().signal,target,withProjectLock:unavailable,isolateBuild:unavailable,use:this.use,log:()=>{},build:unavailable,buildTransient:unavailable,managed:unavailable,exec:unavailable};
  }
  async select(refs?:Ref[]):Promise<Instance[]> {return withPathContext(this.pathScope,()=>withPhase('planning',()=>this.selectInstances(refs)))}
  private async selectInstances(refs?:Ref[]):Promise<Instance[]> {
